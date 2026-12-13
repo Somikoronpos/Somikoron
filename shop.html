@@ -43,6 +43,9 @@ header{background:linear-gradient(135deg,#0f172a,#1e1b4b 60%,#312e81);border-bot
 .cn{font-weight:700;font-size:14px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:36px}
 .cb{font-size:11px;color:var(--mut)}
 .cp{font-weight:800;color:var(--ind);margin-top:3px}
+.was{color:#94a3b8;font-weight:500;font-size:12px;margin-left:4px}
+.ofb{position:absolute;top:8px;right:8px;background:#e11d48;color:#fff;font-size:11px;font-weight:700;border-radius:8px;padding:2px 8px;z-index:2}
+.ofb2{background:#fff1f2;color:#be123c;font-size:12px;font-weight:700;border-radius:8px;padding:2px 8px;margin-left:6px}
 .oos{position:absolute;top:8px;left:8px;background:#0f172acc;color:#fff;font-size:11px;font-weight:700;border-radius:8px;padding:2px 8px}
 .low{position:absolute;top:8px;left:8px;background:#f59e0b;color:#111;font-size:11px;font-weight:700;border-radius:8px;padding:2px 8px}
 .empty{text-align:center;color:var(--mut);padding:50px 10px}
@@ -179,6 +182,9 @@ var SRC = (new URLSearchParams(location.search).get('src') || '').slice(0, 30);
 function ds() { return Object.assign({}, DEF_DS, (meta && meta.ds) || {}); }
 function shop() { return Object.assign({name:'সমীকরণ', open:true}, (meta && meta.shop) || {}); }
 function stockOf(id) { return meta && meta.stock ? (meta.stock[id] | 0) : 0; }
+function todayStr() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+function offerOn(p) { var o = p && p.of; if (!o) return null; var t = todayStr(); if (o.f && o.f > t) return null; if (o.e && o.e < t) return null; return o; }
+function priceOf(p, v) { var o = offerOn(p), b = v.p; if (!o) return b; return o.t === 'pct' ? Math.max(0, Math.round(b * (1 - o.v / 100))) : Math.min(b, o.v); }
 function pStock(p) { return p.v.reduce(function (a, v) { return a + stockOf(v.i); }, 0); }
 function saveCart() { ls.set('somi_cart', cart); }
 
@@ -202,7 +208,7 @@ function cartLines() {
   cart = cart.filter(function (c) { return V[c.id]; });
   cart.forEach(function (c) {
     var x = V[c.id], q = Math.min(c.qty, stockOf(c.id));
-    if (q > 0) out.push({id: c.id, qty: q, price: x.v.p, p: x.p, v: x.v});
+    if (q > 0) out.push({id: c.id, qty: q, price: priceOf(x.p, x.v), p: x.p, v: x.v});
   });
   return out;
 }
@@ -295,10 +301,10 @@ function render() {
   if (cs.length) h += '<div class="chips"><button class="chip' + (cat ? '' : ' on') + '" data-act="cat" data-c="">সব</button>' + cs.map(function (c) { return '<button class="chip' + (cat === c ? ' on' : '') + '" data-act="cat" data-c="' + esc(c) + '">' + esc(c) + '</button>'; }).join('') + '</div>';
   if (!list.length) h += '<div class="empty">কোনো পণ্য পাওয়া যায়নি</div>';
   else h += '<div class="grid">' + list.map(function (p) {
-    var st = pStock(p), lo = p.v.reduce(function (a, v) { return Math.min(a, v.p); }, 1e12), hi = p.v.reduce(function (a, v) { return Math.max(a, v.p); }, 0);
-    return '<button class="card" data-act="open" data-p="' + esc(p.k) + '">' + (st <= 0 ? '<span class="oos">স্টক শেষ</span>' : (st <= 3 ? '<span class="low">মাত্র ' + bn(st) + ' পিস</span>' : '')) +
+    var st = pStock(p), lo = p.v.reduce(function (a, v) { return Math.min(a, priceOf(p, v)); }, 1e12), hi = p.v.reduce(function (a, v) { return Math.max(a, priceOf(p, v)); }, 0), isOf = !!offerOn(p), olo = p.v.reduce(function (a, v) { return Math.min(a, v.p); }, 1e12);
+    return '<button class="card" data-act="open" data-p="' + esc(p.k) + '">' + (isOf ? '<span class="ofb">🏷 অফার</span>' : '') + (st <= 0 ? '<span class="oos">স্টক শেষ</span>' : (st <= 3 ? '<span class="low">মাত্র ' + bn(st) + ' পিস</span>' : '')) +
       '<div class="ph" data-pid="' + esc(p.k) + '" data-iv="' + (p.iv | 0) + '">🛍️</div><div class="ci"><div class="cn">' + esc(p.n) + '</div>' + (p.b ? '<div class="cb">' + esc(p.b) + '</div>' : '') +
-      '<div class="cp">' + (lo === hi ? money(lo) : money(lo) + ' – ' + money(hi)) + '</div></div></button>';
+      '<div class="cp">' + (lo === hi ? money(lo) : money(lo) + ' – ' + money(hi)) + (isOf ? ' <s class="was">' + money(olo) + '</s>' : '') + '</div></div></button>';
   }).join('') + '</div>';
   if (meta && meta.rev && meta.rev.length) h += '<div class="h2">ক্রেতাদের মতামত</div><div class="revs">' + meta.rev.map(function (r) {
     return '<div class="rev"><div class="star">' + '★'.repeat(r.r) + '☆'.repeat(5 - r.r) + '</div><div style="margin:4px 0">' + esc(r.x || '') + '</div><div class="mini">— ' + esc(r.n || 'ক্রেতা') + '</div></div>';
@@ -353,7 +359,7 @@ function drawProduct() {
   var onlyNoSize = p.v.every(function (v) { return v.s === 'No Size' && !v.m; });
   var h = '<div class="sh"><b>' + esc(p.n) + '</b><button class="x" data-act="closeSheet">✕</button></div><div id="gal"></div>';
   if (p.b) h += '<div class="mini">' + esc(p.b) + '</div>';
-  h += '<div class="cp" style="font-size:20px;margin:4px 0">' + (cur ? money(cur.p) : '') + '</div>';
+  h += '<div class="cp" style="font-size:20px;margin:4px 0">' + (cur ? money(priceOf(p, cur)) + (offerOn(p) ? ' <s class="was" style="font-size:14px">' + money(cur.p) + '</s> <span class="ofb2">🏷 অফার' + (offerOn(p).e ? ' • ' + esc(offerOn(p).e) + ' পর্যন্ত' : '') + '</span>' : '') : '') + '</div>';
   if (p.d) h += '<p style="font-size:14px;color:#334155;margin:6px 0;white-space:pre-line">' + esc(p.d) + '</p>';
   if (colors.length > 1 || (colors[0] && colors[0] !== '')) h += '<div class="lbl">রং</div><div class="opts">' + colors.map(function (c) { return '<button class="opt' + (c === sel.color ? ' on' : '') + '" data-act="color" data-c="' + esc(c) + '">' + esc(c || 'ডিফল্ট') + '</button>'; }).join('') + '</div>';
   if (!onlyNoSize) h += '<div class="lbl">সাইজ</div><div class="opts">' + vs.map(function (v) { return '<button class="opt' + (v.i === sel.vid ? ' on' : '') + '" ' + (stockOf(v.i) <= 0 ? 'disabled' : '') + ' data-act="var" data-i="' + esc(v.i) + '">' + esc(szl(v.s)) + (v.m ? ' × ' + esc(v.m) : '') + '</button>'; }).join('') + '</div>';

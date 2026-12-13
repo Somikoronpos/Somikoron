@@ -5596,20 +5596,21 @@ addVariantToCart = function (id) {
 };
 function renderOffers() {
     const tab = $('tab-inventory'); if (!tab) return;
-    if (!$('of-card')) tab.insertAdjacentHTML('beforeend', CARD('of-card', 'সিজন / অফার প্রাইস <span class="font-normal text-xs text-slate-500">(নির্দিষ্ট তারিখের মধ্যে POS-এ প্রোডাক্ট কম দামে যাবে)</span>', `<div id="of-form" class="flex flex-wrap items-end gap-2"><label class="text-[11px] font-bold text-slate-600">প্রোডাক্ট<select id="of-key" class="block ${IN}"></select></label><label class="text-[11px] font-bold text-slate-600">ধরন<select id="of-type" class="block ${IN}"><option value="pct">ছাড় শতকরা (%)</option><option value="fix">অফার দাম (৳)</option></select></label><label class="text-[11px] font-bold text-slate-600">পরিমাণ<input id="of-val" type="number" min="1" class="block w-24 ${IN}"></label><label class="text-[11px] font-bold text-slate-600">শুরু<input id="of-from" type="date" class="block ${IN}"></label><label class="text-[11px] font-bold text-slate-600">শেষ<input id="of-to" type="date" class="block ${IN}"></label><button onclick="ofAdd()" class="bg-indigo-600 text-white px-3 py-1.5 rounded-lg text-xs font-bold">অফার যোগ করুন</button></div><div id="of-list"></div>`));
+    if (!$('of-card')) tab.insertAdjacentHTML('beforeend', CARD('of-card', 'সিজন / অফার প্রাইস <span class="font-normal text-xs text-slate-500">(নির্দিষ্ট তারিখের মধ্যে POS-এ প্রোডাক্ট কম দামে যাবে)</span>', `<div id="of-form" class="flex flex-wrap items-end gap-2"><label class="text-[11px] font-bold text-slate-600">প্রোডাক্ট<select id="of-key" class="block ${IN}"></select></label><label class="text-[11px] font-bold text-slate-600">ধরন<select id="of-type" class="block ${IN}"><option value="pct">ছাড় শতকরা (%)</option><option value="fix">অফার দাম (৳)</option></select></label><label class="text-[11px] font-bold text-slate-600">পরিমাণ<input id="of-val" type="number" min="1" class="block w-24 ${IN}"></label><label class="text-[11px] font-bold text-slate-600">শুরু<input id="of-from" type="date" class="block ${IN}"></label><label class="text-[11px] font-bold text-slate-600">শেষ<input id="of-to" type="date" class="block ${IN}"></label><label class="flex items-center gap-1.5 text-[11px] font-bold text-slate-700 pb-2 cursor-pointer"><input type="checkbox" id="of-online"> 🛒 অনলাইন শপেও দেখাও</label><button onclick="ofAdd()" class="bg-indigo-600 text-white px-3 py-1.5 rounded-lg text-xs font-bold">অফার যোগ করুন</button></div><div id="of-list"></div>`));
     const sel = $('of-key'), keep = sel.value, keys = [...new Set((appState.inventory || []).filter(i => !i.closed).map(itemKeyOf))];
     sel.innerHTML = '<option value="">— প্রোডাক্ট বাছুন —</option>' + keys.map(k => `<option>${esc(k)}</option>`).join(''); if (keep && keys.includes(keep)) sel.value = keep;
-    const rows = offers().map((o, i) => { const st = offerState(o); return `<tr class="border-t ${st === 'শেষ' || st === 'বন্ধ' ? 'text-slate-400' : ''}"><td class="${TD} font-bold">${esc(o.key)}</td><td class="${TD}">${o.type === 'pct' ? toBn(o.value) + '% ছাড়' : 'দাম ' + M(o.value)}</td><td class="${TD}">${esc(o.from || '—')} → ${esc(o.to || '—')}</td><td class="${TD} font-bold ${st === 'চলছে' ? 'text-emerald-600' : ''}">${st}</td><td class="${TD} whitespace-nowrap"><button onclick="ofTog(${i})" class="border px-2 py-0.5 rounded-lg text-[11px] font-bold">${o.active ? 'বন্ধ করুন' : 'চালু করুন'}</button> <button onclick="ofDel(${i})" class="text-slate-400 hover:text-rose-600 ml-1"><i class="fa-solid fa-trash"></i></button></td></tr>`; }).join('');
-    $('of-list').innerHTML = rows ? `<div class="overflow-x-auto"><table class="w-full text-xs"><tr class="bg-slate-50 font-bold text-slate-600"><th class="${TH}">প্রোডাক্ট</th><th class="${TH}">অফার</th><th class="${TH}">মেয়াদ</th><th class="${TH}">অবস্থা</th><th class="${TH}"></th></tr>${rows}</table></div>` : '<p class="text-sm text-slate-400">কোনো অফার নেই</p>';
+    const rows = offers().map((o, i) => { const st = offerState(o); return `<tr class="border-t ${st === 'শেষ' || st === 'বন্ধ' ? 'text-slate-400' : ''}"><td class="${TD} font-bold">${esc(o.key)}</td><td class="${TD}">${o.type === 'pct' ? toBn(o.value) + '% ছাড়' : 'দাম ' + M(o.value)}</td><td class="${TD}">${esc(o.from || '—')} → ${esc(o.to || '—')}</td><td class="${TD} font-bold ${st === 'চলছে' ? 'text-emerald-600' : ''}">${st}</td><td class="${TD} whitespace-nowrap"><button onclick="ofOnl(${i})" class="border px-2 py-0.5 rounded-lg text-[11px] font-bold ${o.online ? 'bg-emerald-50 text-emerald-700 border-emerald-300' : 'text-slate-500'}">${o.online ? '🛒 অনলাইনে আছে' : 'অনলাইনে নেই'}</button></td><td class="${TD} whitespace-nowrap"><button onclick="ofTog(${i})" class="border px-2 py-0.5 rounded-lg text-[11px] font-bold">${o.active ? 'বন্ধ করুন' : 'চালু করুন'}</button> <button onclick="ofDel(${i})" class="text-slate-400 hover:text-rose-600 ml-1"><i class="fa-solid fa-trash"></i></button></td></tr>`; }).join('');
+    $('of-list').innerHTML = rows ? `<div class="overflow-x-auto"><table class="w-full text-xs"><tr class="bg-slate-50 font-bold text-slate-600"><th class="${TH}">প্রোডাক্ট</th><th class="${TH}">অফার</th><th class="${TH}">মেয়াদ</th><th class="${TH}">অবস্থা</th><th class="${TH}">অনলাইন শপ</th><th class="${TH}"></th></tr>${rows}</table></div>` : '<p class="text-sm text-slate-400">কোনো অফার নেই</p>';
 }
 window.ofAdd = function () {
     const key = $('of-key').value, type = $('of-type').value, v = Number($('of-val').value) || 0; if (!key || v <= 0) { toast('প্রোডাক্ট ও পরিমাণ দিন', 'warning'); return; } if (type === 'pct' && v >= 100) { toast('ছাড় ১০০% এর কম হতে হবে', 'warning'); return; }
     const from = $('of-from').value, to = $('of-to').value; if (from && to && to < from) { toast('শেষের তারিখ শুরুর আগে হতে পারে না', 'warning'); return; }
     const inv = (appState.inventory || []).filter(i => itemKeyOf(i) === key), minCost = Math.min(...inv.map(i => i.landedCost || i.buyPrice || 0)), minSell = Math.min(...inv.map(i => i.sellPrice || 0)), price = offerPrice({ type, value: v }, minSell);
-    offers().push({ id: 'of' + Date.now(), key, type, value: v, from, to, active: true }); saveState(); ['of-val', 'of-from', 'of-to'].forEach(i => { $(i).value = ''; }); renderOffers();
+    offers().push({ id: 'of' + Date.now(), key, type, value: v, from, to, active: true, online: !!($('of-online') && $('of-online').checked) }); saveState(); ['of-val', 'of-from', 'of-to'].forEach(i => { $(i).value = ''; }); renderOffers();
     toast(price < minCost ? '⚠ অফার দাম খরচের (' + M(minCost) + ') চেয়েও কম — লোকসান হবে' : 'অফার যোগ হয়েছে', price < minCost ? 'warning' : 'success');
 };
 window.ofTog = i => { offers()[i].active = !offers()[i].active; saveState(); renderOffers(); };
+window.ofOnl = i => { offers()[i].online = !offers()[i].online; saveState(); renderOffers(); toast(offers()[i].online ? '🛒 অফারটি অনলাইন শপে যাবে (কয়েক সেকেন্ডে আপডেট)' : 'অফারটি অনলাইন শপ থেকে সরানো হয়েছে', 'success'); };
 window.ofDel = i => { if (!confirm('অফার মুছবেন?')) return; offers().splice(i, 1); saveState(); renderOffers(); };
 
 /* POS বাটনে ছবি + অফার ট্যাগ */
@@ -6547,12 +6548,27 @@ function calcSale(lines, loc) {
 }
 
 /* ---------- publish catalog to the public shop ---------- */
+const ymd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+const offerPx = (o, base) => Math.max(0, o.type === 'pct' ? Math.round(base * (1 - o.value / 100)) : Math.min(base, o.value));
+/* অফার ট্যাবের সিজন অফার (অনলাইন টিক দেওয়া) — আজ চলছে বা আসছে, মেয়াদ শেষ নয় */
+function onlineOffer(k) {
+  const t = ymd(new Date());
+  const L = (appState.offers || []).filter(o => o.online && o.active && o.key === k && !(o.to && o.to < t));
+  L.sort((a, b) => (((a.from || '') > t) ? 1 : 0) - (((b.from || '') > t) ? 1 : 0) || (a.from || '').localeCompare(b.from || ''));
+  return L[0] || null;
+}
+/* অর্ডারের দিনে কার্যকর অনলাইন অফার (ইনভয়েসের দামের জন্য) */
+function offerAtDate(k, dstr) {
+  return (appState.offers || []).find(o => o.online && o.active && o.key === k && (!o.from || o.from <= dstr) && (!o.to || o.to >= dstr)) || null;
+}
 function buildCatalog() {
   const s = S(), prods = [], stock = {};
   groups().forEach(g => {
     const it = s.items[g.pid]; if (!it || !it.on) return;
-    prods.push({k: g.pid, n: g.name, b: g.brand, c: it.cat || '', d: it.d || '', iv: it.iv || 0,
-      v: g.v.map(i => ({i: i.id, c: i.color || '', s: i.size || 'No Size', m: i.measure || '', p: Number(i.sellPrice) || 0}))});
+    const P0 = {k: g.pid, n: g.name, b: g.brand, c: it.cat || '', d: it.d || '', iv: it.iv || 0,
+      v: g.v.map(i => ({i: i.id, c: i.color || '', s: i.size || 'No Size', m: i.measure || '', p: Number(i.sellPrice) || 0}))};
+    const off = onlineOffer(g.k); if (off) P0.of = {t: off.type, v: Number(off.value) || 0, f: off.from || '', e: off.to || ''};
+    prods.push(P0);
     g.v.forEach(i => { stock[i.id] = Math.max(0, i.qty | 0); });
   });
   return {prods, stock};
@@ -6656,7 +6672,8 @@ async function confirmOrder(id) {
     });
   } catch (e) { toastE(e.message === 'already' ? 'এই অর্ডার অন্য কেউ কনফার্ম করে ফেলেছে' : 'কনফার্ম হয়নি: ' + e.message); return; }
 
-  const items = lines.map(({inv, q}) => ({id: inv.id, name: inv.name, color: inv.color, size: inv.size, brand: inv.brand || '', measure: inv.measure || '', qty: q, landedCost: inv.landedCost || inv.buyPrice, sellPrice: inv.sellPrice, returnedQty: 0}));
+  const odate = ymd(new Date(o.t || Date.now()));
+  const items = lines.map(({inv, q}) => { const off = offerAtDate(itemKeyOf(inv), odate), base = Number(inv.sellPrice) || 0; const x = {id: inv.id, name: inv.name, color: inv.color, size: inv.size, brand: inv.brand || '', measure: inv.measure || '', qty: q, landedCost: inv.landedCost || inv.buyPrice, sellPrice: off ? offerPx(off, base) : inv.sellPrice, returnedQty: 0}; if (off) { x.origPrice = base; x.offer = true; } return x; });
   const c = calcSale(items, o.loc);
   lines.forEach(({inv, q}) => { inv.qty = Math.max(0, (inv.qty || 0) - q); });
   const totalCost = items.reduce((a, x) => a + x.qty * (x.landedCost || 0), 0);
