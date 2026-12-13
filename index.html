@@ -1278,12 +1278,24 @@
             if (!file) return;
             const reader = new FileReader();
             reader.onload = function(e) {
-                appState.brandLogo = e.target.result;
-                saveState();
-                applyBrandLogo();
-                showToast('ব্র্যান্ড লোগো সফলভাবে আপডেট হয়েছে!', 'success');
+                const im = new Image();
+                im.onload = function() {
+                    /* কোয়ালিটি ঠিক রেখে সাইজ ঠিক করা: PNG হলে PNG (স্বচ্ছ ব্যাকগ্রাউন্ড থাকে), নাহলে উঁচু মানের JPEG */
+                    const png = /png|webp|gif|svg/.test(file.type), max = png ? 700 : 1000, sc = Math.min(1, max / Math.max(im.width, im.height));
+                    const cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(im.width * sc)); cv.height = Math.max(1, Math.round(im.height * sc));
+                    const cx = cv.getContext('2d'); cx.imageSmoothingEnabled = true; cx.imageSmoothingQuality = 'high';
+                    if (!png) { cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height); }
+                    cx.drawImage(im, 0, 0, cv.width, cv.height);
+                    appState.brandLogo = png ? cv.toDataURL('image/png') : cv.toDataURL('image/jpeg', 0.95);
+                    saveState();
+                    applyBrandLogo();
+                    showToast('ব্র্যান্ড লোগো সফলভাবে আপডেট হয়েছে!', 'success');
+                };
+                im.onerror = function() { showToast('ছবিটা পড়া যায়নি, অন্য ছবি দিন', 'error'); };
+                im.src = e.target.result;
             };
             reader.readAsDataURL(file);
+            event.target.value = '';
         }
 
         function saveState() {
@@ -3323,7 +3335,7 @@ function social(){
   const unG=()=>grp.filter(m=>!mineG(m)&&m.t>(seen.g||0)).length;
   const unAll=()=>unG()+users().reduce((a,u)=>a+unDm(u.id),0);
   const tm=t=>new Date(t).toLocaleTimeString('bn-BD',{hour:'2-digit',minute:'2-digit'});
-  const d=document.createElement('div');d.className='fixed right-4 z-50';d.style.cssText='bottom:64px;z-index:2147483000';
+  const d=document.createElement('div');d.className='fixed right-4 z-50';d.style.cssText='bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:2147483000';
   d.innerHTML=`<div id="ch-box" class="hidden w-80 max-w-[92vw] bg-white rounded-2xl border shadow-2xl mb-2 overflow-hidden flex flex-col" style="height:27rem"><div id="ch-head" class="px-3 py-2 bg-indigo-600 text-white text-xs font-bold flex items-center gap-2"></div><div id="ch-sub" class="p-2 border-b"><input id="ch-q" oninput="chQ(this.value)" placeholder="🔎 নাম দিয়ে খুঁজুন" class="w-full border rounded-lg px-2 py-1 text-xs"></div><div id="ch-body" class="flex-1 overflow-y-auto p-2 text-xs"></div><div id="ch-foot" class="hidden flex border-t"><input id="ch-in" maxlength="500" class="flex-1 px-2 py-2 text-xs outline-none" placeholder="মেসেজ লিখুন..." onkeydown="if(event.key==='Enter')chSend()"><button onclick="chSend()" class="px-3 text-indigo-600 font-bold text-xs">পাঠান</button></div></div><button onclick="chToggle()" id="ch-btn" class="ml-auto block bg-indigo-600 text-white rounded-full px-4 py-2 text-xs font-bold shadow-lg relative">💬 চ্যাট</button>`;
   document.body.appendChild(d);
   const $c=id=>document.getElementById(id);
@@ -5618,9 +5630,12 @@ function renderOffers() {
     const keys = [...new Set((appState.inventory || []).filter(i => !i.closed).map(itemKeyOf))], keep = [...document.querySelectorAll('.of-key:checked')].map(x => x.value);
     $('of-keys').innerHTML = keys.map(k => `<label class="of-key-l flex items-center gap-1 border bg-white rounded-lg px-2 py-1 text-xs cursor-pointer" data-n="${esc(k).toLowerCase()}"><input type="checkbox" class="of-key" value="${esc(k)}" onchange="ofCnt()" ${keep.includes(k) ? 'checked' : ''}> ${esc(k)}</label>`).join('') || '<span class="text-slate-400 text-xs">স্টকে প্রোডাক্ট নেই</span>';
     ofScope(); ofPurpose(); ofFilter(); ofCnt();
-    const rows = offers().map((o, i) => { const st = offerState(o); return `<tr class="border-t ${st === 'শেষ' || st === 'বন্ধ' ? 'text-slate-400' : ''}"><td class="${TD} font-bold" title="${esc(o.all ? 'সকল প্রোডাক্ট' : ofKeys(o).join(', '))}">${o.name ? '<div class="text-[10px] font-bold text-rose-600 mb-0.5">🏷 ' + esc(o.name) + '</div>' : ''}${o.all ? '<span class="px-1.5 py-0.5 rounded-full bg-indigo-100 text-indigo-700">সকল প্রোডাক্ট</span>' : esc(ofLabel(o))}</td><td class="${TD}">${o.type === 'pct' ? toBn(o.value) + '% ছাড়' : 'দাম ' + M(o.value)}</td><td class="${TD}">${esc(o.from || '—')} → ${esc(o.to || '—')}</td><td class="${TD} font-bold ${st === 'চলছে' ? 'text-emerald-600' : ''}">${st}</td><td class="${TD} whitespace-nowrap"><button onclick="ofOnl(${i})" class="border px-2 py-0.5 rounded-lg text-[11px] font-bold ${o.online ? 'bg-emerald-50 text-emerald-700 border-emerald-300' : 'text-slate-500'}">${o.online ? '🛒 অনলাইনে আছে' : 'অনলাইনে নেই'}</button></td><td class="${TD} whitespace-nowrap"><button onclick="ofTog(${i})" class="border px-2 py-0.5 rounded-lg text-[11px] font-bold">${o.active ? 'বন্ধ করুন' : 'চালু করুন'}</button> <button onclick="ofDel(${i})" class="text-slate-400 hover:text-rose-600 ml-1"><i class="fa-solid fa-trash"></i></button></td></tr>`; }).join('');
-    $('of-list').innerHTML = rows ? `<div class="overflow-x-auto"><table class="w-full text-xs"><tr class="bg-slate-50 font-bold text-slate-600"><th class="${TH}">প্রোডাক্ট</th><th class="${TH}">অফার</th><th class="${TH}">মেয়াদ</th><th class="${TH}">অবস্থা</th><th class="${TH}">অনলাইন শপ</th><th class="${TH}"></th></tr>${rows}</table></div>` : '<p class="text-sm text-slate-400">কোনো অফার নেই</p>';
+    const rows = offers().map((o, i) => { const st = offerState(o); return `<tr class="border-t ${st === 'শেষ' || st === 'বন্ধ' ? 'text-slate-400' : ''}"><td class="${TD}"><select onchange="ofName(${i},this.value)" class="border rounded-lg px-1.5 py-0.5 text-[11px] font-bold max-w-[9rem] ${o.name ? 'text-rose-700 bg-rose-50 border-rose-200' : 'text-slate-500'}">${ofNameOpts(o.name)}</select></td><td class="${TD} font-bold" title="${esc(o.all ? 'সকল প্রোডাক্ট' : ofKeys(o).join(', '))}">${o.all ? '<span class="px-1.5 py-0.5 rounded-full bg-indigo-100 text-indigo-700">সকল প্রোডাক্ট</span>' : esc(ofLabel(o))}</td><td class="${TD}">${o.type === 'pct' ? toBn(o.value) + '% ছাড়' : 'দাম ' + M(o.value)}</td><td class="${TD}">${esc(o.from || '—')} → ${esc(o.to || '—')}</td><td class="${TD} font-bold ${st === 'চলছে' ? 'text-emerald-600' : ''}">${st}</td><td class="${TD} whitespace-nowrap"><button onclick="ofOnl(${i})" class="border px-2 py-0.5 rounded-lg text-[11px] font-bold ${o.online ? 'bg-emerald-50 text-emerald-700 border-emerald-300' : 'text-slate-500'}">${o.online ? '🛒 অনলাইনে আছে' : 'অনলাইনে নেই'}</button></td><td class="${TD} whitespace-nowrap"><button onclick="ofTog(${i})" class="border px-2 py-0.5 rounded-lg text-[11px] font-bold">${o.active ? 'বন্ধ করুন' : 'চালু করুন'}</button> <button onclick="ofDel(${i})" class="text-slate-400 hover:text-rose-600 ml-1"><i class="fa-solid fa-trash"></i></button></td></tr>`; }).join('');
+    $('of-list').innerHTML = rows ? `<div class="overflow-x-auto"><table class="w-full text-xs"><tr class="bg-slate-50 font-bold text-slate-600"><th class="${TH}">অফারের নাম</th><th class="${TH}">প্রোডাক্ট</th><th class="${TH}">অফার</th><th class="${TH}">মেয়াদ</th><th class="${TH}">অবস্থা</th><th class="${TH}">অনলাইন শপ</th><th class="${TH}"></th></tr>${rows}</table></div>` : '<p class="text-sm text-slate-400">কোনো অফার নেই</p>';
 }
+const OF_NAMES = ["ঈদ অফার", "দুর্গাপূজা অফার", "পহেলা বৈশাখ অফার", "শীতকালীন অফার", "গ্রীষ্মকালীন অফার", "বর্ষাকালীন অফার", "বিজয় দিবস অফার", "সিজন এন্ডিং অফার", "বছর শেষের অফার", "ক্লিয়ারেন্স সেল", "ফ্ল্যাশ সেল"];
+const ofNameOpts = cur => '<option value="">— নাম দিন —</option>' + (cur && !OF_NAMES.includes(cur) ? `<option selected>${esc(cur)}</option>` : '') + OF_NAMES.map(n => `<option ${n === cur ? 'selected' : ''}>${n}</option>`).join('') + '<option value="__other">✍ নিজে লিখুন</option>';
+window.ofName = function (i, v) { if (v === '__other') { v = (prompt('অফারের নাম লিখুন (যেমন: স্পেশাল ডিসকাউন্ট)') || '').trim().slice(0, 40); if (!v) { renderOffers(); return; } } offers()[i].name = v; saveState(); renderOffers(); toast(v ? 'অফারের নাম সেভ হয়েছে: ' + v : 'অফারের নাম মুছে গেছে', 'success'); };
 window.ofPurpose = function () { const p = $('of-purpose'), w = $('of-pcw'); if (p && w) w.classList.toggle('hidden', p.value !== '__other'); };
 window.ofScope = function () { const s = $('of-scope'), p = $('of-pick'); if (s && p) p.classList.toggle('hidden', s.value !== 'some'); };
 window.ofFilter = function () { const q = (($('of-q') || {}).value || '').trim().toLowerCase(); document.querySelectorAll('.of-key-l').forEach(l => l.classList.toggle('hidden', !!q && !(l.dataset.n || '').includes(q))); };
@@ -5651,7 +5666,7 @@ function decorPills() {
         if (b.dataset.dec) return; const m = (b.getAttribute('onclick') || '').match(/decodeURIComponent\('([^']*)'\)/); if (!m) return; let k; try { k = decodeURIComponent(m[1]); } catch (e) { return; }
         b.dataset.dec = '1'; const p = photos()[k], o = activeOffer(k);
         if (p) b.insertAdjacentHTML('afterbegin', `<img src="${p}" style="height:26px;width:26px;object-fit:cover;border-radius:6px;display:inline-block;vertical-align:middle;margin-right:6px">`);
-        if (o) b.insertAdjacentHTML('beforeend', `<span class="ml-1 px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[9px] font-bold">🏷 ${o.type === 'pct' ? toBn(o.value) + '%' : 'অফার'}</span>`);
+        if (o) b.insertAdjacentHTML('beforeend', `<span class="ml-1 px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[9px] font-bold">🏷 ${o.name ? esc(o.name) + ' ' : ''}${o.type === 'pct' ? toBn(o.value) + '%' : 'অফার'}</span>`);
     });
 }
 const _rps = renderPOSSelector; renderPOSSelector = function () { const r = _rps.apply(this, arguments); try { decorPills(); } catch (e) { console.error(e); } return r; };
@@ -6188,13 +6203,7 @@ function loadBanner() {
     d.innerHTML = `<div class="flex items-start gap-3"><div class="flex-1 leading-relaxed">${msg}</div><button onclick="document.getElementById('load-banner').remove()" class="bg-slate-800 text-white rounded-lg px-3 py-1 font-bold shrink-0">বুঝেছি</button></div>`;
     document.body.appendChild(d);
 }
-function verChip() {
-    let c = $('ver-chip'); if (!window.CUR_USER) { if (c) c.style.display = 'none'; return; }
-    if (!c) { c = document.createElement('div'); c.id = 'ver-chip'; c.style.cssText = 'position:fixed;bottom:14px;left:104px;z-index:40;font-size:10px;font-weight:700;padding:4px 10px;border-radius:9999px;background:#1e293b;color:#fff;opacity:.9'; document.body.appendChild(c); }
-    const v = num(appState.fileVer), ts = num(appState.fileSavedAt); c.style.display = '';
-    c.textContent = v ? '📄 ফাইল ভার্সন ' + toBn(v) + (ts ? ' · ' + fmtTs(ts) : '') : '📄 ফাইল এখনো সেভ হয়নি';
-    c.title = 'প্রতিবার "ডেটা সহ ফাইল" সেভ করলে এই ভার্সন নম্বর বাড়ে — অন্যকে সবসময় সবচেয়ে বড় ভার্সনের ফাইল দিয়ে কাজ করতে বলুন';
-}
+function verChip() { const c = $('ver-chip'); if (c) c.remove(); }
 window.somiSaveNotice = function () {
     const v = num(appState.fileVer), ts = num(appState.fileSavedAt);
     const msg = `📢 সমীকরণ — আপডেটেড ফাইল (ভার্সন ${v})\nসেভ: ${fmtTs(ts)}\n\n✅ এই নতুন ফাইলটা খুলে কাজ করুন। আগের কোনো ফাইল আর খুলবেন না।\n⚠ ফাইল খুললে "আপডেটেড ফাইল" লেখা একটা বার্তা আসবে — OK চাপুন। না চাপলে/আগের ফাইলে কাজ করলে আমার পাঠানো নতুন ডেটা আপনার কাছে আসবে না এবং ডেটা হারিয়ে যেতে পারে।\n📎 (ফাইলটা সাথে অ্যাটাচ করে পাঠাচ্ছি)`;
@@ -6664,11 +6673,11 @@ function logoSmall() {
   return new Promise(res => {
     const im = new Image();
     im.onload = () => {
-      const c = document.createElement('canvas'); c.width = c.height = 96; const x = c.getContext('2d');
-      x.fillStyle = '#fff'; x.fillRect(0, 0, 96, 96);
-      const sc = Math.min(96 / im.width, 96 / im.height), w = im.width * sc, h = im.height * sc;
-      x.drawImage(im, (96 - w) / 2, (96 - h) / 2, w, h);
-      logoCache = {src, out: c.toDataURL('image/jpeg', .8)}; res(logoCache.out);
+      const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d');
+      x.fillStyle = '#fff'; x.fillRect(0, 0, 256, 256);
+      const sc = Math.min(256 / im.width, 256 / im.height), w = im.width * sc, h = im.height * sc;
+      x.drawImage(im, (256 - w) / 2, (256 - h) / 2, w, h);
+      logoCache = {src, out: c.toDataURL('image/jpeg', .92)}; res(logoCache.out);
     };
     im.onerror = () => res(''); im.src = src;
   });
