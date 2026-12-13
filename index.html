@@ -3158,7 +3158,7 @@ if(!raw){
 }
 if(typeof firebase==='undefined'){ov('<p class="font-bold text-rose-600">Firebase লোড হয়নি — ইন্টারনেট সংযোগ দেখুন।</p>');return}
 const cfg=JSON.parse(raw);firebase.initializeApp(cfg);
-const auth=firebase.auth(),db=firebase.firestore();
+const auth=firebase.auth(),db=firebase.firestore();try{db.enablePersistence({synchronizeTabs:true}).catch(function(){})}catch(e){}
 let me=null,ready={m:false,s:false},started=false,creating=false,applying=false,cache={},cacheMeta='',missing=false,unsub=[],timer=null;
 const KEEP=s=>{const {sales,users,brandLogo,...r}=s;return r};
 const rerender=()=>{['renderDashboard','renderInventoryTable','renderPOSSelector','renderSalesHistory','renderDeliverySettings','renderSavedItemDatalist','recalculatePOS'].forEach(f=>{try{window[f]&&window[f]()}catch(e){}});const a=document.querySelector('.tab-content:not(.hidden)');try{if(a&&a.id==='tab-daily')renderDaily();if(a&&a.id==='tab-admin')renderAdmin()}catch(e){}};
@@ -7064,5 +7064,94 @@ setInterval(() => {
 
 </script>
 
+<script>
+/* স্মার্ট রিপোর্ট: স্টক সতর্কতা, ধীরগতি পণ্য, লাভ, কাস্টমার, দৈনিক হিসাব */
+(function(){
+const $=id=>document.getElementById(id),bn=n=>String(n).replace(/\d/g,d=>'০১২৩৪৫৬৭৮৯'[d]),M=n=>'৳'+bn(Math.round(n)),E=t=>String(t==null?'':t).replace(/[<>&"]/g,''),iso=d=>d.toISOString().slice(0,10);
+const K=x=>x.brand?x.name+' • '+x.brand:x.name,ago=n=>{const d=new Date();d.setDate(d.getDate()-n);return iso(d)};
+const sales=()=>(appState.sales||[]).filter(s=>(s.orderStatus||'Active')!=='Cancelled'&&s.iso);
+function stock(){const m={};(appState.inventory||[]).filter(i=>!i.closed).forEach(i=>{const k=K(i),o=m[k]||(m[k]={k,q:0,cost:0,w:0,sell:i.sellPrice||0});o.q+=i.qty||0;const c=i.landedCost||i.buyPrice||0;o.cost+=c*(i.qty||1);o.w+=(i.qty||1)});Object.values(m).forEach(o=>{o.c=o.w?o.cost/o.w:0});return m}
+function sold(days){const f=ago(days),m={};sales().filter(s=>s.iso>=f).forEach(s=>(s.items||[]).forEach(x=>{const k=K(x),o=m[k]||(m[k]={q:0,rev:0});o.q+=x.qty||0;o.rev+=(x.qty||0)*(x.sellPrice||0)}));return m}
+const sec=(t,b)=>`<div class="border rounded-xl p-3 mb-3"><h3 class="font-bold text-sm mb-2">${t}</h3>${b||'<p class="text-xs text-slate-400">এখনো যথেষ্ট তথ্য নেই — বিক্রি জমলে এখানে দেখাবে</p>'}</div>`;
+window.smSlow=function(k){const t=new Date(),e=new Date();e.setDate(e.getDate()+14);appState.offers=appState.offers||[];appState.offers.push({id:'of'+Date.now(),name:'ক্লিয়ারেন্স সেল',all:false,keys:[k],key:k,type:'pct',value:15,from:iso(t),to:iso(e),active:true,online:false});saveState();alert('✅ "'+k+'" এ ১৫% ছাড়ের অফার তৈরি হয়েছে (১৪ দিন)। অনলাইনে দিতে চাইলে সিজন অফার ট্যাবে টিক দিন।');};
+function build(){
+ const st=stock(),s30=sold(30),s45=sold(45),s90=sold(90),T=iso(new Date());let h='';
+ const low=Object.values(st).map(o=>{const v=((s30[o.k]||{}).q||0)/30;return {k:o.k,q:o.q,v,d:v>0?o.q/v:999}}).filter(o=>(o.v>0&&o.d<=10)||(o.q<=3&&o.v>0)).sort((a,b)=>a.d-b.d);
+ h+=sec('⚠️ স্টক সতর্কতা — শীঘ্রই শেষ হবে',low.slice(0,12).map(o=>`<div class="flex justify-between text-xs py-1 border-t"><span>${E(o.k)}</span><span class="font-bold text-rose-600">স্টক ${bn(o.q)} · ≈${bn(Math.max(0,Math.round(o.d)))} দিনে শেষ → আবার কিনুন</span></div>`).join(''));
+ const slow=Object.values(st).filter(o=>o.q>0&&!((s45[o.k]||{}).q)).sort((a,b)=>b.q*b.c-a.q*a.c).slice(0,10);
+ h+=sec('🐢 ধীরগতি পণ্য (৪৫ দিনে বিক্রি নেই)',slow.map(o=>`<div class="flex justify-between items-center text-xs py-1 border-t"><span>${E(o.k)} · স্টক ${bn(o.q)} (আটকে ${M(o.q*o.c)})</span><button onclick="smSlow(this.dataset.k)" data-k="${E(o.k)}" class="bg-indigo-600 text-white px-2 py-0.5 rounded-lg font-bold">১৫% অফার দিন</button></div>`).join(''));
+ const pr=Object.entries(s90).map(([k,o])=>{const c=(st[k]||{}).c||0;return {k,q:o.q,p:o.rev-c*o.q}}).sort((a,b)=>b.p-a.p);
+ const neg=Object.values(st).filter(o=>o.sell&&o.c&&o.sell<o.c);
+ h+=sec('💰 লাভের বিশ্লেষণ (গত ৯০ দিন)',pr.slice(0,8).map(o=>`<div class="flex justify-between text-xs py-1 border-t"><span>${E(o.k)} (${bn(o.q)} পিস)</span><b class="${o.p<0?'text-rose-600':'text-emerald-600'}">${M(o.p)}</b></div>`).join('')+(neg.length?`<p class="text-xs text-rose-600 font-bold mt-2">⚠ কেনা দামের নিচে বিক্রি দাম: ${neg.map(o=>E(o.k)).join(', ')}</p>`:''));
+ const cu={};sales().forEach(s=>{const p=String(s.phone||'').replace(/\D/g,'').slice(-11);if(!p)return;const c=cu[p]||(cu[p]={p,n:s.customer,o:0,t:0,l:''});c.o++;c.t+=s.grandTotal||0;if(s.iso>c.l)c.l=s.iso});
+ const cl=Object.values(cu),wa=(c,m)=>'https://wa.me/88'+c.p+'?text='+encodeURIComponent(m);
+ const vip=cl.filter(c=>c.o>=3).sort((a,b)=>b.t-a.t).slice(0,8),dorm=cl.filter(c=>c.l<ago(60)).sort((a,b)=>b.t-a.t).slice(0,8);
+ const row=(c,m)=>`<div class="flex justify-between items-center text-xs py-1 border-t"><span>${E(c.n)} · ${bn(c.o)}বার · ${M(c.t)}</span><a target="_blank" href="${wa(c,m(c))}" class="bg-emerald-600 text-white px-2 py-0.5 rounded-lg font-bold">💬 WhatsApp</a></div>`;
+ h+=sec('👑 VIP কাস্টমার (৩+ বার কিনেছেন)',vip.map(c=>row(c,c=>`আসসালামু আলাইকুম ${c.n}, আমাদের পুরনো ও প্রিয় কাস্টমার হিসেবে আপনার জন্য বিশেষ অফার চলছে। — সমীকরণ`)).join(''));
+ h+=sec('😴 অনেকদিন আসেননি (৬০+ দিন)',dorm.map(c=>row(c,c=>`আসসালামু আলাইকুম ${c.n}, অনেকদিন দেখা নেই! নতুন কালেকশন ও অফার চলছে, একবার ঘুরে যান। — সমীকরণ`)).join(''));
+ const td=sales().filter(s=>s.iso===T),sm=(a,f)=>a.reduce((x,s)=>x+(f(s)||0),0),by={};td.forEach(s=>{by[s.paymentMethod||'Cash']=(by[s.paymentMethod||'Cash']||0)+(s.grandTotal||0)});
+ h+=sec('📒 আজকের হিসাব ('+T+')',`<div class="text-xs space-y-1"><div>মোট বিক্রি: <b>${bn(td.length)}টি ইনভয়েস · ${M(sm(td,s=>s.grandTotal))}</b></div><div>মোট খরচ (পণ্যের): ${M(sm(td,s=>s.totalCost))} · নিট লাভ: <b class="text-emerald-600">${M(sm(td,s=>s.netProfit))}</b></div>${Object.entries(by).map(([k,v])=>`<div>${E(k)}: ${M(v)}</div>`).join('')}</div>`);
+ 
+ const fr=ago(365),to=ago(320),ly={};sales().filter(x=>x.iso>=fr&&x.iso<=to).forEach(x=>(x.items||[]).forEach(i=>{const k=K(i);ly[k]=(ly[k]||0)+(i.qty||0)}));
+ const fc=Object.entries(ly).map(([k,q])=>({k,q,need:Math.ceil(q*1.1)-((st[k]||{}).q||0)})).filter(o=>o.need>0).sort((a,b)=>b.need-a.need).slice(0,10);
+ h+=sec('📅 ঈদ/মৌসুমের পূর্বাভাস (গত বছরের একই সময়ের বিক্রি দেখে)',fc.length?fc.map(o=>`<div class="flex justify-between text-xs py-1 border-t"><span>${E(o.k)} (গত বছর ${bn(o.q)} পিস)</span><b class="text-indigo-700">আরও ≈${bn(o.need)} পিস কিনে রাখুন</b></div>`).join(''):'<p class="text-xs text-slate-400">গত বছরের একই সময়ের বিক্রির ডেটা নেই, অথবা স্টক যথেষ্ট আছে।</p>');
+ const inv=sales().slice().sort((a,b)=>(b.iso||'').localeCompare(a.iso||'')).slice(0,30);
+ h+=sec('🧾 ইনভয়েস শেয়ার — ছবি / PDF / লেখা',`<input id="sm-iq" oninput="smIq()" placeholder="ইনভয়েস নম্বর, নাম বা মোবাইল দিয়ে খুঁজুন..." class="w-full border rounded-lg px-2 py-1 text-xs mb-1">`+inv.map(x=>`<div class="sm-inv flex flex-wrap justify-between items-center gap-1 text-xs py-1 border-t" data-t="${E((x.invoiceId||'')+' '+(x.customer||'')+' '+(x.phone||'')).toLowerCase()}"><span>${E(x.invoiceId)} · ${E(x.customer||'')} · ${M(x.grandTotal)}</span><span class="flex gap-1"><button onclick="smInv('${E(x.invoiceId)}','img')" class="bg-indigo-600 text-white px-2 py-0.5 rounded-lg font-bold">🖼 ছবি</button><button onclick="smInv('${E(x.invoiceId)}','pdf')" class="bg-rose-600 text-white px-2 py-0.5 rounded-lg font-bold">📄 PDF</button><a target="_blank" href="${invLink(x)}" class="bg-emerald-600 text-white px-2 py-0.5 rounded-lg font-bold">💬 লেখা</a></span></div>`).join(''));
+ return h}
+function invLink(x){const t='🧾 সমীকরণ — ইনভয়েস '+x.invoiceId+'\nতারিখ: '+x.iso+'\nনাম: '+(x.customer||'')+'\n'+(x.items||[]).map(i=>'• '+K(i)+(i.size&&i.size!=='No Size'?' ('+i.size+')':'')+(i.color?' '+i.color:'')+' × '+i.qty+' = ৳'+(i.qty*i.sellPrice)).join('\n')+'\nডেলিভারি: ৳'+(x.deliveryCharge||0)+'\nমোট: ৳'+(x.grandTotal||0)+'\nধন্যবাদ!';const p=String(x.phone||'').replace(/\D/g,'').slice(-11);return 'https://wa.me/'+(p?'88'+p:'')+'?text='+encodeURIComponent(t)}
+window.smScan=async function(){if(!('BarcodeDetector' in window)){alert('এই ব্রাউজারে স্ক্যান চলে না — Android Chrome ব্যবহার করুন');return}
+ const o=document.createElement('div');o.style.cssText='position:fixed;inset:0;z-index:2147483200;background:#000';o.innerHTML='<video autoplay playsinline style="width:100%;height:100%;object-fit:cover"></video><button style="position:fixed;top:12px;right:16px;color:#fff;font-size:30px">✕</button>';document.body.appendChild(o);
+ let stream;try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}})}catch(e){o.remove();alert('ক্যামেরার অনুমতি দিন');return}
+ const v=o.querySelector('video');v.srcObject=stream;const det=new BarcodeDetector();let on=true;const stop=()=>{on=false;stream.getTracks().forEach(t=>t.stop());o.remove()};o.querySelector('button').onclick=stop;
+ (async()=>{while(on){try{const r=await det.detect(v);if(r.length){const c=r[0].rawValue;stop();const i=document.querySelector('input[type=search],#pos-search,#search-input');if(i){i.value=c;i.dispatchEvent(new Event('input',{bubbles:true}));document.getElementById('sm-ov')&&(document.getElementById('sm-ov').style.display='none')}else alert('স্ক্যান: '+c);return}}catch(e){}await new Promise(r=>setTimeout(r,300))}})()};
+/* অফলাইন: সার্ভিস ওয়ার্কার + অফলাইন বার */
+if('serviceWorker' in navigator&&/^https?:/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(()=>{});
+function net(){let b=$('sm-off');if(!navigator.onLine&&!b){b=document.createElement('div');b.id='sm-off';b.textContent='📴 ইন্টারনেট নেই — বিক্রি চালিয়ে যান, নেট এলে নিজে থেকে সিঙ্ক হবে';b.style.cssText='position:fixed;top:0;left:0;right:0;z-index:2147483300;background:#e11d48;color:#fff;text-align:center;font-size:12px;font-weight:700;padding:4px';document.body.appendChild(b)}else if(navigator.onLine&&b)b.remove()}
+addEventListener('online',net);addEventListener('offline',net);net();
+window.smIq=function(){const q=($('sm-iq').value||'').trim().toLowerCase();document.querySelectorAll('.sm-inv').forEach(r=>r.style.display=!q||r.dataset.t.includes(q)?'':'none')};
+async function drawInv(x){
+ const items=x.items||[],rowH=46,disc=(Number(x.comboDiscount)||0)+(Number(x.extraDiscount)||0),ret=Number(x.returnDeductionAmount)||0,W=800,H=520+items.length*rowH+(disc?40:0)+(ret?40:0);
+ const cv=document.createElement('canvas');cv.width=W;cv.height=H;const c=cv.getContext('2d'),F='"Hind Siliguri","Noto Sans Bengali","Kalpurush",sans-serif';
+ try{await document.fonts.ready}catch(e){}
+ let logo=null;if(appState.brandLogo)logo=await new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=appState.brandLogo});
+ const T=(t,px,py,o={})=>{c.font=(o.w||400)+' '+(o.s||20)+'px '+F;c.fillStyle=o.c||'#0f172a';c.textAlign=o.a||'left';c.textBaseline='middle';c.fillText(t,px,py)};
+ const fit=(t,mw,s,w)=>{c.font=(w||400)+' '+s+'px '+F;t=String(t||'');while(t.length>1&&c.measureText(t).width>mw)t=t.slice(0,-1);return t};
+ c.fillStyle='#fff';c.fillRect(0,0,W,H);c.fillStyle='#312e81';c.fillRect(0,0,W,118);c.fillStyle='#f59e0b';c.fillRect(0,118,W,5);
+ let tx=34;if(logo){c.fillStyle='#fff';c.fillRect(24,18,86,86);const sc=Math.min(78/logo.width,78/logo.height);c.drawImage(logo,28+(78-logo.width*sc)/2,22+(78-logo.height*sc)/2,logo.width*sc,logo.height*sc);tx=128}
+ T('সমীকরণ',tx,46,{w:700,s:38,c:'#fff'});T('ইনভয়েস / ক্যাশ মেমো',tx,86,{s:20,c:'#c7d2fe'});
+ let y=158;const L=(k,v)=>{T(k,34,y,{s:19,c:'#64748b'});T(fit(v,560,20,600),170,y,{w:600,s:20});y+=36};
+ L('ইনভয়েস',x.invoiceId||'');L('তারিখ',x.iso||'');L('নাম',x.customer||'—');L('মোবাইল',x.phone||'—');L('ঠিকানা',x.address||x.locationLabel||'—');
+ y+=10;c.fillStyle='#eef2ff';c.fillRect(24,y-20,W-48,40);T('পণ্য',34,y,{w:700,s:18});T('পরিমাণ',520,y,{w:700,s:18,a:'right'});T('দর',640,y,{w:700,s:18,a:'right'});T('মোট',776,y,{w:700,s:18,a:'right'});y+=46;
+ items.forEach(i=>{const nm=K(i)+(i.size&&i.size!=='No Size'?' ('+i.size+')':'')+(i.color?' '+i.color:'');T(fit(nm,430,19),34,y,{s:19});T(bn(i.qty),520,y,{s:19,a:'right'});T(M(i.sellPrice),640,y,{s:19,a:'right'});T(M(i.qty*i.sellPrice),776,y,{s:19,w:600,a:'right'});c.fillStyle='#e2e8f0';c.fillRect(24,y+22,W-48,1);y+=rowH});
+ y+=14;const R=(k,v,b)=>{T(k,520,y,{s:b?24:19,w:b?700:400,a:'right',c:b?'#312e81':'#475569'});T(v,776,y,{s:b?26:19,w:b?700:600,a:'right',c:b?'#312e81':'#0f172a'});y+=b?50:40};
+ R('সাবটোটাল',M(x.subtotal||0));if(ret)R('ফেরত বাদ','− '+M(ret));if(disc)R('ছাড়','− '+M(disc));R('ডেলিভারি চার্জ',M(x.deliveryCharge||0));
+ c.fillStyle='#312e81';c.fillRect(380,y-24,396,2);y+=14;R('সর্বমোট',M(x.grandTotal||0),true);
+ T((x.paymentMethod||'')+(x.paymentStatus?' · '+x.paymentStatus:''),34,y-20,{s:16,c:'#64748b'});
+ T('ধন্যবাদ! আবার আসবেন 💙',W/2,H-34,{w:600,s:20,c:'#312e81',a:'center'});
+ return cv}
+function pdfFromJpeg(jpg,w,h){const W=595,H=Math.round(595*h/w),enc=new TextEncoder(),parts=[],offs=[];let len=0;
+ const add=d=>{const b=typeof d==='string'?enc.encode(d):d;parts.push(b);len+=b.length},obj=(n,body)=>{offs[n]=len;add(n+' 0 obj\n'+body+'\nendobj\n')};
+ add('%PDF-1.4\n');obj(1,'<< /Type /Catalog /Pages 2 0 R >>');obj(2,'<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
+ obj(3,'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+W+' '+H+'] /Resources << /XObject << /Im0 5 0 R >> >> /Contents 4 0 R >>');
+ const cs='q '+W+' 0 0 '+H+' 0 0 cm /Im0 Do Q';obj(4,'<< /Length '+cs.length+' >>\nstream\n'+cs+'\nendstream');
+ offs[5]=len;add('5 0 obj\n<< /Type /XObject /Subtype /Image /Width '+w+' /Height '+h+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+jpg.length+' >>\nstream\n');add(jpg);add('\nendstream\nendobj\n');
+ const xr=len;add('xref\n0 6\n0000000000 65535 f \n'+[1,2,3,4,5].map(n=>String(offs[n]).padStart(10,'0')+' 00000 n \n').join('')+'trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n'+xr+'\n%%EOF');
+ return new Blob(parts,{type:'application/pdf'})}
+window.smPdfFromJpeg=pdfFromJpeg;
+window.smInv=async function(id,mode){
+ const x=sales().find(z=>z.invoiceId===id);if(!x)return;
+ const cv=await drawInv(x),name=id+(mode==='pdf'?'.pdf':'.png');let blob;
+ if(mode==='pdf'){const b64=cv.toDataURL('image/jpeg',.93).split(',')[1],bin=atob(b64),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);blob=pdfFromJpeg(u,cv.width,cv.height)}
+ else blob=await new Promise(r=>cv.toBlob(r,'image/png'));
+ const f=new File([blob],name,{type:blob.type});
+ if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:'ইনভয়েস '+id});return}catch(e){if(e&&e.name==='AbortError')return}}
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();
+ alert('✅ ইনভয়েসের '+(mode==='pdf'?'PDF':'ছবি')+' ডাউনলোড হয়েছে।\nWhatsApp খুলে ক্যামেরা/ক্লিপ আইকন দিয়ে এই ফাইলটা পাঠান।')};
+
+window.smOpen=function(){let o=$('sm-ov');if(!o){o=document.createElement('div');o.id='sm-ov';o.className='fixed inset-0 z-[2147483100] bg-black/50 flex items-end sm:items-center justify-center p-2';document.body.appendChild(o)}
+ o.style.display='flex';o.innerHTML='<div class="bg-white rounded-2xl w-full max-w-2xl max-h-[88vh] overflow-y-auto p-4"><div class="flex justify-between items-center mb-3"><h2 class="font-bold text-base">📊 স্মার্ট রিপোর্ট <button onclick="smScan()" class="ml-2 text-xs bg-slate-800 text-white px-2 py-1 rounded-lg">📷 বারকোড স্ক্যান</button></h2><button onclick="document.getElementById(\'sm-ov\').style.display=\'none\'" class="text-2xl px-2">×</button></div>'+build()+'</div>'};
+setInterval(()=>{const a=window.CUR_USER&&window.CUR_USER.role==='admin';let b=$('sm-btn');if(a&&!b){b=document.createElement('button');b.id='sm-btn';b.textContent='📊 স্মার্ট';b.onclick=smOpen;b.style.cssText='position:fixed;left:10px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:2147482000;background:#4f46e5;color:#fff;border:0;border-radius:999px;padding:9px 14px;font-weight:700;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.25)';document.body.appendChild(b)}else if(!a&&b)b.remove()},1500);
+})();
+</script>
 </body>
 </html>

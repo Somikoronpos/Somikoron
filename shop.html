@@ -190,6 +190,37 @@ var store = {
 /* ---------- state ---------- */
 var db = null, meta = null, P = [], V = {}, cart = ls.get('somi_cart', []), cat = '', query = '';
 var sel = null, form = ls.get('somi_form', {name:'', phone:'', address:'', loc:'ctg_city', note:''});
+function lsg(k) { try { return JSON.parse(localStorage.getItem(k)) || []; } catch (e) { return []; } }
+function lss(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+var wl = lsg('somi_wl'), rv = lsg('somi_rv'), wlOnly = false;
+function rvAdd(pid) { rv = rv.filter(function (x) { return x !== pid; }); rv.unshift(pid); rv = rv.slice(0, 8); lss('somi_rv', rv); }
+window.wlTog = function () { wlOnly = !wlOnly; render(); };
+window.wlHeart = function (pid) { var i = wl.indexOf(pid); if (i < 0) wl.push(pid); else wl.splice(i, 1); lss('somi_wl', wl); if (sel && sel.p && sel.p.k === pid) drawProduct(); render(); };
+function rvHtml() { if (!rv.length || query || cat) return ''; var l = rv.map(function (k) { return P.filter(function (p) { return p.k === k; })[0]; }).filter(Boolean); if (!l.length) return ''; return '<div style="padding:2px 12px 6px"><div class="mini">🕘 সম্প্রতি দেখা</div><div class="chips">' + l.map(function (p) { return '<button class="chip" data-act="open" data-p="' + esc(p.k) + '">' + esc(p.n) + '</button>'; }).join('') + '</div></div>'; }
+function bannerHtml() {
+  var sl = [], seen = {}; P.forEach(function (p) { var o = offerOn(p), n = o && (o.n || 'অফার'); if (o && !seen[n]) { seen[n] = 1; sl.push('🏷 ' + esc(n) + ' চলছে' + (o.t === 'pct' ? ' — ' + bn(o.v) + '% ছাড়' : '') + cdown(o.e)); } });
+  ((meta && meta.cb) || []).filter(comboOn).forEach(function (r) { sl.push('🎁 ' + esc(r.n)); });
+  if (!sl.length) return ''; var g = ['linear-gradient(135deg,#4f46e5,#7c3aed)', 'linear-gradient(135deg,#e11d48,#f59e0b)', 'linear-gradient(135deg,#059669,#0ea5e9)'];
+  return '<div id="bsl" style="display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:8px;padding:8px 12px">' + sl.map(function (t, i) { return '<div style="flex:0 0 100%;scroll-snap-align:center;border-radius:14px;padding:18px 14px;color:#fff;font-weight:700;text-align:center;background:' + g[i % 3] + '">' + t + '</div>'; }).join('') + '</div>';
+}
+setInterval(function () { var b = document.getElementById('bsl'); if (!b || b.children.length < 2) return; var w = b.clientWidth, n = Math.round(b.scrollLeft / w) + 1; b.scrollTo({left: (n >= b.children.length ? 0 : n) * w, behavior: 'smooth'}); }, 4000);
+window.zoomImg = function (u) { var o = document.createElement('div'); o.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#000;overflow:auto'; o.innerHTML = '<button style="position:fixed;top:10px;right:14px;z-index:2;color:#fff;font-size:28px">✕</button><img src="' + u + '" style="width:100%;max-width:none;display:block;margin:auto;cursor:zoom-in">'; var im = o.querySelector('img'), z = false; im.onclick = function () { z = !z; im.style.width = z ? '250%' : '100%'; }; o.querySelector('button').onclick = function () { o.remove(); }; document.body.appendChild(o); };
+window.sizeGuide = function () {
+  var o = document.createElement('div'); o.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,.6);display:flex;align-items:center;justify-content:center;padding:16px';
+  var rows = [['S', '৩৮', '২৬'], ['M', '৪০', '২৭'], ['L', '৪২', '২৮'], ['XL', '৪৪', '২৯'], ['XXL', '৪৬', '৩০']], t = shop().sg;
+  o.innerHTML = '<div style="background:#fff;border-radius:16px;padding:16px;max-width:360px;width:100%"><b>📏 সাইজ গাইড</b>' + (t ? '<p style="white-space:pre-line;margin:8px 0;font-size:14px">' + esc(t) + '</p>' : '<table style="width:100%;border-collapse:collapse;margin:8px 0;text-align:center"><tr style="background:#eef2ff"><th>সাইজ</th><th>বুক (ইঞ্চি)</th><th>লম্বা (ইঞ্চি)</th></tr>' + rows.map(function (r) { return '<tr style="border-top:1px solid #e2e8f0"><td><b>' + r[0] + '</b></td><td>' + r[1] + '</td><td>' + r[2] + '</td></tr>'; }).join('') + '</table><p class="mini">সাধারণ গাইড — পণ্যভেদে সামান্য ভিন্ন হতে পারে।</p>') + '<button class="btn" style="margin-top:8px" id="sg-x">বন্ধ করুন</button></div>';
+  document.body.appendChild(o); o.onclick = function (e) { if (e.target === o || e.target.id === 'sg-x') o.remove(); };
+};
+function extraRow(p, ns) {
+  var w = wl.indexOf(p.k) >= 0, h = '<div style="display:flex;gap:6px;margin:6px 0"><button type="button" class="btn alt" style="margin:0" onclick="wlHeart(\'' + esc(p.k) + '\')">' + (w ? '❤️ পছন্দের তালিকায় আছে' : '🤍 পছন্দের তালিকায় রাখুন') + '</button>' + (ns ? '' : '<button type="button" class="btn alt" style="margin:0" onclick="sizeGuide()">📏 সাইজ গাইড</button>') + '</div>';
+  var sm = P.filter(function (x) { return x.k !== p.k && x.c === p.c; }).slice(0, 4);
+  if (sm.length) h += '<div class="lbl">আপনার পছন্দ হতে পারে</div><div class="chips">' + sm.map(function (x) { return '<button class="chip" data-act="open" data-p="' + esc(x.k) + '">' + esc(x.n) + '</button>'; }).join('') + '</div>';
+  return h;
+}
+var sortM = '';
+function cdown(e) { if (!e) return ''; var ms = new Date(e + 'T23:59:59') - Date.now(); if (ms <= 0) return ''; var d = Math.floor(ms / 864e5), hh = Math.floor(ms % 864e5 / 36e5); return ' • ⏳ আর ' + bn(d) + ' দিন ' + bn(hh) + ' ঘণ্টা'; }
+window.shareP = function (pid) { var p = P.filter(function (x) { return x.k === pid; })[0]; if (!p) return; var u = location.href.split('#')[0], t = p.n + ' — সমীকরণ অনলাইন শপ'; if (navigator.share) navigator.share({title: t, text: t, url: u}).catch(function () {}); else window.open('https://wa.me/?text=' + encodeURIComponent(t + ' ' + u), '_blank'); };
+document.addEventListener('change', function (e) { if (e.target && e.target.id === 'sortsel') { sortM = e.target.value; render(); } });
 var trackUnsub = null, t0 = Date.now(), cpn = null;
 var SRC = (new URLSearchParams(location.search).get('src') || '').slice(0, 30);
 
@@ -334,13 +365,15 @@ function visible() {
     if (cat && p.c !== cat) return false;
     if (q && (p.n + ' ' + (p.b || '') + ' ' + (p.c || '')).toLowerCase().indexOf(q) < 0) return false;
     if (hide && pStock(p) <= 0) return false;
+    if (wlOnly && wl.indexOf(p.k) < 0) return false;
     return true;
   });
 }
 function render() {
   if (location.hash.indexOf('#track') === 0) return;
   var cs = cats(), list = visible(), s = shop();
-  var h = '';
+  if (sortM) list = list.slice().sort(function (a, b) { var f = function (p) { return p.v.reduce(function (m, v) { return Math.min(m, priceOf(p, v)); }, 1e12); }; return sortM === 'lo' ? f(a) - f(b) : f(b) - f(a); });
+  var h = bannerHtml() + rvHtml() + '<div style="padding:0 12px 4px;display:flex;justify-content:space-between;gap:8px"><button type="button" onclick="wlTog()" style="padding:6px 12px;border-radius:10px;border:1px solid #cbd5e1;font-size:13px;background:' + (wlOnly ? '#fee2e2' : '#fff') + '">❤️ পছন্দের (' + bn(wl.length) + ')</button><select id="sortsel" style="padding:6px 10px;border-radius:10px;border:1px solid #cbd5e1;font-size:13px"><option value="">সাজান: ডিফল্ট</option><option value="lo"' + (sortM === 'lo' ? ' selected' : '') + '>দাম: কম → বেশি</option><option value="hi"' + (sortM === 'hi' ? ' selected' : '') + '>দাম: বেশি → কম</option></select></div>';
   if (cs.length) h += '<div class="chips"><button class="chip' + (cat ? '' : ' on') + '" data-act="cat" data-c="">সব</button>' + cs.map(function (c) { return '<button class="chip' + (cat === c ? ' on' : '') + '" data-act="cat" data-c="' + esc(c) + '">' + esc(c) + '</button>'; }).join('') + '</div>';
   if (!list.length) h += '<div class="empty">কোনো পণ্য পাওয়া যায়নি</div>';
   else h += '<div class="grid">' + list.map(function (p) {
@@ -374,6 +407,7 @@ function closeSheet() { $('sheet').innerHTML = ''; document.body.style.overflow 
 /* ---------- product sheet ---------- */
 function openProduct(pid) {
   var p = P.filter(function (x) { return x.k === pid; })[0]; if (!p) return;
+  rvAdd(pid);
   var colors = []; p.v.forEach(function (v) { if (colors.indexOf(v.c) < 0) colors.push(v.c); });
   var c0 = colors.filter(function (c) { return p.v.some(function (v) { return v.c === c && stockOf(v.i) > 0; }); })[0] || colors[0];
   sel = {p: p, color: c0, vid: null, qty: 1, imgs: [], at: 0};
@@ -391,7 +425,7 @@ function pickDefault() {
 }
 function drawGallery() {
   var el = $('gal'); if (!el) return;
-  el.innerHTML = '<div class="big">' + (sel.imgs.length ? '<img alt="" src="' + sel.imgs[sel.at] + '">' : '🛍️') + '</div>' +
+  el.innerHTML = '<div class="big">' + (sel.imgs.length ? '<img alt="" style="cursor:zoom-in" onclick="zoomImg(this.src)" src="' + sel.imgs[sel.at] + '">' : '🛍️') + '</div>' +
     (sel.imgs.length > 1 ? '<div class="thumbs">' + sel.imgs.map(function (u, i) { return '<img class="' + (i === sel.at ? 'on' : '') + '" data-act="img" data-i="' + i + '" src="' + u + '" alt="">'; }).join('') + '</div>' : '');
 }
 function drawProduct() {
@@ -402,7 +436,9 @@ function drawProduct() {
   var onlyNoSize = p.v.every(function (v) { return v.s === 'No Size' && !v.m; });
   var h = '<div class="sh"><b>' + esc(p.n) + '</b><button class="x" data-act="closeSheet">✕</button></div><div id="gal"></div>';
   if (p.b) h += '<div class="mini">' + esc(p.b) + '</div>';
-  h += '<div class="cp" style="font-size:20px;margin:4px 0">' + (cur ? money(priceOf(p, cur)) + (offerOn(p) ? ' <s class="was" style="font-size:14px">' + money(cur.p) + '</s> <span class="ofb2">🏷 ' + esc(offerOn(p).n || 'অফার') + '' + (offerOn(p).e ? ' • ' + esc(offerOn(p).e) + ' পর্যন্ত' : '') + '</span>' : '') : '') + '</div>';
+  h += '<div class="cp" style="font-size:20px;margin:4px 0">' + (cur ? money(priceOf(p, cur)) + (offerOn(p) ? ' <s class="was" style="font-size:14px">' + money(cur.p) + '</s> <span class="ofb2">🏷 ' + esc(offerOn(p).n || 'অফার') + '' + (offerOn(p).e ? ' • ' + esc(offerOn(p).e) + ' পর্যন্ত' + cdown(offerOn(p).e) : '') + '</span>' : '') : '') + '</div>';
+  h += extraRow(p, onlyNoSize);
+  h += '<button type="button" class="btn alt" style="margin:6px 0" onclick="shareP(\'' + esc(p.k) + '\')">📤 শেয়ার করুন (WhatsApp / Facebook)</button>';
   if (p.d) h += '<p style="font-size:14px;color:#334155;margin:6px 0;white-space:pre-line">' + esc(p.d) + '</p>';
   if (colors.length > 1 || (colors[0] && colors[0] !== '')) h += '<div class="lbl">রং</div><div class="opts">' + colors.map(function (c) { return '<button class="opt' + (c === sel.color ? ' on' : '') + '" data-act="color" data-c="' + esc(c) + '">' + esc(c || 'ডিফল্ট') + '</button>'; }).join('') + '</div>';
   if (!onlyNoSize) h += '<div class="lbl">সাইজ</div><div class="opts">' + vs.map(function (v) { return '<button class="opt' + (v.i === sel.vid ? ' on' : '') + '" ' + (stockOf(v.i) <= 0 ? 'disabled' : '') + ' data-act="var" data-i="' + esc(v.i) + '">' + esc(szl(v.s)) + (v.m ? ' × ' + esc(v.m) : '') + '</button>'; }).join('') + '</div>';
@@ -480,7 +516,7 @@ function placeOrder() {
 function trackUrl(id) { return location.origin + location.pathname + '#track=' + id; }
 function success(id, total) {
   sheet('<div style="text-align:center"><div style="font-size:50px">✅</div><div class="h2" style="margin:4px 0">অর্ডার সম্পন্ন হয়েছে!</div><p class="mini">আমরা শীঘ্রই কল/মেসেজ করে কনফার্ম করব। মোট ' + money(total) + ' (ক্যাশ অন ডেলিভারি)</p></div><div class="mini" style="text-align:center;margin-top:10px">আপনার ট্র্যাকিং কোড (সংরক্ষণ করে রাখুন)</div><div class="code">' + fmtCode(id) + '</div>' +
-    '<a class="btn" style="text-decoration:none" href="#track=' + id + '" data-act="closeSheet">অর্ডারের অবস্থা দেখুন</a><button class="btn alt" data-act="copy" data-u="' + esc(trackUrl(id)) + '">🔗 ট্র্যাকিং লিংক কপি করুন</button><button class="btn alt" data-act="closeSheet">আরও কেনাকাটা করুন</button>');
+    '<a class="btn" style="text-decoration:none" href="#track=' + id + '" data-act="closeSheet">অর্ডারের অবস্থা দেখুন</a><button class="btn alt" data-act="copy" data-u="' + esc(trackUrl(id)) + '">🔗 ট্র্যাকিং লিংক কপি করুন</button><button class="btn alt" data-act="closeSheet">আরও কেনাকাটা করুন</button>' + (shop().wa ? '<a class="btn alt" style="text-decoration:none" target="_blank" href="https://wa.me/' + waNum(shop().wa) + '?text=' + encodeURIComponent('আমার অর্ডার কনফার্ম করুন। ট্র্যাকিং কোড: ' + fmtCode(id) + ', মোট ' + money(total)) + '">💬 WhatsApp এ অর্ডার নিশ্চিত করুন</a>' : ''));
   cartBar();
 }
 

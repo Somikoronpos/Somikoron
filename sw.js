@@ -1,18 +1,8 @@
-/* সমীকরণ — service worker: অ্যাপ ইনস্টল চালু রাখে। নেটওয়ার্ক আগে, না পেলে ক্যাশ। */
-var CACHE = 'somikoron-v1';
-self.addEventListener('install', function (e) { self.skipWaiting(); });
-self.addEventListener('activate', function (e) {
-  e.waitUntil(caches.keys().then(function (ks) {
-    return Promise.all(ks.filter(function (k) { return k !== CACHE; }).map(function (k) { return caches.delete(k); }));
-  }).then(function () { return self.clients.claim(); }));
-});
-self.addEventListener('fetch', function (e) {
-  var r = e.request;
-  if (r.method !== 'GET') return;
-  var u = new URL(r.url);
-  if (u.origin !== self.location.origin) return;
-  e.respondWith(fetch(r).then(function (res) {
-    if (res && res.status === 200) { var c = res.clone(); caches.open(CACHE).then(function (ch) { ch.put(r, c); }); }
-    return res;
-  }).catch(function () { return caches.match(r).then(function (m) { return m || caches.match('./index.html'); }); }));
+const C='somi-v1';
+self.addEventListener('install',e=>self.skipWaiting());
+self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
+self.addEventListener('fetch',e=>{
+  const r=e.request;if(r.method!=='GET')return;const u=new URL(r.url);
+  if(/(firestore|identitytoolkit|securetoken|firebaseinstallations)\.googleapis\.com|firebaseio\.com/.test(u.host))return;
+  e.respondWith(fetch(r).then(res=>{if(res&&(res.ok||res.type==='opaque')){const cp=res.clone();caches.open(C).then(c=>c.put(r,cp))}return res}).catch(()=>caches.match(r).then(m=>m||(r.mode==='navigate'?caches.match('index.html'):undefined))));
 });
