@@ -255,8 +255,13 @@ function fulls(pid, iv) {
   return store.get(key).then(function (c) {
     if (c && c.iv === iv) return c.imgs;
     return db.doc('pfull/' + pid).get().then(function (d) {
-      if (d.exists) { var o = {iv: d.data().v, imgs: d.data().imgs || []}; store.set(key, o); return o.imgs; }
-      return [];
+      if (!d.exists) return [];
+      var imgs = d.data().imgs || [], n = d.data().n || 1, v = d.data().v, jobs = [];
+      for (var i = 1; i < n; i++) jobs.push(db.doc('pfull/' + pid + 'x' + i).get());
+      return Promise.all(jobs).then(function (docs) {
+        docs.forEach(function (e) { if (e.exists) imgs = imgs.concat(e.data().imgs || []); });
+        store.set(key, {iv: v, imgs: imgs}); return imgs;
+      });
     });
   }).catch(function () { return []; });
 }
@@ -326,7 +331,7 @@ function render() {
   if (!list.length) h += '<div class="empty">কোনো পণ্য পাওয়া যায়নি</div>';
   else h += '<div class="grid">' + list.map(function (p) {
     var st = pStock(p), lo = p.v.reduce(function (a, v) { return Math.min(a, priceOf(p, v)); }, 1e12), hi = p.v.reduce(function (a, v) { return Math.max(a, priceOf(p, v)); }, 0), isOf = !!offerOn(p), olo = p.v.reduce(function (a, v) { return Math.min(a, v.p); }, 1e12);
-    return '<button class="card" data-act="open" data-p="' + esc(p.k) + '">' + (isOf ? '<span class="ofb">🏷 অফার</span>' : '') + (st <= 0 ? '<span class="oos">স্টক শেষ</span>' : (st <= 3 ? '<span class="low">মাত্র ' + bn(st) + ' পিস</span>' : '')) +
+    return '<button class="card" data-act="open" data-p="' + esc(p.k) + '">' + (isOf ? '<span class="ofb">🏷 ' + esc(offerOn(p).n || 'অফার') + '</span>' : '') + (st <= 0 ? '<span class="oos">স্টক শেষ</span>' : (st <= 3 ? '<span class="low">মাত্র ' + bn(st) + ' পিস</span>' : '')) +
       '<div class="ph" data-pid="' + esc(p.k) + '" data-iv="' + (p.iv | 0) + '">🛍️</div><div class="ci"><div class="cn">' + esc(p.n) + '</div>' + (p.b ? '<div class="cb">' + esc(p.b) + '</div>' : '') +
       '<div class="cp">' + (lo === hi ? money(lo) : money(lo) + ' – ' + money(hi)) + (isOf ? ' <s class="was">' + money(olo) + '</s>' : '') + '</div></div></button>';
   }).join('') + '</div>';
@@ -383,7 +388,7 @@ function drawProduct() {
   var onlyNoSize = p.v.every(function (v) { return v.s === 'No Size' && !v.m; });
   var h = '<div class="sh"><b>' + esc(p.n) + '</b><button class="x" data-act="closeSheet">✕</button></div><div id="gal"></div>';
   if (p.b) h += '<div class="mini">' + esc(p.b) + '</div>';
-  h += '<div class="cp" style="font-size:20px;margin:4px 0">' + (cur ? money(priceOf(p, cur)) + (offerOn(p) ? ' <s class="was" style="font-size:14px">' + money(cur.p) + '</s> <span class="ofb2">🏷 অফার' + (offerOn(p).e ? ' • ' + esc(offerOn(p).e) + ' পর্যন্ত' : '') + '</span>' : '') : '') + '</div>';
+  h += '<div class="cp" style="font-size:20px;margin:4px 0">' + (cur ? money(priceOf(p, cur)) + (offerOn(p) ? ' <s class="was" style="font-size:14px">' + money(cur.p) + '</s> <span class="ofb2">🏷 ' + esc(offerOn(p).n || 'অফার') + '' + (offerOn(p).e ? ' • ' + esc(offerOn(p).e) + ' পর্যন্ত' : '') + '</span>' : '') : '') + '</div>';
   if (p.d) h += '<p style="font-size:14px;color:#334155;margin:6px 0;white-space:pre-line">' + esc(p.d) + '</p>';
   if (colors.length > 1 || (colors[0] && colors[0] !== '')) h += '<div class="lbl">রং</div><div class="opts">' + colors.map(function (c) { return '<button class="opt' + (c === sel.color ? ' on' : '') + '" data-act="color" data-c="' + esc(c) + '">' + esc(c || 'ডিফল্ট') + '</button>'; }).join('') + '</div>';
   if (!onlyNoSize) h += '<div class="lbl">সাইজ</div><div class="opts">' + vs.map(function (v) { return '<button class="opt' + (v.i === sel.vid ? ' on' : '') + '" ' + (stockOf(v.i) <= 0 ? 'disabled' : '') + ' data-act="var" data-i="' + esc(v.i) + '">' + esc(szl(v.s)) + (v.m ? ' × ' + esc(v.m) : '') + '</button>'; }).join('') + '</div>';

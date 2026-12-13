@@ -5573,15 +5573,15 @@ document.addEventListener('change', e => { if (e.target && ['st-staff', 'st-type
 const photos = () => (appState.itemPhotos = appState.itemPhotos || {});
 function renderPhotos() {
     const tab = $('tab-inventory'); if (!tab) return;
-    if (!$('ph-card')) tab.insertAdjacentHTML('beforeend', CARD('ph-card', 'প্রোডাক্টের ছবি <span class="font-normal text-xs text-slate-500">(এখানে একবার ছবি দিলেই POS-এ এবং অনলাইন শপে — দুই জায়গাতেই চলে যাবে, সর্বোচ্চ ৪টি)</span>', '<div id="ph-body"></div>'));
+    if (!$('ph-card')) tab.insertAdjacentHTML('beforeend', CARD('ph-card', 'প্রোডাক্টের ছবি <span class="font-normal text-xs text-slate-500">(এখানে একবার ছবি দিলেই POS-এ এবং অনলাইন শপে — দুই জায়গাতেই চলে যাবে, সর্বোচ্চ ১০টি, HD কোয়ালিটিতে)</span>', '<div id="ph-body"></div>'));
     const keys = [...new Set((appState.inventory || []).filter(i => !i.closed).map(itemKeyOf))]; const kb = Math.round(JSON.stringify(photos()).length / 1024);
     const onl = k => { try { return !!(window.__onl && window.__onl.has(k)); } catch (e) { return false; } };
-    $('ph-body').innerHTML = (keys.length ? `<div class="grid grid-cols-2 md:grid-cols-4 gap-3">${keys.map((k, i) => `<div class="border rounded-xl p-2 text-center text-xs"><div class="h-24 flex items-center justify-center bg-slate-50 rounded-lg overflow-hidden">${photos()[k] ? `<img src="${photos()[k]}" class="max-h-24">` : '<span class="text-slate-300 text-2xl">🖼</span>'}</div><p class="font-bold mt-1 truncate">${esc(k)}</p>${onl(k) ? '<p class="text-[10px] font-bold text-emerald-600">🛒 অনলাইন শপে আছে</p>' : ''}<label class="inline-block mt-1 bg-indigo-600 text-white px-2 py-0.5 rounded-lg font-bold cursor-pointer">${photos()[k] ? 'আরও ছবি যোগ' : 'ছবি দিন (১–৪টি)'}<input type="file" accept="image/*" multiple class="hidden" onchange="phUp(${i},this)"></label>${photos()[k] ? ` <button onclick="phDel(${i})" class="text-rose-500 font-bold">সব মুছুন</button>` : ''}</div>`).join('')}</div>` : '<p class="text-sm text-slate-400">স্টকে কোনো প্রোডাক্ট নেই</p>') + `<p class="text-[11px] ${kb > 2000 ? 'text-rose-600 font-bold' : 'text-slate-500'}">POS-এর জন্য ছোট ছবি (২০০px) ফোনে সেভ হয়; অনলাইন শপের বড় ছবি অনলাইন ডাটাবেসে যায়। POS ছবির সাইজ ≈ ${toBn(kb)} KB${kb > 2000 ? ' — ব্রাউজারের সীমা কাছাকাছি, ছবি কমান' : ''}।</p>`;
+    $('ph-body').innerHTML = (keys.length ? `<div class="grid grid-cols-2 md:grid-cols-4 gap-3">${keys.map((k, i) => `<div class="border rounded-xl p-2 text-center text-xs"><div class="h-24 flex items-center justify-center bg-slate-50 rounded-lg overflow-hidden">${photos()[k] ? `<img src="${photos()[k]}" class="max-h-24">` : '<span class="text-slate-300 text-2xl">🖼</span>'}</div><p class="font-bold mt-1 truncate">${esc(k)}</p>${onl(k) ? '<p class="text-[10px] font-bold text-emerald-600">🛒 অনলাইন শপে আছে</p>' : ''}<label class="inline-block mt-1 bg-indigo-600 text-white px-2 py-0.5 rounded-lg font-bold cursor-pointer">${photos()[k] ? 'আরও ছবি যোগ' : 'ছবি দিন (১–১০টি)'}<input type="file" accept="image/*" multiple class="hidden" onchange="phUp(${i},this)"></label>${photos()[k] ? ` <button onclick="phDel(${i})" class="text-rose-500 font-bold">সব মুছুন</button>` : ''}</div>`).join('')}</div>` : '<p class="text-sm text-slate-400">স্টকে কোনো প্রোডাক্ট নেই</p>') + `<p class="text-[11px] ${kb > 2000 ? 'text-rose-600 font-bold' : 'text-slate-500'}">POS-এর জন্য ছোট ছবি (২০০px) ফোনে সেভ হয়; অনলাইন শপের বড় ছবি অনলাইন ডাটাবেসে যায়। POS ছবির সাইজ ≈ ${toBn(kb)} KB${kb > 2000 ? ' — ব্রাউজারের সীমা কাছাকাছি, ছবি কমান' : ''}।</p>`;
     window.__phKeys = keys;
 }
 window.__renderPhotos = renderPhotos;
 window.phUp = async function (i, inp) {
-    const k = (window.__phKeys || [])[i], files = Array.from(inp.files || []).slice(0, 4); if (!files.length || !k) return;
+    const k = (window.__phKeys || [])[i], files = Array.from(inp.files || []).slice(0, 10); if (!files.length || !k) return;
     if (window.__onl && window.__onl.ready()) {
         const ok = await window.__onl.add(k, files); inp.value = '';
         try { renderPhotos(); renderPOSSelector(); } catch (e) {} return;
@@ -5614,27 +5614,30 @@ addVariantToCart = function (id) {
 };
 function renderOffers() {
     const tab = $('tab-inventory'); if (!tab) return;
-    if (!$('of-card')) tab.insertAdjacentHTML('beforeend', CARD('of-card', 'সিজন / অফার প্রাইস <span class="font-normal text-xs text-slate-500">(নির্দিষ্ট তারিখের মধ্যে POS-এ প্রোডাক্ট কম দামে যাবে)</span>', `<div id="of-form" class="flex flex-wrap items-end gap-2"><label class="text-[11px] font-bold text-slate-600">কোন প্রোডাক্টে<select id="of-scope" onchange="ofScope()" class="block ${IN}"><option value="all">সকল প্রোডাক্ট</option><option value="some">নির্দিষ্ট প্রোডাক্ট</option></select></label><label class="text-[11px] font-bold text-slate-600">ধরন<select id="of-type" class="block ${IN}"><option value="pct">ছাড় শতকরা (%)</option><option value="fix">অফার দাম (৳)</option></select></label><label class="text-[11px] font-bold text-slate-600">পরিমাণ<input id="of-val" type="number" min="1" class="block w-24 ${IN}"></label><label class="text-[11px] font-bold text-slate-600">শুরু<input id="of-from" type="date" class="block ${IN}"></label><label class="text-[11px] font-bold text-slate-600">শেষ<input id="of-to" type="date" class="block ${IN}"></label><label class="flex items-center gap-1.5 text-[11px] font-bold text-slate-700 pb-2 cursor-pointer"><input type="checkbox" id="of-online"> 🛒 অনলাইন শপেও দেখাও</label><button onclick="ofAdd()" class="bg-indigo-600 text-white px-3 py-1.5 rounded-lg text-xs font-bold">অফার যোগ করুন</button></div><div id="of-pick" class="hidden border border-slate-200 rounded-xl p-2.5 space-y-2 bg-slate-50"><div class="flex flex-wrap items-center gap-2"><input id="of-q" oninput="ofFilter()" placeholder="প্রোডাক্ট খুঁজুন..." class="${IN} w-48"><button type="button" onclick="ofAllKeys(true)" class="border border-slate-300 bg-white px-2.5 py-1 rounded-lg text-[11px] font-bold">সব বাছুন</button><button type="button" onclick="ofAllKeys(false)" class="border border-slate-300 bg-white px-2.5 py-1 rounded-lg text-[11px] font-bold">পরিষ্কার</button><span id="of-cnt" class="text-[11px] font-bold text-indigo-700"></span></div><div id="of-keys" class="flex flex-wrap gap-2 max-h-52 overflow-y-auto"></div></div><p class="text-[11px] text-slate-500">"সকল প্রোডাক্ট" দিলে স্টকের সব পণ্যে (নতুন পণ্যেও) একই অফার চলবে। কোনো পণ্যে আলাদা নির্দিষ্ট অফার থাকলে সেই পণ্যে নির্দিষ্ট অফারটাই কাজ করবে।</p><div id="of-list"></div>`));
+    if (!$('of-card')) tab.insertAdjacentHTML('beforeend', CARD('of-card', 'সিজন / অফার প্রাইস <span class="font-normal text-xs text-slate-500">(নির্দিষ্ট তারিখের মধ্যে POS-এ প্রোডাক্ট কম দামে যাবে)</span>', `<div id="of-form" class="flex flex-wrap items-end gap-2"><label class="text-[11px] font-bold text-slate-600">অফারের নাম / উপলক্ষ<select id="of-purpose" onchange="ofPurpose()" class="block ${IN}"><option value="">— উপলক্ষ বাছুন —</option><option>ঈদ অফার</option><option>দুর্গাপূজা অফার</option><option>পহেলা বৈশাখ অফার</option><option>শীতকালীন অফার</option><option>গ্রীষ্মকালীন অফার</option><option>বর্ষাকালীন অফার</option><option>বিজয় দিবস অফার</option><option>সিজন এন্ডিং অফার</option><option>বছর শেষের অফার</option><option>ক্লিয়ারেন্স সেল</option><option>ফ্ল্যাশ সেল</option><option value="__other">✍ অন্যান্য (নিজে লিখুন)</option></select></label><label id="of-pcw" class="hidden text-[11px] font-bold text-slate-600">নিজের নাম লিখুন<input id="of-pcustom" maxlength="40" placeholder="যেমন: স্পেশাল ডিসকাউন্ট" class="block w-44 ${IN}"></label><label class="text-[11px] font-bold text-slate-600">কোন প্রোডাক্টে<select id="of-scope" onchange="ofScope()" class="block ${IN}"><option value="all">সকল প্রোডাক্ট</option><option value="some">নির্দিষ্ট প্রোডাক্ট</option></select></label><label class="text-[11px] font-bold text-slate-600">ধরন<select id="of-type" class="block ${IN}"><option value="pct">ছাড় শতকরা (%)</option><option value="fix">অফার দাম (৳)</option></select></label><label class="text-[11px] font-bold text-slate-600">পরিমাণ<input id="of-val" type="number" min="1" class="block w-24 ${IN}"></label><label class="text-[11px] font-bold text-slate-600">শুরু<input id="of-from" type="date" class="block ${IN}"></label><label class="text-[11px] font-bold text-slate-600">শেষ<input id="of-to" type="date" class="block ${IN}"></label><label class="flex items-center gap-1.5 text-[11px] font-bold text-slate-700 pb-2 cursor-pointer"><input type="checkbox" id="of-online"> 🛒 অনলাইন শপেও দেখাও</label><button onclick="ofAdd()" class="bg-indigo-600 text-white px-3 py-1.5 rounded-lg text-xs font-bold">অফার যোগ করুন</button></div><div id="of-pick" class="hidden border border-slate-200 rounded-xl p-2.5 space-y-2 bg-slate-50"><div class="flex flex-wrap items-center gap-2"><input id="of-q" oninput="ofFilter()" placeholder="প্রোডাক্ট খুঁজুন..." class="${IN} w-48"><button type="button" onclick="ofAllKeys(true)" class="border border-slate-300 bg-white px-2.5 py-1 rounded-lg text-[11px] font-bold">সব বাছুন</button><button type="button" onclick="ofAllKeys(false)" class="border border-slate-300 bg-white px-2.5 py-1 rounded-lg text-[11px] font-bold">পরিষ্কার</button><span id="of-cnt" class="text-[11px] font-bold text-indigo-700"></span></div><div id="of-keys" class="flex flex-wrap gap-2 max-h-52 overflow-y-auto"></div></div><p class="text-[11px] text-slate-500">"সকল প্রোডাক্ট" দিলে স্টকের সব পণ্যে (নতুন পণ্যেও) একই অফার চলবে। কোনো পণ্যে আলাদা নির্দিষ্ট অফার থাকলে সেই পণ্যে নির্দিষ্ট অফারটাই কাজ করবে।</p><div id="of-list"></div>`));
     const keys = [...new Set((appState.inventory || []).filter(i => !i.closed).map(itemKeyOf))], keep = [...document.querySelectorAll('.of-key:checked')].map(x => x.value);
     $('of-keys').innerHTML = keys.map(k => `<label class="of-key-l flex items-center gap-1 border bg-white rounded-lg px-2 py-1 text-xs cursor-pointer" data-n="${esc(k).toLowerCase()}"><input type="checkbox" class="of-key" value="${esc(k)}" onchange="ofCnt()" ${keep.includes(k) ? 'checked' : ''}> ${esc(k)}</label>`).join('') || '<span class="text-slate-400 text-xs">স্টকে প্রোডাক্ট নেই</span>';
-    ofScope(); ofFilter(); ofCnt();
-    const rows = offers().map((o, i) => { const st = offerState(o); return `<tr class="border-t ${st === 'শেষ' || st === 'বন্ধ' ? 'text-slate-400' : ''}"><td class="${TD} font-bold" title="${esc(o.all ? 'সকল প্রোডাক্ট' : ofKeys(o).join(', '))}">${o.all ? '<span class="px-1.5 py-0.5 rounded-full bg-indigo-100 text-indigo-700">সকল প্রোডাক্ট</span>' : esc(ofLabel(o))}</td><td class="${TD}">${o.type === 'pct' ? toBn(o.value) + '% ছাড়' : 'দাম ' + M(o.value)}</td><td class="${TD}">${esc(o.from || '—')} → ${esc(o.to || '—')}</td><td class="${TD} font-bold ${st === 'চলছে' ? 'text-emerald-600' : ''}">${st}</td><td class="${TD} whitespace-nowrap"><button onclick="ofOnl(${i})" class="border px-2 py-0.5 rounded-lg text-[11px] font-bold ${o.online ? 'bg-emerald-50 text-emerald-700 border-emerald-300' : 'text-slate-500'}">${o.online ? '🛒 অনলাইনে আছে' : 'অনলাইনে নেই'}</button></td><td class="${TD} whitespace-nowrap"><button onclick="ofTog(${i})" class="border px-2 py-0.5 rounded-lg text-[11px] font-bold">${o.active ? 'বন্ধ করুন' : 'চালু করুন'}</button> <button onclick="ofDel(${i})" class="text-slate-400 hover:text-rose-600 ml-1"><i class="fa-solid fa-trash"></i></button></td></tr>`; }).join('');
+    ofScope(); ofPurpose(); ofFilter(); ofCnt();
+    const rows = offers().map((o, i) => { const st = offerState(o); return `<tr class="border-t ${st === 'শেষ' || st === 'বন্ধ' ? 'text-slate-400' : ''}"><td class="${TD} font-bold" title="${esc(o.all ? 'সকল প্রোডাক্ট' : ofKeys(o).join(', '))}">${o.name ? '<div class="text-[10px] font-bold text-rose-600 mb-0.5">🏷 ' + esc(o.name) + '</div>' : ''}${o.all ? '<span class="px-1.5 py-0.5 rounded-full bg-indigo-100 text-indigo-700">সকল প্রোডাক্ট</span>' : esc(ofLabel(o))}</td><td class="${TD}">${o.type === 'pct' ? toBn(o.value) + '% ছাড়' : 'দাম ' + M(o.value)}</td><td class="${TD}">${esc(o.from || '—')} → ${esc(o.to || '—')}</td><td class="${TD} font-bold ${st === 'চলছে' ? 'text-emerald-600' : ''}">${st}</td><td class="${TD} whitespace-nowrap"><button onclick="ofOnl(${i})" class="border px-2 py-0.5 rounded-lg text-[11px] font-bold ${o.online ? 'bg-emerald-50 text-emerald-700 border-emerald-300' : 'text-slate-500'}">${o.online ? '🛒 অনলাইনে আছে' : 'অনলাইনে নেই'}</button></td><td class="${TD} whitespace-nowrap"><button onclick="ofTog(${i})" class="border px-2 py-0.5 rounded-lg text-[11px] font-bold">${o.active ? 'বন্ধ করুন' : 'চালু করুন'}</button> <button onclick="ofDel(${i})" class="text-slate-400 hover:text-rose-600 ml-1"><i class="fa-solid fa-trash"></i></button></td></tr>`; }).join('');
     $('of-list').innerHTML = rows ? `<div class="overflow-x-auto"><table class="w-full text-xs"><tr class="bg-slate-50 font-bold text-slate-600"><th class="${TH}">প্রোডাক্ট</th><th class="${TH}">অফার</th><th class="${TH}">মেয়াদ</th><th class="${TH}">অবস্থা</th><th class="${TH}">অনলাইন শপ</th><th class="${TH}"></th></tr>${rows}</table></div>` : '<p class="text-sm text-slate-400">কোনো অফার নেই</p>';
 }
+window.ofPurpose = function () { const p = $('of-purpose'), w = $('of-pcw'); if (p && w) w.classList.toggle('hidden', p.value !== '__other'); };
 window.ofScope = function () { const s = $('of-scope'), p = $('of-pick'); if (s && p) p.classList.toggle('hidden', s.value !== 'some'); };
 window.ofFilter = function () { const q = (($('of-q') || {}).value || '').trim().toLowerCase(); document.querySelectorAll('.of-key-l').forEach(l => l.classList.toggle('hidden', !!q && !(l.dataset.n || '').includes(q))); };
 window.ofAllKeys = function (on) { document.querySelectorAll('.of-key-l:not(.hidden) .of-key').forEach(c => { c.checked = on; }); ofCnt(); };
 window.ofCnt = function () { const e = $('of-cnt'); if (e) { const n = document.querySelectorAll('.of-key:checked').length; e.textContent = n ? toBn(n) + 'টি বাছা হয়েছে' : ''; } };
 window.ofAdd = function () {
     const scope = $('of-scope').value, type = $('of-type').value, v = Number($('of-val').value) || 0, all = scope === 'all', keys = [...document.querySelectorAll('.of-key:checked')].map(x => x.value);
+    const pv = $('of-purpose').value, name = pv === '__other' ? ($('of-pcustom').value || '').trim() : pv;
+    if (!name) { toast(pv === '__other' ? 'অফারের নিজের নামটা লিখুন' : 'অফারের নাম / উপলক্ষ বাছুন (যেমন ঈদ অফার)', 'warning'); return; }
     if (v <= 0) { toast('অফারের পরিমাণ দিন', 'warning'); return; }
     if (!all && !keys.length) { toast('নির্দিষ্ট প্রোডাক্টের তালিকা থেকে কমপক্ষে একটা বাছুন', 'warning'); return; }
     if (type === 'pct' && v >= 100) { toast('ছাড় ১০০% এর কম হতে হবে', 'warning'); return; }
     const from = $('of-from').value, to = $('of-to').value; if (from && to && to < from) { toast('শেষের তারিখ শুরুর আগে হতে পারে না', 'warning'); return; }
     const inv = (appState.inventory || []).filter(i => !i.closed && (all || keys.includes(itemKeyOf(i)))); if (!inv.length) { toast('স্টকে কোনো প্রোডাক্ট নেই', 'warning'); return; }
     const minCost = Math.min(...inv.map(i => i.landedCost || i.buyPrice || 0)), minSell = Math.min(...inv.map(i => i.sellPrice || 0)), price = offerPrice({ type, value: v }, minSell);
-    offers().push({ id: 'of' + Date.now(), all, keys: all ? [] : keys, key: all ? '__ALL__' : keys[0], type, value: v, from, to, active: true, online: !!($('of-online') && $('of-online').checked) }); saveState();
-    ['of-val', 'of-from', 'of-to'].forEach(i => { $(i).value = ''; }); document.querySelectorAll('.of-key').forEach(x => { x.checked = false; }); renderOffers();
+    offers().push({ id: 'of' + Date.now(), name, all, keys: all ? [] : keys, key: all ? '__ALL__' : keys[0], type, value: v, from, to, active: true, online: !!($('of-online') && $('of-online').checked) }); saveState();
+    ['of-val', 'of-from', 'of-to', 'of-pcustom'].forEach(i => { $(i).value = ''; }); $('of-purpose').value = ''; ofPurpose(); document.querySelectorAll('.of-key').forEach(x => { x.checked = false; }); renderOffers();
     toast(price < minCost ? '⚠ অফার দাম খরচের (' + M(minCost) + ') চেয়েও কম — লোকসান হবে' : 'অফার যোগ হয়েছে (' + (all ? 'সকল প্রোডাক্টে' : toBn(keys.length) + 'টি প্রোডাক্টে') + ')', price < minCost ? 'warning' : 'success');
 };
 window.ofTog = i => { offers()[i].active = !offers()[i].active; saveState(); renderOffers(); };
@@ -6644,7 +6647,7 @@ function buildCatalog() {
     const it = s.items[g.pid]; if (!it || !it.on) return;
     const P0 = {k: g.pid, n: g.name, b: g.brand, c: it.cat || '', d: it.d || '', iv: it.iv || 0,
       v: g.v.map(i => ({i: i.id, c: i.color || '', s: i.size || 'No Size', m: i.measure || '', p: Number(i.sellPrice) || 0}))};
-    const off = onlineOffer(g.k); if (off) P0.of = {t: off.type, v: Number(off.value) || 0, f: off.from || '', e: off.to || ''};
+    const off = onlineOffer(g.k); if (off) P0.of = {t: off.type, v: Number(off.value) || 0, f: off.from || '', e: off.to || '', n: String(off.name || '').slice(0, 40)};
     prods.push(P0);
     g.v.forEach(i => { stock[i.id] = Math.max(0, i.qty | 0); });
   });
@@ -6676,7 +6679,7 @@ async function legacyPhotoSync() {
   const s = S(), ip = appState.itemPhotos || {}; let ch = false;
   for (const g of groups()) {
     const it = s.items[g.pid]; if (!it || !it.on || it.iv || !ip[g.k] || psTried.has(g.pid)) continue; psTried.add(g.pid);
-    try { const im = await loadImg(ip[g.k]), th = squareJpeg(im, 300, .72), v = Date.now(); await db.doc('pfull/' + g.pid).set({v, imgs: [ip[g.k]]}); await db.doc('pimg/' + g.pid).set({v, th}); it.iv = v; thumbCache[g.pid] = {iv: v, th}; ch = true; } catch (e) {}
+    try { const im = await loadImg(ip[g.k]), th = squareJpeg(im, 300, .72), v = Date.now(); await db.doc('pfull/' + g.pid).set({v, imgs: [ip[g.k]]}); await db.doc('pimg/' + g.pid).set({v, th}); it.iv = v; it.pn = 1; thumbCache[g.pid] = {iv: v, th}; ch = true; } catch (e) {}
   }
   if (ch) saveState();
 }
@@ -6881,7 +6884,7 @@ function catalogHTML() {
         <div class="flex flex-wrap items-center gap-x-3 gap-y-1"><label class="flex items-center gap-1.5 font-bold text-sm cursor-pointer"><input type="checkbox" data-of="on" data-pid="${g.pid}" data-k="${esc(g.k)}" ${it.on ? 'checked' : ''}> অনলাইনে দেখাও</label><span class="font-bold text-sm truncate">${esc(g.name)}${g.brand ? ' • ' + esc(g.brand) : ''}</span></div>
         <p class="text-xs text-slate-500">স্টক ${g.qty} পিস • দাম ${lo === hi ? money(lo) : money(lo) + ' – ' + money(hi)} • ${g.v.length} টি ভ্যারিয়েন্ট (রং/সাইজ)</p>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2"><input data-of="cat" data-pid="${g.pid}" data-k="${esc(g.k)}" list="onl-cats" value="${esc(it.cat || '')}" placeholder="ক্যাটাগরি (যেমন: শার্ট, পাঞ্জাবি)" class="${INP}">
-        <div class="flex items-center gap-2"><label class="${BTN} bg-indigo-600 text-white cursor-pointer">📷 ছবি যোগ (সর্বোচ্চ ৪টি)<input type="file" accept="image/*" multiple class="hidden" data-of="img" data-pid="${g.pid}" data-k="${esc(g.k)}"></label>${it.iv ? `<button data-oa="delimg" data-pid="${g.pid}" class="${BTN} bg-rose-50 text-rose-700 border border-rose-200">ছবি মুছুন</button>` : ''}</div></div>
+        <div class="flex items-center gap-2"><label class="${BTN} bg-indigo-600 text-white cursor-pointer">📷 ছবি যোগ (সর্বোচ্চ ১০টি)<input type="file" accept="image/*" multiple class="hidden" data-of="img" data-pid="${g.pid}" data-k="${esc(g.k)}"></label>${it.iv ? `<button data-oa="delimg" data-pid="${g.pid}" class="${BTN} bg-rose-50 text-rose-700 border border-rose-200">ছবি মুছুন</button>` : ''}</div></div>
         <textarea data-of="d" data-pid="${g.pid}" data-k="${esc(g.k)}" rows="2" placeholder="ছোট বিবরণ (ঐচ্ছিক) — কাপড়, ফিটিং, ইত্যাদি" class="${INP}">${esc(it.d || '')}</textarea>
       </div></div>`;
   }).join('');
@@ -6905,27 +6908,45 @@ const fileUrl = f => new Promise((res, rej) => { const r = new FileReader(); r.o
 function fitJpeg(im, max, q) { const sc = Math.min(1, max / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * sc); c.height = Math.round(im.height * sc); const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', q); }
 function squareJpeg(im, n, q) { const c = document.createElement('canvas'); c.width = c.height = n; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, n, n); const m = Math.min(im.width, im.height); x.drawImage(im, (im.width - m) / 2, (im.height - m) / 2, m, m, 0, 0, n, n); return c.toDataURL('image/jpeg', q); }
 function item(pid, k) { const s = S(); const it = s.items[pid] = s.items[pid] || {k: k || '', on: false}; if (k) it.k = k; return it; }
+const MAXIMG = 10;
+async function readAllImgs(pid) {
+  let imgs = []; const d = await db.doc('pfull/' + pid).get();
+  if (d.exists) { imgs = (d.data().imgs || []).slice(); const n = d.data().n || 1; for (let i = 1; i < n; i++) { const e = await db.doc('pfull/' + pid + 'x' + i).get(); if (e.exists) imgs = imgs.concat(e.data().imgs || []); } }
+  return imgs;
+}
+/* Firestore এর ১MB ডকুমেন্ট সীমার জন্য ছবিগুলো ভাগ করে রাখা হয় */
+async function writeAllImgs(pid, imgs, v) {
+  const chunks = []; let cur = [], size = 0;
+  imgs.forEach(im => { if (cur.length && size + im.length > 700000) { chunks.push(cur); cur = []; size = 0; } cur.push(im); size += im.length; });
+  if (cur.length || !chunks.length) chunks.push(cur);
+  const it = item(pid), old = it.pn || 1;
+  for (let i = chunks.length - 1; i >= 1; i--) await db.doc('pfull/' + pid + 'x' + i).set({v, imgs: chunks[i]});
+  await db.doc('pfull/' + pid).set({v, imgs: chunks[0], n: chunks.length});
+  for (let i = chunks.length; i < old; i++) { try { await db.doc('pfull/' + pid + 'x' + i).delete(); } catch (e) {} }
+  it.pn = chunks.length;
+}
 async function addPhotos(pid, k, files) {
-  const it = item(pid, k); showToast('ছবি প্রসেস হচ্ছে...', 'info');
+  const it = item(pid, k); showToast('ছবি প্রসেস হচ্ছে (HD কোয়ালিটিতে)...', 'info');
   try {
-    let imgs = [];
-    if (it.iv) { const d = await db.doc('pfull/' + pid).get(); if (d.exists) imgs = d.data().imgs || []; }
-    if (imgs.length >= 4) { showToast('সর্বোচ্চ ৪টি ছবি — আগে "সব মুছুন" দিন', 'warning'); return false; }
-    for (const f of Array.from(files)) { if (imgs.length >= 4) break; imgs.push(fitJpeg(await loadImg(await fileUrl(f)), 900, .75)); }
-    if (imgs.join('').length > 900000) { toastE('ছবিগুলো অনেক বড় — কম ছবি দিন'); return false; }
-    const th = squareJpeg(await loadImg(imgs[0]), 300, .72), v = Date.now();
-    await db.doc('pfull/' + pid).set({v, imgs}); await db.doc('pimg/' + pid).set({v, th});
+    let imgs = it.iv ? await readAllImgs(pid) : [];
+    if (imgs.length >= MAXIMG) { showToast('সর্বোচ্চ ' + MAXIMG + 'টি ছবি — আগে "সব মুছুন" দিন', 'warning'); return false; }
+    let skipped = 0;
+    for (const f of Array.from(files)) { if (imgs.length >= MAXIMG) { skipped++; continue; } imgs.push(fitJpeg(await loadImg(await fileUrl(f)), 1400, .82)); }
+    if (imgs.some(x => x.length > 900000)) { toastE('একটা ছবি অতি বড় — অন্য ছবি দিন'); return false; }
+    const th = squareJpeg(await loadImg(imgs[0]), 400, .8), v = Date.now();
+    await writeAllImgs(pid, imgs, v); await db.doc('pimg/' + pid).set({v, th});
     it.iv = v; thumbCache[pid] = {iv: v, th};
     /* POS-এর ছোট ছবিও একই সোর্স থেকে */
     try { const ip = (appState.itemPhotos = appState.itemPhotos || {}); if (it.k) ip[it.k] = fitJpeg(await loadImg(imgs[0]), 200, .7); } catch (e) {}
     saveState(); publishSoon(); renderOnline();
     try { window.__renderPhotos && window.__renderPhotos(); window.renderPOSSelector && window.renderPOSSelector(); } catch (e) {}
-    showToast('ছবি সেভ হয়েছে (POS + অনলাইন শপ)', 'success'); return true;
+    showToast('ছবি সেভ হয়েছে (মোট ' + imgs.length + 'টি, POS + অনলাইন শপ)' + (skipped ? ' — ' + skipped + 'টি বাদ, সর্বোচ্চ ' + MAXIMG + 'টি' : ''), skipped ? 'warning' : 'success'); return true;
   } catch (e) { toastE('ছবি সেভ হয়নি: ' + (e.code || e.message) + ' — Rules এ pimg/pfull যোগ করেছেন?'); return false; }
 }
 async function wipePhotos(pid) {
-  try { await db.doc('pfull/' + pid).delete(); await db.doc('pimg/' + pid).delete(); } catch (e) {}
-  const it = item(pid); it.iv = 0; delete thumbCache[pid]; if (it.k && appState.itemPhotos) delete appState.itemPhotos[it.k]; saveState(); publishSoon();
+  const it0 = item(pid);
+  try { for (let i = 1; i < (it0.pn || 1); i++) { try { await db.doc('pfull/' + pid + 'x' + i).delete(); } catch (e) {} } await db.doc('pfull/' + pid).delete(); await db.doc('pimg/' + pid).delete(); } catch (e) {}
+  const it = item(pid); it.iv = 0; it.pn = 0; delete thumbCache[pid]; if (it.k && appState.itemPhotos) delete appState.itemPhotos[it.k]; saveState(); publishSoon();
   try { renderOnline(); window.__renderPhotos && window.__renderPhotos(); window.renderPOSSelector && window.renderPOSSelector(); } catch (e) {}
 }
 async function delPhotos(pid) {
