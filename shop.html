@@ -521,6 +521,7 @@ function drawProduct() {
   h += '<button type="button" class="btn alt" style="margin:6px 0" onclick="shareP(\'' + esc(p.k) + '\')">📤 শেয়ার করুন (WhatsApp / Facebook)</button>';
   if (p.d) h += '<p style="font-size:14px;color:#334155;margin:6px 0;white-space:pre-line">' + esc(p.d) + '</p>';
   if (colors.length > 1 || (colors[0] && colors[0] !== '')) h += '<div class="lbl">রং</div><div class="opts">' + colors.map(function (c) { return '<button class="opt' + (c === sel.color ? ' on' : '') + '" data-act="color" data-c="' + esc(c) + '">' + esc(c || 'ডিফল্ট') + '</button>'; }).join('') + '</div>';
+  h += '<div id="szbox"></div>';
   if (!onlyNoSize) h += '<div class="lbl">সাইজ</div><div class="opts">' + vs.map(function (v) { return '<button class="opt' + (v.i === sel.vid ? ' on' : '') + '" ' + (stockOf(v.i) <= 0 ? 'disabled' : '') + ' data-act="var" data-i="' + esc(v.i) + '">' + esc(szl(v.s)) + (v.m ? ' × ' + esc(v.m) : '') + '<span style="display:block;font-size:11px;font-weight:600">' + (stockOf(v.i) > 0 ? bn(stockOf(v.i)) + ' পিস' : 'স্টক আউট') + '</span></button>'; }).join('') + '</div>';
   h += '<div class="lbl">' + (st <= 0 ? '<span style="color:var(--bad)">স্টক আউট</span>' : '<span style="color:' + (st <= 3 ? '#b45309' : 'var(--ok)') + '">স্টকে আছে: ' + bn(st) + ' পিস</span>') + '</div>';
   h += '<div class="row" style="margin:6px 0 14px"><div class="qty"><button data-act="pq" data-d="-1">−</button><span>' + bn(sel.qty) + '</span><button data-act="pq" data-d="1">+</button></div><div style="flex:1"><button class="btn" data-act="addcart" ' + (st <= 0 ? 'disabled' : '') + '>কার্টে যোগ করুন</button></div></div>';
@@ -677,7 +678,11 @@ var A = {
   cat: function (t) { cat = t.dataset.c; render(); },
   open: function (t) { openProduct(t.dataset.p); },
   img: function (t) { sel.at = +t.dataset.i; drawGallery(); },
-  color: function (t) { sel.color = t.dataset.c; pickDefault(); drawProduct(); },
+  color: function (t) {
+    sel.color = t.dataset.c; pickDefault(); drawProduct();
+    var sb = $('sb'), z = $('szbox');
+    if (sb && z) sb.scrollTop += z.getBoundingClientRect().top - sb.getBoundingClientRect().top - 90;
+  },
   'var': function (t) { sel.vid = t.dataset.i; sel.qty = 1; drawProduct(); },
   pq: function (t) { var mx = stockOf(sel.vid) || 1; if (sel.qty + (+t.dataset.d) > mx) toast('সর্বোচ্চ ' + bn(mx) + ' পিস স্টকে আছে'); sel.qty = Math.max(1, Math.min(mx, sel.qty + (+t.dataset.d))); drawProduct(); },
   addcart: function () {
