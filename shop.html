@@ -169,7 +169,14 @@ document.addEventListener('DOMContentLoaded',function(){
   var c='width:100%;max-width:280px;padding:14px;border:0;border-radius:12px;background:#fbbf24;color:#0f172a;font:700 18px sans-serif;cursor:pointer';
   w.appendChild(btn('বাংলা','bn',c));w.appendChild(btn('English','en',c));
  }else{
-  w.appendChild(btn(lang==='en'?'বাংলা':'English',lang==='en'?'bn':'en','position:fixed;left:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:9999;padding:8px 14px;border:1px solid #fbbf24;border-radius:999px;background:#0f172a;color:#fde68a;font:600 13px sans-serif;cursor:pointer'));
+  var t=document.querySelector('header [data-act="track"]');
+  if(t){
+   var col=document.createElement('div');col.style.cssText='display:flex;flex-direction:column;align-items:flex-end;gap:5px';
+   t.parentNode.insertBefore(col,t);col.appendChild(t);
+   var lb=btn(lang==='en'?'বাংলা':'English',lang==='en'?'bn':'en','padding:3px 10px;border:1px solid #fbbf24;border-radius:999px;background:transparent;color:#fde68a;font:600 12px sans-serif;cursor:pointer');
+   lb.setAttribute('data-noi18n','');col.appendChild(lb);
+  }
+  return;
  }
  document.body.appendChild(w)});
 })();
@@ -252,7 +259,7 @@ setInterval(function () { var b = document.getElementById('bsl'); if (!b || b.ch
 window.zoomImg = function (u) { var o = document.createElement('div'); o.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#000;overflow:auto'; o.innerHTML = '<button style="position:fixed;top:10px;right:14px;z-index:2;color:#fff;font-size:28px">✕</button><img src="' + u + '" style="width:100%;max-width:none;display:block;margin:auto;cursor:zoom-in">'; var im = o.querySelector('img'), z = false; im.onclick = function () { z = !z; im.style.width = z ? '250%' : '100%'; }; o.querySelector('button').onclick = function () { o.remove(); }; document.body.appendChild(o); };
 window.notifyMe = function (pid) {
   var p = P.filter(function (x) { return x.k === pid; })[0]; if (!p) return;
-  var oos = p.v.filter(function (v) { return stockOf(v.i) <= 0; }); if (!oos.length) return;
+  var oos = p.v.filter(function (v) { return stockOf(v.i) <= 0; }).sort(bySize); if (!oos.length) return;
   var lab = function (v) { return (v.c || 'ডিফল্ট') + (v.s && v.s !== 'No Size' ? ' • ' + szl(v.s) : '') + (v.m ? ' × ' + v.m : ''); };
   var o = document.createElement('div'); o.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,.6);display:flex;align-items:center;justify-content:center;padding:16px';
   o.innerHTML = '<div style="background:#fff;border-radius:16px;padding:16px;max-width:380px;width:100%"><b>🔔 স্টকে এলে জানান</b><p class="mini" style="margin:4px 0 10px">' + esc(p.n) + ' — যেটা চান সেটা স্টকে এলে আমরা WhatsApp-এ জানাবো।</p><div class="f"><label>কোন রং/সাইজ</label><select id="nm-v">' + oos.map(function (v) { return '<option value="' + esc(v.i) + '"' + (v.i === sel.vid ? ' selected' : '') + '>' + esc(lab(v)) + '</option>'; }).join('') + '</select></div><div class="f"><label>আপনার নাম</label><input id="nm-n" value="' + esc(form.name || '') + '"></div><div class="f"><label>WhatsApp/মোবাইল নম্বর</label><input id="nm-p" inputmode="tel" value="' + esc(form.phone || '') + '" placeholder="01XXXXXXXXX"></div><button class="btn" id="nm-ok">জমা দিন</button><button class="btn alt" id="nm-x" style="margin-top:6px">বাতিল</button></div>';
@@ -526,8 +533,17 @@ function openProduct(pid) {
     fulls(p.k, p.iv).then(function (im) { if (sel && sel.p === p && im.length) { sel.all = im; sel.cols = im.cols || []; applyColorImgs(); } });
   }
 }
+function szRank(x) {
+  var u = String(x || '').toUpperCase().replace(/[\s-]/g, '');
+  var m = u.match(/^(\d*)(X*)([SL])$/);
+  if (u === 'M') return 1000;
+  if (m) { var n = m[1] ? +m[1] : m[2].length; return m[3] === 'S' ? 999 - n : 1001 + n; }
+  var d = parseFloat(u);
+  return isNaN(d) ? 5000 : 2000 + d;
+}
+function bySize(a, b) { return szRank(a.s) - szRank(b.s) || String(a.m || '').localeCompare(String(b.m || ''), undefined, { numeric: true }); }
 function pickDefault() {
-  var vs = sel.p.v.filter(function (v) { return v.c === sel.color; });
+  var vs = sel.p.v.filter(function (v) { return v.c === sel.color; }).sort(bySize);
   var ok = vs.filter(function (v) { return stockOf(v.i) > 0; })[0] || vs[0];
   sel.vid = ok ? ok.i : null; sel.qty = 1;
 }
@@ -539,7 +555,7 @@ function drawGallery() {
 function drawProduct() {
   var p = sel.p, colors = [];
   p.v.forEach(function (v) { if (colors.indexOf(v.c) < 0) colors.push(v.c); });
-  var vs = p.v.filter(function (v) { return v.c === sel.color; });
+  var vs = p.v.filter(function (v) { return v.c === sel.color; }).sort(bySize);
   var cur = V[sel.vid] ? V[sel.vid].v : null, st = cur ? stockOf(cur.i) : 0;
   var onlyNoSize = p.v.every(function (v) { return v.s === 'No Size' && !v.m; });
   var h = '<div class="sh"><b>' + esc(p.n) + '</b><button class="x" data-act="closeSheet">✕</button></div><div id="gal"></div>';
@@ -550,7 +566,19 @@ function drawProduct() {
   if (p.d) h += '<p style="font-size:14px;color:#334155;margin:6px 0;white-space:pre-line">' + esc(p.d) + '</p>';
   if (colors.length > 1 || (colors[0] && colors[0] !== '')) h += '<div class="lbl">রং</div><div class="opts">' + colors.map(function (c) { return '<button class="opt' + (c === sel.color ? ' on' : '') + '" data-act="color" data-c="' + esc(c) + '">' + esc(c || 'ডিফল্ট') + '</button>'; }).join('') + '</div>';
   h += '<div id="szbox"></div>';
-  if (!onlyNoSize) h += '<div class="lbl">সাইজ</div><div class="opts">' + vs.map(function (v) { return '<button class="opt' + (v.i === sel.vid ? ' on' : '') + '" ' + (stockOf(v.i) <= 0 ? 'disabled' : '') + ' data-act="var" data-i="' + esc(v.i) + '">' + esc(szl(v.s)) + (v.m ? ' × ' + esc(v.m) : '') + '<span style="display:block;font-size:11px;font-weight:600">' + (stockOf(v.i) > 0 ? bn(stockOf(v.i)) + ' পিস' : 'স্টক আউট') + '</span></button>'; }).join('') + '</div>';
+  if (!onlyNoSize) {
+    var all = [], seen = {}, hasM = p.v.some(function (v) { return v.m; });
+    var add = function (z, m) { var k = szRank(z) + '|' + (m || ''); if (!seen[k]) { seen[k] = 1; all.push({ s: z, m: m || '' }); } };
+    p.v.forEach(function (v) { add(v.s, v.m); });
+    if (!hasM && p.v.some(function (v) { var r = szRank(v.s); return r >= 990 && r <= 1010; })) ['S', 'M', 'L', 'XL', '2XL', '3XL'].forEach(function (z) { add(z, ''); });
+    h += '<div class="lbl">সাইজ</div><div class="opts">' + all.sort(bySize).map(function (z) {
+      var mine = vs.filter(function (v) { return szRank(v.s) === szRank(z.s) && (v.m || '') === z.m; });
+      var v = mine.filter(function (x) { return stockOf(x.i) > 0; })[0] || mine[0], n = v ? stockOf(v.i) : 0;
+      return '<button class="opt' + (v && v.i === sel.vid && n > 0 ? ' on' : '') + '" ' +
+        (n > 0 ? 'data-act="var" data-i="' + esc(v.i) + '"' : 'disabled style="opacity:.45;text-decoration:line-through;background:linear-gradient(to top right,transparent 48%,#94a3b8 50%,transparent 52%)"') +
+        '>' + esc(szl(z.s)) + (z.m ? ' × ' + esc(z.m) : '') + '<span style="display:block;font-size:11px;font-weight:600">' + (n > 0 ? bn(n) + ' পিস' : 'স্টক আউট') + '</span></button>';
+    }).join('') + '</div>';
+  }
   h += '<div class="lbl">' + (st <= 0 ? '<span style="color:var(--bad)">স্টক আউট</span>' : '<span style="color:' + (st <= 3 ? '#b45309' : 'var(--ok)') + '">স্টকে আছে: ' + bn(st) + ' পিস</span>') + '</div>';
   h += '<div class="row" style="margin:6px 0 14px"><div class="qty"><button data-act="pq" data-d="-1">−</button><span>' + bn(sel.qty) + '</span><button data-act="pq" data-d="1">+</button></div><div style="flex:1"><button class="btn" data-act="addcart" ' + (st <= 0 ? 'disabled' : '') + '>কার্টে যোগ করুন</button></div></div>';
   var old = $('sb'), y = old && old.dataset.pid === p.k ? old.scrollTop : 0;
