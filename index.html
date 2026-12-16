@@ -6853,7 +6853,7 @@ function renderOnline() {
   el.innerHTML = `<div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-4">
     <div class="flex flex-wrap items-center gap-2"><h2 class="font-extrabold text-lg text-slate-800 mr-2">🛒 অনলাইন অর্ডার ও শপ</h2>${tab('orders', 'অর্ডার' + (nNew ? ' (' + nNew + ' নতুন)' : ''))}${tab('catalog', 'ক্যাটালগ (কোন পণ্য অনলাইনে)')}${tab('reviews', 'রিভিউ')}${tab('settings', 'লিংক, QR ও সেটিংস')}</div>${body}</div>`;
   if (sub === 'catalog') paintThumbs();
-  if (sub === 'settings') paintQR();
+  if (sub === 'settings') { paintQR(); paintOcc(); }
 }
 
 /* ---------- UI: orders ---------- */
@@ -6992,6 +6992,7 @@ function settingsHTML() {
       <div class="flex flex-wrap items-center gap-2"><button data-oa="pub" class="${BTN} bg-indigo-600 text-white">এখনই পাবলিশ করুন</button><a href="${esc(shopUrl('staff'))}" target="_blank" rel="noopener" class="${BTN} bg-emerald-600 text-white">🛍️ শপ পেজ খুলুন (দোকানে নিজে অর্ডার নিতে)</a></div>
       <p id="onl-pubmsg" class="text-xs text-slate-600">${esc(pubMsg)}</p>
       <p class="text-[11px] text-slate-500">ডেলিভারি চার্জ ও কম্বো অফার POS ট্যাবের আগের সেটিং থেকেই অটো আসে।</p>
+      <div id="onl-occ" class="rounded-xl border border-slate-200 p-3 space-y-2"></div>
     </div>
     <div class="space-y-3"><div class="rounded-xl border border-slate-200 p-3 space-y-2"><p class="text-xs font-bold text-slate-700">সোশ্যাল মিডিয়ায় দেওয়ার লিংক (কোথা থেকে অর্ডার আসছে তা আলাদা করে দেখা যাবে)</p>${link('Facebook', 'fb')}${link('Instagram', 'ig')}${link('WhatsApp', 'wa')}${link('সাধারণ', '')}</div>
       <div class="rounded-xl border border-slate-200 p-3 text-center"><p class="text-xs font-bold text-slate-700 mb-2">দোকানে লাগানোর QR (স্ক্যান করলেই শপ খুলবে)</p><div id="onl-qr" class="inline-block bg-white p-2"></div><div><button data-oa="qrdl" class="${BTN} bg-slate-800 text-white mt-2">QR ডাউনলোড</button></div></div></div></div>`;
@@ -7038,6 +7039,40 @@ document.addEventListener('change', e => {
 document.addEventListener('input', e => {
   if (e.target && e.target.id === 'onl-catq') { catQ = e.target.value; catLimit = 40; const pos = e.target.selectionStart; renderOnline(); const n = $('onl-catq'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } }
 });
+
+/* ---------- বিশেষ দিনের ব্যানার ও লোগো ---------- */
+async function paintOcc() {
+  const el = $('onl-occ'); if (!el) return;
+  const ref = db.doc('catalog/banner');
+  let o;
+  try { const d = await ref.get(); o = d.exists ? d.data() : {}; }
+  catch (e) { el.textContent = 'ব্যানার লোড করা যায়নি — ইন্টারনেট দেখুন।'; return; }
+  const file = (k, l) => `<div class="space-y-1"><p class="text-[11px] font-bold text-slate-600">${l}</p>${/^data:image\//.test(o[k] || '') ? `<img src="${esc(o[k])}" class="max-h-24 rounded-lg border"><button type="button" data-del="${k}" class="${BTN} bg-rose-100 text-rose-700">সরিয়ে দিন</button>` : ''}<input type="file" accept="image/*" data-up="${k}" class="${INP}"></div>`;
+  const date = (k, l) => `<label class="text-[11px] font-bold text-slate-600">${l}<input type="date" data-dt="${k}" value="${esc(o[k] || '')}" class="${INP}"></label>`;
+  el.innerHTML = `<p class="text-sm font-bold text-slate-700">🎉 বিশেষ দিনের ব্যানার ও লোগো</p>${file('img', 'অফার ব্যানার (চওড়া ছবি)')}${file('logo', 'দিবসের লোগো (চারকোনা ছবি)')}<div class="grid grid-cols-2 gap-2">${date('from', 'কবে থেকে')}${date('to', 'কবে পর্যন্ত')}</div><p class="text-[11px] text-slate-500">তারিখ খালি রাখলে আপনি সরানো পর্যন্ত দেখাবে।</p><p data-msg class="text-xs font-bold"></p>`;
+  const save = async patch => {
+    const msg = el.querySelector('[data-msg]'); msg.textContent = 'সেভ হচ্ছে...';
+    try { await ref.set(patch, {merge: true}); await paintOcc(); const m = el.querySelector('[data-msg]'); if (m) m.textContent = '✅ সেভ হয়েছে'; }
+    catch (e) { msg.textContent = '❌ সেভ হয়নি: ' + (e.code || e.message); }
+  };
+  el.querySelectorAll('[data-del]').forEach(b => b.onclick = () => save({[b.dataset.del]: ''}));
+  el.querySelectorAll('[data-dt]').forEach(i => i.onchange = () => save({[i.dataset.dt]: i.value}));
+  el.querySelectorAll('[data-up]').forEach(i => i.onchange = () => {
+    const f = i.files[0], k = i.dataset.up; if (!f) return;
+    const url = URL.createObjectURL(f), im = new Image();
+    im.onload = () => {
+      const sc = Math.min(1, (k === 'img' ? 1200 : 240) / Math.max(im.width, im.height)), c = document.createElement('canvas');
+      c.width = Math.round(im.width * sc); c.height = Math.round(im.height * sc);
+      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+      const data = k === 'img' ? c.toDataURL('image/jpeg', 0.82) : c.toDataURL('image/png');
+      URL.revokeObjectURL(url);
+      if (data.length > 450000) { el.querySelector('[data-msg]').textContent = '❌ ছবিটা বেশি বড়, ছোট ছবি দিন।'; return; }
+      save({[k]: data});
+    };
+    im.onerror = () => { el.querySelector('[data-msg]').textContent = '❌ এই ফাইলটা ছবি হিসেবে খোলা যায়নি।'; };
+    im.src = url;
+  });
+}
 
 /* ---------- startup ---------- */
 function mountUI() {
