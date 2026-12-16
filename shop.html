@@ -420,7 +420,8 @@ function occ() {
   box.style.cssText += ';display:flex;align-items:center;justify-content:center;gap:10px;padding:8px 12px';
   var add = function (src, css) { var im = new Image(); im.alt = ''; im.src = src; im.style.cssText = css; box.appendChild(im); };
   if (hasLogo) add(o.logo, 'flex:none;width:72px;height:72px;border-radius:50%;object-fit:cover;border:2px solid #fbbf24;background:#fff');
-  if (hasImg) add(o.img, 'display:block;flex:1;min-width:0;max-width:720px;height:144px;border-radius:12px;object-fit:cover');
+  var h = Math.min(240, Math.max(80, +o.h || 144));
+  if (hasImg) add(o.img, 'display:block;min-width:0;border-radius:12px;' + (o.fill ? 'flex:1;max-width:720px;aspect-ratio:720/' + h + ';object-fit:fill' : 'max-width:100%;max-height:' + h + 'px;object-fit:contain'));
 }
 function boot() {
   if (typeof firebase === 'undefined') { $('app').innerHTML = '<div class="empty">ইন্টারনেট সংযোগ দেখুন, তারপর পেজ রিফ্রেশ করুন।</div>'; return; }
