@@ -7049,12 +7049,13 @@ async function paintOcc() {
   catch (e) { el.textContent = 'ব্যানার লোড করা যায়নি — ইন্টারনেট দেখুন।'; return; }
   const file = (k, l) => `<div class="space-y-1"><p class="text-[11px] font-bold text-slate-600">${l}</p>${/^data:image\//.test(o[k] || '') ? `<img src="${esc(o[k])}" class="max-h-24 rounded-lg border"><button type="button" data-del="${k}" class="${BTN} bg-rose-100 text-rose-700">সরিয়ে দিন</button>` : ''}<input type="file" accept="image/*" data-up="${k}" class="${INP}"></div>`;
   const date = (k, l) => `<label class="text-[11px] font-bold text-slate-600">${l}<input type="date" data-dt="${k}" value="${esc(o[k] || '')}" class="${INP}"></label>`;
-  el.innerHTML = `<p class="text-sm font-bold text-slate-700">🎉 বিশেষ দিনের ব্যানার ও লোগো</p>${file('img', 'অফার ব্যানার (চওড়া ছবি)')}${file('logo', 'দিবসের লোগো (চারকোনা ছবি)')}<div class="grid grid-cols-2 gap-2">${date('from', 'কবে থেকে')}${date('to', 'কবে পর্যন্ত')}</div><p class="text-[11px] text-slate-500">তারিখ খালি রাখলে আপনি সরানো পর্যন্ত দেখাবে।</p><p data-msg class="text-xs font-bold"></p>`;
+  el.innerHTML = `<p class="text-sm font-bold text-slate-700">🎉 বিশেষ দিনের ব্যানার ও লোগো</p><div class="space-y-1"><p class="text-[11px] font-bold text-slate-600">ঘুরন্ত নোটিশ (যেমন: সাইটের কাজ চলছে)</p><textarea data-text rows="2" maxlength="300" placeholder="নোটিশ লিখুন..." class="${INP}">${esc(o.text || '')}</textarea><button type="button" data-savetext class="${BTN} bg-indigo-600 text-white">নোটিশ সেভ করুন</button><p class="text-[11px] text-slate-500">বন্ধ করতে লেখা মুছে সেভ করুন।</p></div>${file('img', 'অফার ব্যানার (চওড়া ছবি)')}${file('logo', 'দিবসের লোগো (চারকোনা ছবি, ব্যানারের পাশে গোল করে দেখাবে)')}<div class="grid grid-cols-2 gap-2">${date('from', 'কবে থেকে')}${date('to', 'কবে পর্যন্ত')}</div><p class="text-[11px] text-slate-500">তারিখ শুধু ব্যানার ও লোগোর জন্য। খালি রাখলে আপনি সরানো পর্যন্ত দেখাবে।</p><p data-msg class="text-xs font-bold"></p>`;
   const save = async patch => {
     const msg = el.querySelector('[data-msg]'); msg.textContent = 'সেভ হচ্ছে...';
     try { await ref.set(patch, {merge: true}); await paintOcc(); const m = el.querySelector('[data-msg]'); if (m) m.textContent = '✅ সেভ হয়েছে'; }
     catch (e) { msg.textContent = '❌ সেভ হয়নি: ' + (e.code || e.message); }
   };
+  el.querySelector('[data-savetext]').onclick = () => save({text: el.querySelector('[data-text]').value.trim()});
   el.querySelectorAll('[data-del]').forEach(b => b.onclick = () => save({[b.dataset.del]: ''}));
   el.querySelectorAll('[data-dt]').forEach(i => i.onchange = () => save({[i.dataset.dt]: i.value}));
   el.querySelectorAll('[data-up]').forEach(i => i.onchange = () => {

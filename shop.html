@@ -184,6 +184,8 @@ document.addEventListener('DOMContentLoaded',function(){
     <div class="search" id="searchbar"><input id="q" type="search" placeholder="পণ্য খুঁজুন..." autocomplete="off"></div>
   </div>
 </header>
+<style>@keyframes somiRun{from{transform:translateX(0)}to{transform:translateX(-100%)}}</style>
+<div id="ntc" data-noi18n></div>
 <div id="occ" style="max-width:1100px;margin:0 auto"></div>
 <div id="banner"></div>
 <main class="wrap" id="app"><div class="empty">লোড হচ্ছে...</div></main>
@@ -377,7 +379,6 @@ function applyMeta(m, first) {
   var s = shop();
   $('brand').textContent = s.name || 'সমীকরণ';
   if (s.logo) { $('logo').src = s.logo; $('logo').style.display = ''; }
-  occ();
   document.title = (s.name || 'সমীকরণ') + ' — অনলাইন শপ';
   $('banner').innerHTML = (s.open === false ? '<div class="closed">⛔ এখন অর্ডার নেওয়া বন্ধ আছে। পরে আবার আসুন।</div>' : '') + (s.note ? '<div class="note">' + esc(s.note) + '</div>' : '') + (function () { var cbs = ((m && m.cb) || []).filter(comboOn).map(function (r) { return '🎁 ' + esc(r.n); }); return cbs.length ? '<div class="note">কম্বো অফার: ' + cbs.join(' • ') + '</div>' : ''; })();
   if (first || oldV !== m.v) return loadChunks(m).then(function () { render(); });
@@ -399,24 +400,34 @@ function loadChunks(m) {
 }
 /* ---------- বিশেষ দিনের ব্যানার ও লোগো ---------- */
 var OCC = null;
+function ntc() {
+  var text = String((OCC && OCC.text) || '').trim(), box = $('ntc'); box.innerHTML = '';
+  if (!text) return;
+  var bar = document.createElement('div'), run = document.createElement('div');
+  bar.style.cssText = 'overflow:hidden;white-space:nowrap;background:#fef3c7;color:#92400e;font-weight:600;font-size:14px;padding:7px 0';
+  run.textContent = '📢 ' + text;
+  run.style.cssText = 'display:inline-block;padding-left:100%;animation:somiRun ' + Math.max(12, Math.round(text.length / 5) + 10) + 's linear infinite';
+  bar.appendChild(run); box.appendChild(bar);
+}
 function occ() {
   var o = OCC || {}, d = new Date(), p = function (n) { return (n < 10 ? '0' : '') + n; };
   var today = d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
   var on = (!o.from || today >= o.from) && (!o.to || today <= o.to);
   var ok = function (u) { return on && /^data:image\//.test(u || ''); };
-  var box = $('occ'); box.innerHTML = '';
-  if (ok(o.img)) { var im = new Image(); im.alt = ''; im.src = o.img; im.style.cssText = 'display:block;width:calc(100% - 24px);margin:10px 12px;border-radius:14px'; box.appendChild(im); }
-  var lg = $('logo'), own = (meta && shop().logo) || '';
-  if (ok(o.logo)) { lg.src = o.logo; lg.style.display = ''; }
-  else if (own) lg.src = own;
-  else if (/^data:/.test(lg.getAttribute('src') || '')) { lg.removeAttribute('src'); lg.style.display = 'none'; }
+  var box = $('occ'); box.innerHTML = ''; box.style.cssText = 'max-width:1100px;margin:0 auto';
+  var hasImg = ok(o.img), hasLogo = ok(o.logo);
+  if (!hasImg && !hasLogo) return;
+  box.style.cssText += ';display:flex;align-items:center;justify-content:center;gap:10px;padding:8px 12px';
+  var add = function (src, css) { var im = new Image(); im.alt = ''; im.src = src; im.style.cssText = css; box.appendChild(im); };
+  if (hasLogo) add(o.logo, 'flex:none;width:72px;height:72px;border-radius:50%;object-fit:cover;border:2px solid #fbbf24;background:#fff');
+  if (hasImg) add(o.img, 'display:block;min-width:0;max-width:' + (hasLogo ? 'calc(100% - 82px)' : '100%') + ';max-height:144px;border-radius:12px;object-fit:contain');
 }
 function boot() {
   if (typeof firebase === 'undefined') { $('app').innerHTML = '<div class="empty">ইন্টারনেট সংযোগ দেখুন, তারপর পেজ রিফ্রেশ করুন।</div>'; return; }
   try { firebase.initializeApp(CFG); db = firebase.firestore(); } catch (e) { $('app').innerHTML = '<div class="empty">লোড করা যায়নি।</div>'; return; }
   store.init().then(function () {
     var first = true;
-    db.doc('catalog/banner').onSnapshot(function (sn) { OCC = sn.exists ? sn.data() : null; occ(); }, function () {});
+    db.doc('catalog/banner').onSnapshot(function (sn) { OCC = sn.exists ? sn.data() : null; ntc(); occ(); }, function () {});
     db.doc('catalog/meta').onSnapshot(function (sn) {
       if (!sn.exists) { meta = null; $('app').innerHTML = '<div class="empty"><div style="font-size:44px">🛍️</div><p style="margin-top:8px">দোকান শীঘ্রই খুলছে। একটু পরে আবার দেখুন।</p></div>'; route(); return; }
       var f = first; first = false;
