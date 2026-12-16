@@ -207,12 +207,6 @@ function bannerHtml() {
 }
 setInterval(function () { var b = document.getElementById('bsl'); if (!b || b.children.length < 2) return; var w = b.clientWidth, n = Math.round(b.scrollLeft / w) + 1; b.scrollTo({left: (n >= b.children.length ? 0 : n) * w, behavior: 'smooth'}); }, 4000);
 window.zoomImg = function (u) { var o = document.createElement('div'); o.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#000;overflow:auto'; o.innerHTML = '<button style="position:fixed;top:10px;right:14px;z-index:2;color:#fff;font-size:28px">✕</button><img src="' + u + '" style="width:100%;max-width:none;display:block;margin:auto;cursor:zoom-in">'; var im = o.querySelector('img'), z = false; im.onclick = function () { z = !z; im.style.width = z ? '250%' : '100%'; }; o.querySelector('button').onclick = function () { o.remove(); }; document.body.appendChild(o); };
-window.sizeGuide = function () {
-  var o = document.createElement('div'); o.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,.6);display:flex;align-items:center;justify-content:center;padding:16px';
-  var rows = [['S', '৩৮', '২৬'], ['M', '৪০', '২৭'], ['L', '৪২', '২৮'], ['XL', '৪৪', '২৯'], ['XXL', '৪৬', '৩০']], t = shop().sg;
-  o.innerHTML = '<div style="background:#fff;border-radius:16px;padding:16px;max-width:360px;width:100%"><b>📏 সাইজ গাইড</b>' + (t ? '<p style="white-space:pre-line;margin:8px 0;font-size:14px">' + esc(t) + '</p>' : '<table style="width:100%;border-collapse:collapse;margin:8px 0;text-align:center"><tr style="background:#eef2ff"><th>সাইজ</th><th>বুক (ইঞ্চি)</th><th>লম্বা (ইঞ্চি)</th></tr>' + rows.map(function (r) { return '<tr style="border-top:1px solid #e2e8f0"><td><b>' + r[0] + '</b></td><td>' + r[1] + '</td><td>' + r[2] + '</td></tr>'; }).join('') + '</table><p class="mini">সাধারণ গাইড — পণ্যভেদে সামান্য ভিন্ন হতে পারে।</p>') + '<button class="btn" style="margin-top:8px" id="sg-x">বন্ধ করুন</button></div>';
-  document.body.appendChild(o); o.onclick = function (e) { if (e.target === o || e.target.id === 'sg-x') o.remove(); };
-};
 window.notifyMe = function (pid) {
   var p = P.filter(function (x) { return x.k === pid; })[0]; if (!p) return;
   var oos = p.v.filter(function (v) { return stockOf(v.i) <= 0; }); if (!oos.length) return;
@@ -230,7 +224,7 @@ window.notifyMe = function (pid) {
   };
 };
 function extraRow(p, ns) {
-  var w = wl.indexOf(p.k) >= 0, h = '<div style="display:flex;gap:6px;margin:6px 0"><button type="button" class="btn alt" style="margin:0" onclick="wlHeart(\'' + esc(p.k) + '\')">' + (w ? '❤️ পছন্দের তালিকায় আছে' : '🤍 পছন্দের তালিকায় রাখুন') + '</button>' + (ns ? '' : '<button type="button" class="btn alt" style="margin:0" onclick="sizeGuide()">📏 সাইজ গাইড</button>') + '</div>';
+  var w = wl.indexOf(p.k) >= 0, h = '<div style="display:flex;gap:6px;margin:6px 0"><button type="button" class="btn alt" style="margin:0" onclick="wlHeart(\'' + esc(p.k) + '\')">' + (w ? '❤️ পছন্দের তালিকায় আছে' : '🤍 পছন্দের তালিকায় রাখুন') + '</button></div>';
   if (p.v.some(function (v) { return stockOf(v.i) <= 0; })) h += '<button type="button" class="btn alt" style="margin:6px 0" onclick="notifyMe(\'' + esc(p.k) + '\')">🔔 পছন্দের রং/সাইজ স্টকে নেই? স্টকে এলে জানান</button>';
   var sm = P.filter(function (x) { return x.k !== p.k && x.c === p.c; }).slice(0, 4);
   if (sm.length) h += '<div class="lbl">আপনার পছন্দ হতে পারে</div><div class="chips">' + sm.map(function (x) { return '<button class="chip" data-act="open" data-p="' + esc(x.k) + '">' + esc(x.n) + '</button>'; }).join('') + '</div>';
