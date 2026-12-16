@@ -133,6 +133,10 @@ footer{margin-top:24px;padding:18px 12px;text-align:center;color:var(--mut);font
 .code{font-family:ui-monospace,Menlo,monospace;font-size:22px;font-weight:800;letter-spacing:1.5px;text-align:center;background:#fffbeb;border:2px dashed var(--gold);border-radius:12px;padding:10px;margin:10px 0}
 .mini{font-size:12px;color:var(--mut)}
 .ord{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;text-align:left}
+
+.brand{background:linear-gradient(95deg,#fde68a 0%,#fbbf24 35%,#f97316 70%,#fbbf24 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent;filter:drop-shadow(0 2px 6px rgba(245,158,11,.35))}
+.tag{font-size:8px;font-weight:700;color:#fcd34d;letter-spacing:.08em;text-transform:uppercase;margin-top:3px;animation:somiTagGlow 2.4s ease-in-out infinite}
+@keyframes somiTagGlow{0%,100%{text-shadow:0 0 0 rgba(252,211,77,0);opacity:.85}50%{text-shadow:0 0 8px rgba(252,211,77,.75);opacity:1}}
 </style>
 <script>
 /* ভাষা: বাংলা / English */
@@ -177,7 +181,7 @@ document.addEventListener('DOMContentLoaded',function(){
   <div class="wrap">
     <div class="hd">
       <img id="logo" class="logo" alt="" style="display:none">
-      <div class="brand" id="brand">সমীকরণ</div>
+      <div><div class="brand" id="brand">সমীকরণ</div><div class="tag">The Equation of Modern Wear</div></div>
       <div class="sp"></div>
       <button class="hbtn" data-act="track">📦 অর্ডার ট্র্যাক</button>
     </div>
@@ -270,6 +274,21 @@ function extraRow(p, ns) {
   return h;
 }
 window.rvPhoto = function (inp) { window.__rvim = ''; var f = inp.files && inp.files[0]; if (!f) return; var r = new FileReader(); r.onload = function () { var im = new Image(); im.onload = function () { var s = Math.min(1, 480 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * s); c.height = Math.round(im.height * s); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); window.__rvim = c.toDataURL('image/jpeg', 0.68); }; im.src = r.result; }; r.readAsDataURL(f); };
+var GEO = {'ঢাকা': ['ঢাকা', 'গাজীপুর', 'নারায়ণগঞ্জ', 'নরসিংদী', 'মানিকগঞ্জ', 'মুন্সিগঞ্জ', 'কিশোরগঞ্জ', 'টাঙ্গাইল', 'ফরিদপুর', 'রাজবাড়ী', 'মাদারীপুর', 'শরীয়তপুর', 'গোপালগঞ্জ'], 'চট্টগ্রাম': ['চট্টগ্রাম', 'কক্সবাজার', 'কুমিল্লা', 'ফেনী', 'নোয়াখালী', 'লক্ষ্মীপুর', 'চাঁদপুর', 'ব্রাহ্মণবাড়িয়া', 'রাঙ্গামাটি', 'বান্দরবান', 'খাগড়াছড়ি'], 'রাজশাহী': ['রাজশাহী', 'বগুড়া', 'জয়পুরহাট', 'নওগাঁ', 'নাটোর', 'চাঁপাইনবাবগঞ্জ', 'পাবনা', 'সিরাজগঞ্জ'], 'খুলনা': ['খুলনা', 'বাগেরহাট', 'সাতক্ষীরা', 'যশোর', 'নড়াইল', 'মাগুরা', 'ঝিনাইদহ', 'কুষ্টিয়া', 'চুয়াডাঙ্গা', 'মেহেরপুর'], 'বরিশাল': ['বরিশাল', 'ভোলা', 'পটুয়াখালী', 'পিরোজপুর', 'ঝালকাঠি', 'বরগুনা'], 'সিলেট': ['সিলেট', 'মৌলভীবাজার', 'হবিগঞ্জ', 'সুনামগঞ্জ'], 'রংপুর': ['রংপুর', 'দিনাজপুর', 'গাইবান্ধা', 'কুড়িগ্রাম', 'লালমনিরহাট', 'নীলফামারী', 'পঞ্চগড়', 'ঠাকুরগাঁও'], 'ময়মনসিংহ': ['ময়মনসিংহ', 'জামালপুর', 'নেত্রকোণা', 'শেরপুর']};
+var CITY_TH = ['কোতোয়ালী', 'পাঁচলাইশ', 'ডবলমুরিং', 'বন্দর', 'বায়েজিদ বোস্তামী', 'খুলশী', 'চান্দগাঁও', 'হালিশহর', 'পাহাড়তলী', 'ইপিজেড', 'বাকলিয়া', 'কর্ণফুলী', 'আকবর শাহ', 'চকবাজার', 'সদরঘাট', 'পতেঙ্গা'];
+var TH = {'চট্টগ্রাম': CITY_TH.concat(['হাটহাজারী', 'রাউজান', 'রাঙ্গুনিয়া', 'ফটিকছড়ি', 'সীতাকুণ্ড', 'মীরসরাই', 'বোয়ালখালী', 'আনোয়ারা', 'পটিয়া', 'চন্দনাইশ', 'সাতকানিয়া', 'লোহাগাড়া', 'বাঁশখালী', 'সন্দ্বীপ']), 'ঢাকা': ['ধানমন্ডি', 'গুলশান', 'মিরপুর', 'উত্তরা', 'মোহাম্মদপুর', 'রমনা', 'তেজগাঁও', 'লালবাগ', 'মতিঝিল', 'যাত্রাবাড়ী', 'বাড্ডা', 'খিলগাঁও', 'পল্টন', 'কামরাঙ্গীরচর', 'হাজারীবাগ', 'ডেমরা', 'দক্ষিণখান', 'উত্তরখান', 'ক্যান্টনমেন্ট', 'শ্যামপুর', 'সাভার', 'কেরানীগঞ্জ', 'দোহার', 'নবাবগঞ্জ']};
+function geoLoc() { if (form.method === 'pickup') return 'shop_pickup'; if (form.dist === 'চট্টগ্রাম') return CITY_TH.indexOf(form.thana) >= 0 ? 'ctg_city' : 'ctg_outside'; if (form.dist) return 'other_district'; return form.loc && form.loc !== 'shop_pickup' ? form.loc : 'other_district'; }
+window.geoSet = function (k, v) { form[k] = v; if (k === 'div') { form.dist = ''; form.thana = ''; } if (k === 'dist') form.thana = ''; form.loc = geoLoc(); try { ls.set('somi_form', form); } catch (e) {} openCart(); };
+function geoOpts(arr, cur, ph) { return '<option value="">' + ph + '</option>' + arr.map(function (x) { return '<option' + (cur === x ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join(''); }
+function geoHtml() {
+  var pick = form.loc === 'shop_pickup' || form.method === 'pickup';
+  var h = '<div class="f"><label>ডেলিভারি পদ্ধতি</label><select onchange="geoSet(\'method\',this.value)"><option value="home"' + (pick ? '' : ' selected') + '>🏠 হোম ডেলিভারি (কুরিয়ার/ডেলিভারি ম্যান)</option><option value="pickup"' + (pick ? ' selected' : '') + '>🏬 দোকান থেকে নিজে নেব</option></select></div>';
+  if (pick) return h;
+  h += '<div class="f"><label>বিভাগ *</label><select onchange="geoSet(\'div\',this.value)">' + geoOpts(Object.keys(GEO), form.div, 'বিভাগ বাছুন') + '</select></div>';
+  h += '<div class="f"><label>জেলা *</label><select onchange="geoSet(\'dist\',this.value)"' + (form.div ? '' : ' disabled') + '>' + geoOpts(GEO[form.div] || [], form.dist, 'জেলা বাছুন') + '</select></div>';
+  h += '<div class="f"><label>থানা / উপজেলা *</label>' + (TH[form.dist] ? '<select onchange="geoSet(\'thana\',this.value)">' + geoOpts(TH[form.dist], form.thana, 'থানা/উপজেলা বাছুন') + '</select>' : '<input ' + (form.dist ? '' : 'disabled ') + 'value="' + esc(form.thana || '') + '" placeholder="থানা/উপজেলার নাম লিখুন" onchange="geoSet(\'thana\',this.value)">') + '</div>';
+  return h;
+}
 var sortM = '';
 function cdown(e) { if (!e) return ''; var ms = new Date(e + 'T23:59:59') - Date.now(); if (ms <= 0) return ''; var d = Math.floor(ms / 864e5), hh = Math.floor(ms % 864e5 / 36e5); return ' • ⏳ আর ' + bn(d) + ' দিন ' + bn(hh) + ' ঘণ্টা'; }
 window.shareP = function (pid) { var p = P.filter(function (x) { return x.k === pid; })[0]; if (!p) return; var u = location.href.split('#')[0], t = p.n + ' — সমীকরণ অনলাইন শপ'; if (navigator.share) navigator.share({title: t, text: t, url: u}).catch(function () {}); else window.open('https://wa.me/?text=' + encodeURIComponent(t + ' ' + u), '_blank'); };
@@ -352,17 +371,23 @@ function thumb(pid, iv) {
 function fulls(pid, iv) {
   var key = 'fu:' + pid;
   return store.get(key).then(function (c) {
-    if (c && c.iv === iv) return c.imgs;
+    if (c && c.iv === iv) { c.imgs.cols = c.cols || []; return c.imgs; }
     return db.doc('pfull/' + pid).get().then(function (d) {
       if (!d.exists) return [];
-      var imgs = d.data().imgs || [], n = d.data().n || 1, v = d.data().v, jobs = [];
+      var imgs = d.data().imgs || [], cols = d.data().cols || [], n = d.data().n || 1, v = d.data().v, jobs = [];
       for (var i = 1; i < n; i++) jobs.push(db.doc('pfull/' + pid + 'x' + i).get());
       return Promise.all(jobs).then(function (docs) {
         docs.forEach(function (e) { if (e.exists) imgs = imgs.concat(e.data().imgs || []); });
-        store.set(key, {iv: v, imgs: imgs}); return imgs;
+        store.set(key, {iv: v, imgs: imgs, cols: cols}); imgs.cols = cols; return imgs;
       });
     });
   }).catch(function () { return []; });
+}
+function applyColorImgs() {
+  if (!sel || !sel.all) return; var cols = sel.cols || [];
+  if (!cols.some(function (x) { return x; })) { sel.imgs = sel.all; sel.at = 0; drawGallery(); return; }
+  var a = [], b = []; sel.all.forEach(function (u, i) { if (cols[i] === sel.color) a.push(u); else if (!cols[i]) b.push(u); });
+  sel.imgs = a.length ? a.concat(b) : sel.all; sel.at = 0; drawGallery();
 }
 var io = ('IntersectionObserver' in window) ? new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { io.unobserve(e.target); hydrate(e.target); } }); }, {rootMargin: '250px'}) : null;
 function hydrate(el) { thumb(el.dataset.pid, +el.dataset.iv).then(function (t) { if (t) el.innerHTML = '<img alt="" src="' + t + '">'; }); }
@@ -417,11 +442,14 @@ function occ() {
   var box = $('occ'); box.innerHTML = ''; box.style.cssText = 'max-width:1100px;margin:0 auto';
   var hasImg = ok(o.img), hasLogo = ok(o.logo);
   if (!hasImg && !hasLogo) return;
-  box.style.cssText += ';display:flex;align-items:center;justify-content:center;gap:10px;padding:8px 12px';
-  var add = function (src, css) { var im = new Image(); im.alt = ''; im.src = src; im.style.cssText = css; box.appendChild(im); };
-  if (hasLogo) add(o.logo, 'flex:none;width:72px;height:72px;border-radius:50%;object-fit:cover;border:2px solid #fbbf24;background:#fff');
-  var h = Math.min(240, Math.max(80, +o.h || 144));
-  if (hasImg) add(o.img, 'display:block;min-width:0;border-radius:12px;' + (o.fill ? 'flex:1;max-width:720px;aspect-ratio:720/' + h + ';object-fit:fill' : 'max-width:100%;max-height:' + h + 'px;object-fit:contain'));
+  box.style.cssText += ';display:flex;align-items:center;justify-content:center;padding:8px 12px';
+  var hh = Math.min(240, Math.max(80, +o.h || 144));
+  if (!hasImg) { var lg = new Image(); lg.alt = ''; lg.src = o.logo; lg.style.cssText = 'width:72px;height:72px;border-radius:50%;object-fit:cover;border:2px solid #fbbf24;background:#fff'; box.appendChild(lg); return; }
+  var wrap = document.createElement('div'); wrap.style.cssText = 'position:relative;display:inline-block;max-width:100%;' + (o.fill ? 'width:100%;max-width:720px' : '');
+  var im = new Image(); im.alt = ''; im.src = o.img; im.style.cssText = 'display:block;border-radius:12px;' + (o.fill ? 'width:100%;aspect-ratio:720/' + hh + ';object-fit:fill' : 'max-width:100%;max-height:' + hh + 'px;object-fit:contain');
+  wrap.appendChild(im);
+  if (hasLogo) { var l2 = new Image(); l2.alt = ''; l2.src = o.logo; l2.style.cssText = 'position:absolute;top:6px;left:6px;width:38px;height:38px;border-radius:50%;object-fit:cover;border:2px solid #fbbf24;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.3)'; wrap.appendChild(l2); }
+  box.appendChild(wrap);
 }
 function boot() {
   if (typeof firebase === 'undefined') { $('app').innerHTML = '<div class="empty">ইন্টারনেট সংযোগ দেখুন, তারপর পেজ রিফ্রেশ করুন।</div>'; return; }
@@ -495,7 +523,7 @@ function openProduct(pid) {
   drawProduct();
   if (p.iv) {
     thumb(p.k, p.iv).then(function (t) { if (sel && sel.p === p && t && !sel.imgs.length) { sel.imgs = [t]; drawGallery(); } });
-    fulls(p.k, p.iv).then(function (im) { if (sel && sel.p === p && im.length) { sel.imgs = im; sel.at = 0; drawGallery(); } });
+    fulls(p.k, p.iv).then(function (im) { if (sel && sel.p === p && im.length) { sel.all = im; sel.cols = im.cols || []; applyColorImgs(); } });
   }
 }
 function pickDefault() {
@@ -505,7 +533,7 @@ function pickDefault() {
 }
 function drawGallery() {
   var el = $('gal'); if (!el) return;
-  el.innerHTML = '<div class="big">' + (sel.imgs.length ? '<img alt="" style="cursor:zoom-in" onclick="zoomImg(this.src)" src="' + sel.imgs[sel.at] + '">' : '🛍️') + '</div>' +
+  el.innerHTML = (sel.cols && sel.cols.some(function (x) { return x; }) && sel.color ? '<div style="font-weight:800;margin:0 0 4px">🎨 ' + esc(sel.color) + '</div>' : '') + '<div class="big">' + (sel.imgs.length ? '<img alt="" style="cursor:zoom-in" onclick="zoomImg(this.src)" src="' + sel.imgs[sel.at] + '">' : '🛍️') + '</div>' +
     (sel.imgs.length > 1 ? '<div class="thumbs">' + sel.imgs.map(function (u, i) { return '<img class="' + (i === sel.at ? 'on' : '') + '" data-act="img" data-i="' + i + '" src="' + u + '" alt="">'; }).join('') + '</div>' : '');
 }
 function drawProduct() {
@@ -540,15 +568,15 @@ function openCart() {
     return '<div class="ln"><div class="ph" data-pid="' + esc(x.p.k) + '" data-iv="' + (x.p.iv | 0) + '">🛍️</div><div class="t"><b>' + esc(x.p.n) + '</b>' + esc(x.v.c) + (x.v.s !== 'No Size' ? ' • ' + esc(x.v.s) : '') + (x.v.m ? ' × ' + esc(x.v.m) : '') + '<br>' + money(x.price) + '</div>' +
       '<div class="qty"><button data-act="cq" data-i="' + esc(x.id) + '" data-d="-1">−</button><span>' + bn(x.qty) + '</span><button data-act="cq" data-i="' + esc(x.id) + '" data-d="1">+</button></div></div>';
   }).join('');
-  h += '<div class="f"><label>ডেলিভারি এলাকা</label><select id="f-loc" data-f="loc">' + Object.keys(LOC).map(function (k) { return '<option value="' + k + '"' + (form.loc === k ? ' selected' : '') + '>' + LOC[k] + '</option>'; }).join('') + '</select></div>';
-  var isOut = form.loc === 'ctg_outside' || form.loc === 'other_district', crs = (shop().cr ? String(shop().cr).split(',') : ['সুন্দরবন কুরিয়ার', 'এসএ পরিবহন', 'পাঠাও', 'স্টিডফাস্ট', 'রেডএক্স']).map(function (x) { return x.trim(); }).filter(Boolean);
-  h += '<div class="f" id="cr-box"' + (isOut ? '' : ' style="display:none"') + '><label>পছন্দের কুরিয়ার সার্ভিস</label><select data-f="courier"><option value="">যেকোনো (দোকান ঠিক করবে)</option>' + crs.map(function (x) { return '<option' + (form.courier === x ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select></div>';
+  form.loc = geoLoc();
+  h += geoHtml();
+  h += '<div id="cr-box" style="display:none"></div>';
   h += '<div class="tip" id="pk-box"' + (form.loc === 'shop_pickup' ? '' : ' style="display:none"') + '>🏬 দোকান থেকে নিজে সংগ্রহ করলে কুরিয়ার/ডেলিভারি চার্জ লাগবে না।' + (shop().addr ? '<br>📍 ' + esc(shop().addr) : '') + '</div>';
   if (meta && meta.cp && meta.cp.length) h += '<div class="f"><label>কুপন কোড (থাকলে)</label><div style="display:flex;gap:6px"><input id="f-cpn" value="' + esc(cpn ? cpn.code : '') + '" placeholder="কোড লিখুন" autocapitalize="characters" style="flex:1;text-transform:uppercase"><button type="button" data-act="cpn" style="padding:0 16px;border-radius:10px;border:0;background:#4f46e5;color:#fff;font-weight:700">প্রয়োগ</button></div><div id="cpn-msg" class="mini" style="margin-top:4px"></div></div>';
   h += '<div id="sumbox">' + sumHtml(c) + '</div>';
   h += '<div class="f"><label>আপনার নাম *</label><input data-f="name" value="' + esc(form.name) + '" autocomplete="name" placeholder="পুরো নাম"></div>';
   h += '<div class="f"><label>মোবাইল নম্বর *</label><input data-f="phone" value="' + esc(form.phone) + '" inputmode="tel" autocomplete="tel" placeholder="01XXXXXXXXX"></div>';
-  h += '<div class="f" id="addr-box"' + (form.loc === 'shop_pickup' ? ' style="display:none"' : '') + '><label>পূর্ণ ঠিকানা * (থানা/এলাকা সহ)</label><textarea rows="2" data-f="address" placeholder="বাসা/রোড/এলাকা, থানা, জেলা">' + esc(form.address) + '</textarea></div>';
+  h += '<div class="f" id="addr-box"' + (form.loc === 'shop_pickup' ? ' style="display:none"' : '') + '><label>বাসার ঠিকানা * (বাসা নং, রোড, এলাকা)</label><textarea rows="2" data-f="address" placeholder="যেমন: বাসা ১২, রোড ৩, আগ্রাবাদ">' + esc(form.address) + '</textarea></div>';
   h += '<div class="f"><label>বিশেষ নির্দেশনা (ঐচ্ছিক)</label><input data-f="note" value="' + esc(form.note) + '" placeholder="যেমন: কল দিয়ে আসবেন"></div>';
   h += '<input class="hp" tabindex="-1" autocomplete="off" id="hp" aria-hidden="true">';
   h += '<div class="cod">💵 ক্যাশ অন ডেলিভারি — পণ্য হাতে পেয়ে টাকা দেবেন। আগে কোনো পেমেন্ট লাগবে না।</div>';
@@ -577,14 +605,14 @@ function placeOrder() {
   var f = form;
   if (!f.name.trim()) return toast('আপনার নাম লিখুন');
   if (!phoneOk(f.phone)) return toast('সঠিক মোবাইল নম্বর দিন (01XXXXXXXXX)');
-  if (f.loc !== 'shop_pickup' && f.address.trim().length < 8) return toast('পূর্ণ ঠিকানা লিখুন');
+  if (f.loc !== 'shop_pickup') { if (!f.div || !f.dist || !(f.thana || '').trim()) return toast('বিভাগ, জেলা ও থানা/উপজেলা বাছুন'); if ((f.address || '').trim().length < 4) return toast('বাসার ঠিকানা লিখুন'); }
   for (var i = 0; i < cart.length; i++) { if (V[cart[i].id] && cart[i].qty > stockOf(cart[i].id)) return toast('"' + V[cart[i].id].p.n + '" এর এত পিস স্টকে নেই'); }
   var log = ls.get('somi_ordlog', []).filter(function (t) { return Date.now() - t < 3600000; });
   if (log.length >= 5) return toast('অনেক অর্ডার করা হয়েছে। কিছুক্ষণ পরে চেষ্টা করুন।');
   if (Date.now() - t0 < 4000) return toast('একটু অপেক্ষা করে আবার চাপুন');
   var c = calc(l, f.loc), id = rid(12), now = Date.now();
   var o = {
-    status: 'new', t: now, name: f.name.trim().slice(0, 80), phone: normPhone(f.phone), address: f.loc === 'shop_pickup' ? 'দোকান থেকে নেবেন' : f.address.trim().slice(0, 300),
+    status: 'new', t: now, name: f.name.trim().slice(0, 80), phone: normPhone(f.phone), address: f.loc === 'shop_pickup' ? 'দোকান থেকে নেবেন' : (f.address.trim() + ', ' + f.thana + ', ' + f.dist + ', ' + f.div + ' বিভাগ').slice(0, 300),
     loc: f.loc, items: l.map(function (x) { return {id: x.id, name: x.p.n, brand: x.p.b || '', color: x.v.c, size: x.v.s, measure: x.v.m || '', qty: x.qty, price: x.price}; }),
     pieces: c.pcs, subtotal: c.sub, combo: c.combo + c.xd, ship: c.ship, total: c.total, note: ((c.xk === 'fo' ? '🆕প্রথম ' : '') + (c.xk === 'cp' ? '🎟কুপন:' + cpn.code + ' ' : '') + ((f.loc === 'ctg_outside' || f.loc === 'other_district') && f.courier ? '🚚কুরিয়ার:' + f.courier + '| ' : '') + (f.note || '').trim()).slice(0, 200), src: SRC, pay: 'COD', hist: [{s: 'new', t: now}]
   };
@@ -679,7 +707,7 @@ var A = {
   open: function (t) { openProduct(t.dataset.p); },
   img: function (t) { sel.at = +t.dataset.i; drawGallery(); },
   color: function (t) {
-    sel.color = t.dataset.c; pickDefault(); drawProduct();
+    sel.color = t.dataset.c; pickDefault(); drawProduct(); applyColorImgs();
     var sb = $('sb'), z = $('szbox');
     if (sb && z) sb.scrollTop += z.getBoundingClientRect().top - sb.getBoundingClientRect().top - 90;
   },

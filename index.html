@@ -2329,10 +2329,10 @@
 
             const now = new Date();
             const dateStr = now.toLocaleDateString('bn-BD', { day: '2-digit', month: '2-digit', year: 'numeric' }) + ', ' +
-                            now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+                            now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 
             const saleObj = {
-                invoiceId: `INV-${appState.nextInvoiceNumber++}-${Array.from(crypto.getRandomValues(new Uint8Array(3)), n => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[n % 32]).join('')}`,
+                invoiceId: `INV-${window.__takeInvNo ? window.__takeInvNo() : appState.nextInvoiceNumber++}-${Array.from(crypto.getRandomValues(new Uint8Array(3)), n => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[n % 32]).join('')}`,
                 createdBy: (window.CUR_USER || {}).name || '',
                 iso: new Date().toISOString().slice(0, 10),
                 deliveryMan: location === 'shop_pickup' ? '' : ((document.getElementById('pos-delivery-man') || {}).value || ''),
@@ -2405,7 +2405,11 @@
                 o.textContent = `${o.dataset.label} [${cnt[o.value] || 0}]`;
             });
 
-            const filtered = appState.sales.filter(s => {
+            const invNo = x => { const k = /INV-(\d+)-/.exec(x.invoiceId || ''); return k ? +k[1] : 0; };
+            let srt = document.getElementById('sales-sort');
+            if (!srt && filterSel) { filterSel.insertAdjacentHTML('afterend', '<select id="sales-sort" class="ml-1 border border-slate-300 rounded-lg px-2 py-1 text-xs" onchange="renderSalesHistory()"><option value="desc">ইনভয়েস: নতুন নম্বর আগে</option><option value="asc">ইনভয়েস: ১০০১ থেকে সিরিয়াল</option></select>'); srt = document.getElementById('sales-sort'); }
+            const asc = srt && srt.value === 'asc';
+            const filtered = appState.sales.slice().sort((a, b) => asc ? invNo(a) - invNo(b) : invNo(b) - invNo(a)).filter(s => {
                 const matchesSearch = s.invoiceId.toLowerCase().includes(query) ||
                     s.customer.toLowerCase().includes(query) ||
                     (s.phone && s.phone.toLowerCase().includes(query)) ||
@@ -3189,7 +3193,7 @@ function listen(){
     ready.s=true;go();
   },e=>showToast('বিক্রির ডেটা পড়া যায়নি: '+e.message,'error')));
   unsub.push(db.collection('users').onSnapshot(sn=>{
-    appState.users=sn.docs.map(d=>({id:d.id,...d.data()}));
+    appState.users=sn.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.ct||0)-(b.ct||0)||((a.role==='admin'?0:1)-(b.role==='admin'?0:1))||String(a.name).localeCompare(String(b.name)));
     const m=appState.users.find(u=>u.id===me.id);
     if(!m){out();return}
     Object.assign(me,m);
@@ -3312,7 +3316,7 @@ window.admAdd=async()=>{
     try{await db.doc('loginDir/'+dk).set({emails:firebase.firestore.FieldValue.arrayUnion(em)},{merge:true})}catch(e){showToast('Firebase Rules-এ loginDir যোগ করা হয়নি — আগে Rules আপডেট করুন','error');return}
     try{c=await sec.auth().createUserWithEmailAndPassword(em,pw)}catch(e){await db.doc('loginDir/'+dk).set({emails:firebase.firestore.FieldValue.arrayRemove(em)},{merge:true}).catch(()=>{});throw e}
     await sec.auth().signOut();
-    await db.doc('users/'+c.user.uid).set({name:n.trim(),loginId:lid,email:em,role,pages:['pos','history'],memberId:mid||'',mustChange:true});
+    await db.doc('users/'+c.user.uid).set({name:n.trim(),loginId:lid,email:em,role,pages:['pos','history'],memberId:mid||'',mustChange:true,ct:Date.now()});
     if(mid){window.somiLinkUser({id:c.user.uid,name:n},mid);saveState()}
     alert('ইউজার তৈরি হয়েছে ✅\n\nনাম: '+n+(mid?'\nমেম্বার আইডি: '+mid:'')+'\nলগইন নাম: '+n.trim()+'\nপাসওয়ার্ড: '+pw+'\n\nএই নাম ও পাসওয়ার্ড দিয়েই সে লগইন করবে (বড়/ছোট হাতের অক্ষর কোনো ব্যাপার না)।');
   }catch(e){showToast('ইউজার তৈরি হয়নি: '+(e.code||e.message),'error')}};
@@ -4315,7 +4319,7 @@ function postProcess(ev) {
 }
 function pushEv(ev) {
     const L = appState.entryLog = appState.entryLog || [], u = curU(), ts = new Date().toISOString();
-    ev.forEach(x => { L.push(Object.assign({ id: 'e' + Date.now() + Math.random().toString(36).slice(2, 6), ts, user: u ? u.name : '(অজানা)', role: u ? u.role : '' }, x)); });
+    ev.forEach(x => { L.push(Object.assign({ id: 'e' + Date.now() + Math.random().toString(36).slice(2, 6), ts, user: u ? u.name : (window.__lastUserName || (function () { try { return localStorage.getItem('somi_lastu'); } catch (e) { return ''; } })() || '(অজানা)'), role: u ? u.role : '' }, x)); });
     if (L.length > 2500) L.splice(0, L.length - 2500); lastLen = L.length;
 }
 function track() {
@@ -4903,7 +4907,7 @@ window.somiResetAll = function () {
     if (!confirm('সত্যিই সব ডেটা মুছে প্রথম থেকে শুরু করবেন?\nএটা আর ফেরানো যাবে না।\n\n(আগে JSON ব্যাকআপ বা "ডেটা সহ ফাইল ডাউনলোড" করে রাখুন)')) return;
     const wipeMembers = !!($('rs-members') || {}).checked, S = appState;
     S.inventory = []; S.sales = []; S.purchases = []; S.fund = { log: [] }; S.fundUse = []; S.exp = { log: [], base: 0, includeStaff: true };
-    S.records = { invoices: [], advances: [] }; S.returnLog = []; S.suppliers = []; S.supLedger = []; S.supPay = []; S.supMigrated = true; S.attendance = {}; S.itemPhotos = {}; S.offers = []; S.lossLog = []; S.comboRules = []; S.holidays = []; S.closedDays = {}; S.itemCodes = { next: 1, items: [] }; S.savedItemNames = []; S.savedBrands = []; S.nextInvoiceNumber = 1001;
+    S.records = { invoices: [], advances: [] }; S.returnLog = []; S.suppliers = []; S.supLedger = []; S.supPay = []; S.supMigrated = true; S.attendance = {}; S.itemPhotos = {}; S.offers = []; S.lossLog = []; S.comboRules = []; S.holidays = []; S.closedDays = {}; S.itemCodes = { next: 1, items: [] }; S.savedItemNames = []; S.savedBrands = []; S.nextInvoiceNumber = 1001; try { firebase.firestore().doc('counters/invoice').set({next: 1001}); } catch (e) {}
     S.staff = S.staff || { list: [], log: [] }; S.staff.log = [];
     if (wipeMembers) {
         S.partners = []; S.staff = { list: [], log: [] }; S.deliveryMen = []; S.userRequests = []; S.idSeq = {}; S.dmInfo = {};
@@ -5232,15 +5236,15 @@ openMemoModal = function (sale) {
         const m = $('memo-modal');
         if (!$('memo-track-box')) {
             const act = [...m.querySelectorAll('div.no-print')].find(d => d.className.includes('border-t'));
-            act.insertAdjacentHTML('beforebegin', `<div id="memo-track-box" class="px-4 pt-3 no-print flex items-center gap-2"><label class="text-xs font-bold text-slate-600 whitespace-nowrap">ট্র্যাকিং নম্বর</label><input id="memo-track" placeholder="কুরিয়ার কনসাইনমেন্ট নম্বর" class="flex-1 border border-slate-300 rounded-lg px-2 py-1 text-xs"><button onclick="memoTrackSave()" class="bg-slate-800 text-white text-xs font-bold px-3 py-1.5 rounded-lg">সেভ</button></div>`);
+            act.insertAdjacentHTML('beforebegin', `<div id="memo-track-box" class="px-4 pt-3 no-print flex items-center gap-2"><select id="memo-courier" class="border border-slate-300 rounded-lg px-1 py-1 text-xs"><option value="">কুরিয়ার/ডেলিভারি</option><option>সুন্দরবন কুরিয়ার</option><option>এসএ পরিবহন</option><option>পাঠাও</option><option>স্টিডফাস্ট</option><option>রেডএক্স</option><option>ডেলিভারি ম্যান</option><option>অন্যান্য</option></select><label class="text-xs font-bold text-slate-600 whitespace-nowrap">ট্র্যাকিং নম্বর</label><input id="memo-track" placeholder="কুরিয়ার কনসাইনমেন্ট নম্বর" class="flex-1 border border-slate-300 rounded-lg px-2 py-1 text-xs"><button onclick="memoTrackSave()" class="bg-slate-800 text-white text-xs font-bold px-3 py-1.5 rounded-lg">সেভ</button></div>`);
             $('memo-promo-badge').insertAdjacentHTML('beforebegin', '<p id="memo-track-line" class="hidden text-[11px] font-bold text-slate-700"></p>');
         }
-        $('memo-track').value = sale.trackingNo || ''; trackLine(sale);
+        $('memo-track').value = sale.trackingNo || ''; if ($('memo-courier')) $('memo-courier').value = sale.courierName || ''; trackLine(sale);
     } catch (e) { console.error(e); }
     return r;
 };
-function trackLine(s) { const l = $('memo-track-line'); if (!l) return; l.classList.toggle('hidden', !s.trackingNo); l.textContent = s.trackingNo ? '📦 ট্র্যাকিং নম্বর: ' + s.trackingNo : ''; }
-window.memoTrackSave = function () { const s = currentActiveMemo; if (!s) return; s.trackingNo = $('memo-track').value.trim(); saveState(); trackLine(s); toast('ট্র্যাকিং নম্বর সেভ হয়েছে', 'success'); };
+function trackLine(s) { const l = $('memo-track-line'); if (!l) return; l.classList.toggle('hidden', !(s.trackingNo || s.courierName)); l.textContent = (s.trackingNo || s.courierName) ? '📦 ' + (s.courierName ? s.courierName + (s.trackingNo ? ' • ' : '') : '') + (s.trackingNo ? 'ট্র্যাকিং নম্বর: ' + s.trackingNo : '') : ''; }
+window.memoTrackSave = function () { const s = currentActiveMemo; if (!s) return; s.trackingNo = $('memo-track').value.trim(); s.courierName = ($('memo-courier') || {}).value || ''; saveState(); trackLine(s); toast('কুরিয়ার/ট্র্যাকিং সেভ হয়েছে', 'success'); };
 
 /* ================= ২. কুপন কোড ================= */
 const coupons = () => (appState.coupons = appState.coupons || []);
@@ -5589,14 +5593,15 @@ function renderPhotos() {
     if (!$('ph-card')) tab.insertAdjacentHTML('beforeend', CARD('ph-card', 'প্রোডাক্টের ছবি <span class="font-normal text-xs text-slate-500">(এখানে একবার ছবি দিলেই POS-এ এবং অনলাইন শপে — দুই জায়গাতেই চলে যাবে, সর্বোচ্চ ১০টি, HD কোয়ালিটিতে)</span>', '<div id="ph-body"></div>'));
     const keys = [...new Set((appState.inventory || []).filter(i => !i.closed).map(itemKeyOf))]; const kb = Math.round(JSON.stringify(photos()).length / 1024);
     const onl = k => { try { return !!(window.__onl && window.__onl.has(k)); } catch (e) { return false; } };
-    $('ph-body').innerHTML = (keys.length ? `<div class="grid grid-cols-2 md:grid-cols-4 gap-3">${keys.map((k, i) => `<div class="border rounded-xl p-2 text-center text-xs"><div class="h-24 flex items-center justify-center bg-slate-50 rounded-lg overflow-hidden">${photos()[k] ? `<img src="${photos()[k]}" class="max-h-24">` : '<span class="text-slate-300 text-2xl">🖼</span>'}</div><p class="font-bold mt-1 truncate">${esc(k)}</p>${onl(k) ? '<p class="text-[10px] font-bold text-emerald-600">🛒 অনলাইন শপে আছে</p>' : ''}<label class="inline-block mt-1 bg-indigo-600 text-white px-2 py-0.5 rounded-lg font-bold cursor-pointer">${photos()[k] ? 'আরও ছবি যোগ' : 'ছবি দিন (১–১০টি)'}<input type="file" accept="image/*" multiple class="hidden" onchange="phUp(${i},this)"></label>${photos()[k] ? ` <button onclick="phDel(${i})" class="text-rose-500 font-bold">সব মুছুন</button>` : ''}</div>`).join('')}</div>` : '<p class="text-sm text-slate-400">স্টকে কোনো প্রোডাক্ট নেই</p>') + `<p class="text-[11px] ${kb > 2000 ? 'text-rose-600 font-bold' : 'text-slate-500'}">POS-এর জন্য ছোট ছবি (২০০px) ফোনে সেভ হয়; অনলাইন শপের বড় ছবি অনলাইন ডাটাবেসে যায়। POS ছবির সাইজ ≈ ${toBn(kb)} KB${kb > 2000 ? ' — ব্রাউজারের সীমা কাছাকাছি, ছবি কমান' : ''}।</p>`;
+    const colSel = (k, i) => { const cs = [...new Set((appState.inventory || []).filter(x => !x.closed && itemKeyOf(x) === k).map(x => x.color).filter(Boolean))]; return `<select id="ph-c-${i}" class="block mx-auto mt-1 border border-slate-300 rounded-lg px-1 py-0.5 text-[11px] max-w-full"><option value="">সব/সাধারণ ছবি (সাইজ চার্ট ইত্যাদি)</option>${cs.map(c => `<option value="${esc(c)}">${esc(c)} কালারের ছবি</option>`).join('')}</select>`; };
+    $('ph-body').innerHTML = (keys.length ? `<div class="grid grid-cols-2 md:grid-cols-4 gap-3">${keys.map((k, i) => `<div class="border rounded-xl p-2 text-center text-xs"><div class="h-24 flex items-center justify-center bg-slate-50 rounded-lg overflow-hidden">${photos()[k] ? `<img src="${photos()[k]}" class="max-h-24">` : '<span class="text-slate-300 text-2xl">🖼</span>'}</div><p class="font-bold mt-1 truncate">${esc(k)}</p>${onl(k) ? '<p class="text-[10px] font-bold text-emerald-600">🛒 অনলাইন শপে আছে</p>' : ''}${colSel(k, i)}<label class="inline-block mt-1 bg-indigo-600 text-white px-2 py-0.5 rounded-lg font-bold cursor-pointer">${photos()[k] ? 'আরও ছবি যোগ' : 'ছবি দিন (১–১০টি)'}<input type="file" accept="image/*" multiple class="hidden" onchange="phUp(${i},this)"></label>${photos()[k] ? ` <button onclick="phDel(${i})" class="text-rose-500 font-bold">সব মুছুন</button>` : ''}</div>`).join('')}</div>` : '<p class="text-sm text-slate-400">স্টকে কোনো প্রোডাক্ট নেই</p>') + `<p class="text-[11px] ${kb > 2000 ? 'text-rose-600 font-bold' : 'text-slate-500'}">POS-এর জন্য ছোট ছবি (২০০px) ফোনে সেভ হয়; অনলাইন শপের বড় ছবি অনলাইন ডাটাবেসে যায়। POS ছবির সাইজ ≈ ${toBn(kb)} KB${kb > 2000 ? ' — ব্রাউজারের সীমা কাছাকাছি, ছবি কমান' : ''}।</p>`;
     window.__phKeys = keys;
 }
 window.__renderPhotos = renderPhotos;
 window.phUp = async function (i, inp) {
     const k = (window.__phKeys || [])[i], files = Array.from(inp.files || []).slice(0, 10); if (!files.length || !k) return;
     if (window.__onl && window.__onl.ready()) {
-        const ok = await window.__onl.add(k, files); inp.value = '';
+        const ok = await window.__onl.add(k, files, ($('ph-c-' + i) || {}).value || ''); inp.value = '';
         try { renderPhotos(); renderPOSSelector(); } catch (e) {} return;
     }
     const f = files[0];
@@ -6787,10 +6792,10 @@ async function confirmOrder(id) {
   const xo = onlineExtra(items, o, odate, Math.max(0, c.sub - c.combo)), gt = Math.max(0, c.total - xo.amt);
   lines.forEach(({inv, q}) => { inv.qty = Math.max(0, (inv.qty || 0) - q); });
   const totalCost = items.reduce((a, x) => a + x.qty * (x.landedCost || 0), 0);
-  const now = new Date();
-  const dateStr = now.toLocaleDateString('bn-BD', {day: '2-digit', month: '2-digit', year: 'numeric'}) + ', ' + now.toLocaleTimeString('en-US', {hour: '2-digit', minute: '2-digit'});
+  const now = new Date(o.t || Date.now());
+  const dateStr = now.toLocaleDateString('bn-BD', {day: '2-digit', month: '2-digit', year: 'numeric'}) + ', ' + now.toLocaleTimeString('en-US', {hour: '2-digit', minute: '2-digit', second: '2-digit'});
   const sale = {
-    invoiceId: 'INV-' + (appState.nextInvoiceNumber++) + '-' + Array.from(crypto.getRandomValues(new Uint8Array(3)), n => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[n % 32]).join(''),
+    invoiceId: 'INV-' + (window.__takeInvNo ? window.__takeInvNo() : appState.nextInvoiceNumber++) + '-' + Array.from(crypto.getRandomValues(new Uint8Array(3)), n => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[n % 32]).join(''),
     createdBy: by || 'Online', iso: now.toISOString().slice(0, 10), deliveryMan: '', channel: o.loc === 'shop_pickup' ? 'shop' : 'courier',
     source: 'online', onlineId: id, orderStatus: 'Active', date: dateStr, customer: o.name, phone: o.phone, address: o.address,
     location: o.loc, locationLabel: LOCL[o.loc] || '', courierMedium: 'N/A', paymentMethod: 'Cash on Delivery (COD)', paymentStatus: 'Pending', trxPhone: '', trxId: '',
@@ -6928,31 +6933,31 @@ function squareJpeg(im, n, q) { const c = document.createElement('canvas'); c.wi
 function item(pid, k) { const s = S(); const it = s.items[pid] = s.items[pid] || {k: k || '', on: false}; if (k) it.k = k; return it; }
 const MAXIMG = 10;
 async function readAllImgs(pid) {
-  let imgs = []; const d = await db.doc('pfull/' + pid).get();
-  if (d.exists) { imgs = (d.data().imgs || []).slice(); const n = d.data().n || 1; for (let i = 1; i < n; i++) { const e = await db.doc('pfull/' + pid + 'x' + i).get(); if (e.exists) imgs = imgs.concat(e.data().imgs || []); } }
-  return imgs;
+  let imgs = [], cols = []; const d = await db.doc('pfull/' + pid).get();
+  if (d.exists) { imgs = (d.data().imgs || []).slice(); cols = (d.data().cols || []).slice(); const n = d.data().n || 1; for (let i = 1; i < n; i++) { const e = await db.doc('pfull/' + pid + 'x' + i).get(); if (e.exists) imgs = imgs.concat(e.data().imgs || []); } }
+  imgs.cols = cols; return imgs;
 }
 /* Firestore এর ১MB ডকুমেন্ট সীমার জন্য ছবিগুলো ভাগ করে রাখা হয় */
-async function writeAllImgs(pid, imgs, v) {
+async function writeAllImgs(pid, imgs, v, cols) {
   const chunks = []; let cur = [], size = 0;
   imgs.forEach(im => { if (cur.length && size + im.length > 700000) { chunks.push(cur); cur = []; size = 0; } cur.push(im); size += im.length; });
   if (cur.length || !chunks.length) chunks.push(cur);
   const it = item(pid), old = it.pn || 1;
   for (let i = chunks.length - 1; i >= 1; i--) await db.doc('pfull/' + pid + 'x' + i).set({v, imgs: chunks[i]});
-  await db.doc('pfull/' + pid).set({v, imgs: chunks[0], n: chunks.length});
+  await db.doc('pfull/' + pid).set({v, imgs: chunks[0], n: chunks.length, cols: cols || []});
   for (let i = chunks.length; i < old; i++) { try { await db.doc('pfull/' + pid + 'x' + i).delete(); } catch (e) {} }
   it.pn = chunks.length;
 }
-async function addPhotos(pid, k, files) {
+async function addPhotos(pid, k, files, color) {
   const it = item(pid, k); showToast('ছবি প্রসেস হচ্ছে (HD কোয়ালিটিতে)...', 'info');
   try {
-    let imgs = it.iv ? await readAllImgs(pid) : [];
+    let imgs = it.iv ? await readAllImgs(pid) : []; const cols = (imgs.cols || []).slice(); while (cols.length < imgs.length) cols.push('');
     if (imgs.length >= MAXIMG) { showToast('সর্বোচ্চ ' + MAXIMG + 'টি ছবি — আগে "সব মুছুন" দিন', 'warning'); return false; }
     let skipped = 0;
-    for (const f of Array.from(files)) { if (imgs.length >= MAXIMG) { skipped++; continue; } imgs.push(fitJpeg(await loadImg(await fileUrl(f)), 1400, .82)); }
+    for (const f of Array.from(files)) { if (imgs.length >= MAXIMG) { skipped++; continue; } imgs.push(fitJpeg(await loadImg(await fileUrl(f)), 1400, .82)); cols.push(color || ''); }
     if (imgs.some(x => x.length > 900000)) { toastE('একটা ছবি অতি বড় — অন্য ছবি দিন'); return false; }
     const th = squareJpeg(await loadImg(imgs[0]), 400, .8), v = Date.now();
-    await writeAllImgs(pid, imgs, v); await db.doc('pimg/' + pid).set({v, th});
+    await writeAllImgs(pid, imgs, v, cols); await db.doc('pimg/' + pid).set({v, th});
     it.iv = v; thumbCache[pid] = {iv: v, th};
     /* POS-এর ছোট ছবিও একই সোর্স থেকে */
     try { const ip = (appState.itemPhotos = appState.itemPhotos || {}); if (it.k) ip[it.k] = fitJpeg(await loadImg(imgs[0]), 200, .7); } catch (e) {}
@@ -6971,7 +6976,7 @@ async function delPhotos(pid) {
   if (!confirm('এই পণ্যের সব ছবি (POS + অনলাইন শপ) মুছবেন?')) return;
   await wipePhotos(pid);
 }
-window.__onl = {db: () => db, ready: () => !!db, has: k => { const it = S().items[pidOf(k)]; return !!(it && it.iv); }, add: (k, files) => addPhotos(pidOf(k), k, files), del: k => wipePhotos(pidOf(k))};
+window.__onl = {db: () => db, ready: () => !!db, has: k => { const it = S().items[pidOf(k)]; return !!(it && it.iv); }, add: (k, files, color) => addPhotos(pidOf(k), k, files, color), del: k => wipePhotos(pidOf(k))};
 
 /* ---------- UI: reviews ---------- */
 function reviewsHTML() {
@@ -7121,7 +7126,9 @@ function stock(){const m={};(appState.inventory||[]).filter(i=>!i.closed).forEac
 function sold(days){const f=ago(days),m={};sales().filter(s=>s.iso>=f).forEach(s=>(s.items||[]).forEach(x=>{const k=K(x),o=m[k]||(m[k]={q:0,rev:0});o.q+=x.qty||0;o.rev+=(x.qty||0)*(x.sellPrice||0)}));return m}
 const sec=(t,b)=>`<div class="border rounded-xl p-3 mb-3"><h3 class="font-bold text-sm mb-2">${t}</h3>${b||'<p class="text-xs text-slate-400">এখনো যথেষ্ট তথ্য নেই — বিক্রি জমলে এখানে দেখাবে</p>'}</div>`;
 window.smSlow=function(k){const t=new Date(),e=new Date();e.setDate(e.getDate()+14);appState.offers=appState.offers||[];appState.offers.push({id:'of'+Date.now(),name:'ক্লিয়ারেন্স সেল',all:false,keys:[k],key:k,type:'pct',value:15,from:iso(t),to:iso(e),active:true,online:false});saveState();alert('✅ "'+k+'" এ ১৫% ছাড়ের অফার তৈরি হয়েছে (১৪ দিন)। অনলাইনে দিতে চাইলে সিজন অফার ট্যাবে টিক দিন।');};
-function build(){
+function migrate(){const a=appState;try{if(Array.isArray(a.suppliers)){const m=a.suppliers.filter(z=>Array.isArray(z.e)&&z.n&&!z.name);if(m.length){a.smSuppliers=(a.smSuppliers||[]).concat(m);a.suppliers=a.suppliers.filter(z=>!m.includes(z))}}
+ if(Array.isArray(a.dues)&&!a.smDues){a.smDues=a.dues;delete a.dues}if(Array.isArray(a.expenses)&&!a.smExpenses){a.smExpenses=a.expenses;delete a.expenses}}catch(e){}}
+function build(){migrate();
  const st=stock(),s30=sold(30),s45=sold(45),s90=sold(90),T=iso(new Date());let h='';
  h+=sec('🔔 স্টকে এলে জানানোর অনুরোধ (কাস্টমার যা চেয়ে পায়নি)','<div id="sm-nt" class="text-xs">লোড হচ্ছে...</div>');
  const exp=(appState.offers||[]).filter(o=>o.active&&o.to&&o.to>=T&&o.to<=ago(-2));
@@ -7163,11 +7170,11 @@ function build(){
  h+=sec('💵 ক্যাশ মেলানো (দিনের শেষে)',`<div class="text-xs flex flex-wrap items-center gap-2">আজ ক্যাশে থাকার কথা: <b>${M(exC)}</b> <input id="sm-ca" type="number" placeholder="হাতে আছে ৳" class="border rounded px-1 w-28"><button onclick="smCash(${exC})" class="bg-indigo-600 text-white px-2 py-1 rounded-lg font-bold">মিলিয়ে সেভ</button></div>`+cld.map(d=>{const z=cg[d],df=z.act-z.exp;return `<div class="flex justify-between text-xs py-1 border-t"><span>${E(d)}: থাকার কথা ${M(z.exp)}, আছে ${M(z.act)}</span><b class="${df===0?'text-emerald-600':'text-rose-600'}">${df===0?'মিলেছে ✔':(df>0?'বেশি ':'কম ')+M(Math.abs(df))}</b></div>`}).join(''));
  const sk=Object.values(st).sort((a,b)=>a.k.localeCompare(b.k)).slice(0,60);
  h+=sec('📋 স্টক মেলানো (হাতে গুনে)',`<p class="text-[11px] text-slate-500 mb-1">যে পণ্য গুনেছেন তার ঘরে সংখ্যা লিখুন, বাকি ঘর ফাঁকা রাখুন।</p><div class="max-h-48 overflow-y-auto">`+sk.map(o=>`<div class="flex justify-between items-center text-xs py-0.5 border-t"><span>${E(o.k)} (খাতায় ${bn(o.q)})</span><input type="number" min="0" data-k="${E(o.k)}" data-q="${o.q}" class="sm-sc border rounded px-1 w-16"></div>`).join('')+`</div><button onclick="smSc()" class="mt-2 bg-indigo-600 text-white px-3 py-1 rounded-lg text-xs font-bold">ফারাক দেখান</button><div id="sm-sc-out" class="mt-2 text-xs"></div>`);
- const dRem=d=>d.amt-(d.paid||[]).reduce((a,p)=>a+p.a,0),dOpen=(appState.dues||[]).filter(d=>dRem(d)>0),dTot=dOpen.reduce((a,d)=>a+dRem(d),0);
+ const dRem=d=>d.amt-(d.paid||[]).reduce((a,p)=>a+p.a,0),dOpen=(appState.smDues||[]).filter(d=>dRem(d)>0),dTot=dOpen.reduce((a,d)=>a+dRem(d),0);
  h+=sec('📒 বাকি খাতা — মোট বাকি '+M(dTot),`<div class="flex flex-wrap gap-1 mb-2 text-xs"><input id="sm-dn" placeholder="নাম" class="border rounded px-1 w-24"><input id="sm-dp" placeholder="মোবাইল" class="border rounded px-1 w-28"><input id="sm-da" type="number" placeholder="বাকি ৳" class="border rounded px-1 w-20"><input id="sm-dt" placeholder="নোট (ঐচ্ছিক)" class="border rounded px-1 w-28"><button onclick="smDue()" class="bg-indigo-600 text-white px-2 rounded-lg font-bold">যোগ</button></div>`+dOpen.map(d=>`<div class="flex flex-wrap justify-between items-center gap-1 text-xs py-1 border-t"><span>${E(d.n)} · ${E(d.t||'')} <span class="text-slate-400">${E(d.d)}</span> · <b class="text-rose-600">${M(dRem(d))}</b></span><span class="flex gap-1"><button onclick="smDuePay(${d.id})" class="bg-emerald-600 text-white px-2 py-0.5 rounded-lg font-bold">💰 জমা</button><a target="_blank" href="https://wa.me/88${E(String(d.p||'').slice(-11))}?text=${encodeURIComponent('আসসালামু আলাইকুম '+d.n+', আপনার ৳'+dRem(d)+' বাকি আছে। সুবিধামতো পরিশোধ করার অনুরোধ রইলো। ধন্যবাদ — সমীকরণ')}" class="bg-sky-600 text-white px-2 py-0.5 rounded-lg font-bold">💬 তাগাদা</a><button onclick="smDueX(${d.id})" class="text-slate-400">✕</button></span></div>`).join(''));
- const spl=appState.suppliers||[],spBal=z=>(z.e||[]).reduce((a,e)=>a+(e.k==='buy'?e.a:-e.a),0);
+ const spl=appState.smSuppliers||[],spBal=z=>(z.e||[]).reduce((a,e)=>a+(e.k==='buy'?e.a:-e.a),0);
  h+=sec('🏭 সাপ্লায়ারের কেনা ও পরিশোধ — মোট দেনা '+M(spl.reduce((a,z)=>a+Math.max(0,spBal(z)),0)),`<div class="flex gap-1 mb-2 text-xs"><input id="sm-sn" placeholder="সাপ্লায়ারের নাম" class="border rounded px-1 w-40"><button onclick="smSupAdd()" class="bg-indigo-600 text-white px-2 rounded-lg font-bold">যোগ</button></div>`+spl.map(z=>`<div class="text-xs py-1 border-t"><div class="flex flex-wrap justify-between items-center gap-1"><b>${E(z.n)}</b><span class="${spBal(z)>0?'text-rose-600':'text-emerald-600'} font-bold">${spBal(z)>0?'দেনা '+M(spBal(z)):(spBal(z)<0?'অগ্রিম '+M(-spBal(z)):'মিলেছে')}</span><span class="flex gap-1"><button onclick="smSup(${z.id},'buy')" class="bg-amber-500 text-white px-2 py-0.5 rounded-lg font-bold">🛒 কেনা</button><button onclick="smSup(${z.id},'pay')" class="bg-emerald-600 text-white px-2 py-0.5 rounded-lg font-bold">💵 পরিশোধ</button><button onclick="smSupX(${z.id})" class="text-slate-400">✕</button></span></div><div class="text-[11px] text-slate-500">${(z.e||[]).slice(-3).reverse().map(e=>E(e.d)+' '+(e.k==='buy'?'কেনা ':'পরিশোধ ')+M(e.a)+(e.t?' ('+E(e.t)+')':'')).join(' · ')}</div></div>`).join(''));
- const xpl=appState.expenses||[],xMo=xpl.filter(x=>x.d.startsWith(T.slice(0,7))),xSum=xMo.reduce((a,x)=>a+x.a,0),mProfit=sales().filter(x=>x.iso.startsWith(T.slice(0,7))).reduce((a,x)=>a+(x.netProfit||0),0),xCat={};xMo.forEach(x=>{xCat[x.c]=(xCat[x.c]||0)+x.a});
+ const xpl=appState.smExpenses||[],xMo=xpl.filter(x=>x.d.startsWith(T.slice(0,7))),xSum=xMo.reduce((a,x)=>a+x.a,0),mProfit=sales().filter(x=>x.iso.startsWith(T.slice(0,7))).reduce((a,x)=>a+(x.netProfit||0),0),xCat={};xMo.forEach(x=>{xCat[x.c]=(xCat[x.c]||0)+x.a});
  h+=sec('🧮 খরচের খাতা — এই মাসে খরচ '+M(xSum),`<div class="flex flex-wrap gap-1 mb-2 text-xs"><select id="sm-xc" class="border rounded px-1"><option>দোকান ভাড়া</option><option>কর্মচারীর বেতন</option><option>বিদ্যুৎ/ইন্টারনেট বিল</option><option>পরিবহন/কুরিয়ার</option><option>বিজ্ঞাপন</option><option>অন্যান্য</option></select><input id="sm-xa" type="number" placeholder="৳" class="border rounded px-1 w-20"><input id="sm-xt" placeholder="নোট" class="border rounded px-1 w-28"><button onclick="smExp()" class="bg-indigo-600 text-white px-2 rounded-lg font-bold">যোগ</button></div><div class="text-xs mb-1">এই মাসের বিক্রির লাভ ${M(mProfit)} − খরচ ${M(xSum)} = <b class="${mProfit-xSum<0?'text-rose-600':'text-emerald-600'}">নিট ${M(mProfit-xSum)}</b></div>`+Object.entries(xCat).map(([k,v])=>`<span class="inline-block text-[11px] bg-slate-100 rounded px-1.5 py-0.5 mr-1">${E(k)}: ${M(v)}</span>`).join('')+xpl.slice(-8).reverse().map(x=>`<div class="flex justify-between text-xs py-0.5 border-t"><span>${E(x.d)} · ${E(x.c)} ${E(x.t||'')}</span><span><b>${M(x.a)}</b> <button onclick="smExpX(${x.id})" class="text-slate-400">✕</button></span></div>`).join(''));
  h+=sec('🖼 শপ ব্যানার (নিজের ছবি, সর্বোচ্চ ৩টি)',`<input type="file" accept="image/*" multiple onchange="smBn(this)" class="text-xs mb-2"><div class="flex flex-wrap gap-2">${(appState.banners||[]).map((b,i)=>`<div class="relative"><img src="${b}" class="h-16 rounded-lg border"><button onclick="smBnX(${i})" class="absolute -top-1 -right-1 bg-rose-600 text-white rounded-full w-5 h-5 text-xs">✕</button></div>`).join('')}</div><p class="text-[11px] text-slate-500 mt-1">ছবি আড়াআড়ি (লম্বা) হলে ভালো দেখায়। কয়েক সেকেন্ডে শপে আপডেট হবে।</p>`);
  return h}
@@ -7228,14 +7235,14 @@ window.smBdc=function(p,n){const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let c;do{c
 window.smCash=function(exp){const a=$('sm-ca').value;if(a===''){alert('হাতে কত টাকা আছে লিখুন');return}(appState.cashLog=appState.cashLog||{})[iso(new Date())]={exp,act:Number(a)};saveState();smOpen()};
 window.smSc=function(){const r=[];document.querySelectorAll('.sm-sc').forEach(i=>{if(i.value==='')return;const d=Number(i.value)-Number(i.dataset.q);r.push(`<div class="flex justify-between py-0.5 border-t"><span>${E(i.dataset.k)}</span><b class="${d===0?'text-emerald-600':'text-rose-600'}">${d===0?'মিলেছে ✔':(d>0?'বেশি ':'কম ')+bn(Math.abs(d))+' পিস'}</b></div>`)});$('sm-sc-out').innerHTML=r.length?r.join(''):'কোনো সংখ্যা দেননি'};
 const nid=()=>Date.now()+Math.floor(Math.random()*1000);
-window.smDue=function(){const n=$('sm-dn').value.trim(),a=Number($('sm-da').value)||0;if(!n||a<=0){alert('নাম আর বাকির টাকা দিন');return}(appState.dues=appState.dues||[]).push({id:nid(),n,p:$('sm-dp').value.replace(/\D/g,''),amt:a,t:$('sm-dt').value.trim(),d:iso(new Date()),paid:[]});saveState();smOpen()};
-window.smDuePay=function(id){const d=(appState.dues||[]).find(x=>x.id===id);if(!d)return;const a=Number(prompt('কত টাকা জমা দিয়েছে? (বাকি ৳'+(d.amt-(d.paid||[]).reduce((s,p)=>s+p.a,0))+')'));if(!(a>0))return;(d.paid=d.paid||[]).push({d:iso(new Date()),a});saveState();smOpen()};
-window.smDueX=function(id){if(!confirm('এই বাকির হিসাব মুছবেন?'))return;appState.dues=appState.dues.filter(x=>x.id!==id);saveState();smOpen()};
-window.smSupAdd=function(){const n=$('sm-sn').value.trim();if(!n)return;(appState.suppliers=appState.suppliers||[]).push({id:nid(),n,e:[]});saveState();smOpen()};
-window.smSup=function(id,k){const z=(appState.suppliers||[]).find(x=>x.id===id);if(!z)return;const a=Number(prompt((k==='buy'?'কত টাকার মাল কিনেছেন?':'কত টাকা পরিশোধ করেছেন?')));if(!(a>0))return;const t=prompt('নোট (ঐচ্ছিক)')||'';z.e.push({d:iso(new Date()),k,a,t});saveState();smOpen()};
-window.smSupX=function(id){if(!confirm('সাপ্লায়ারসহ সব হিসাব মুছবেন?'))return;appState.suppliers=appState.suppliers.filter(x=>x.id!==id);saveState();smOpen()};
-window.smExp=function(){const a=Number($('sm-xa').value)||0;if(a<=0){alert('খরচের টাকা দিন');return}(appState.expenses=appState.expenses||[]).push({id:nid(),d:iso(new Date()),c:$('sm-xc').value,a,t:$('sm-xt').value.trim()});saveState();smOpen()};
-window.smExpX=function(id){appState.expenses=appState.expenses.filter(x=>x.id!==id);saveState();smOpen()};
+window.smDue=function(){const n=$('sm-dn').value.trim(),a=Number($('sm-da').value)||0;if(!n||a<=0){alert('নাম আর বাকির টাকা দিন');return}(appState.smDues=appState.smDues||[]).push({id:nid(),n,p:$('sm-dp').value.replace(/\D/g,''),amt:a,t:$('sm-dt').value.trim(),d:iso(new Date()),paid:[]});saveState();smOpen()};
+window.smDuePay=function(id){const d=(appState.smDues||[]).find(x=>x.id===id);if(!d)return;const a=Number(prompt('কত টাকা জমা দিয়েছে? (বাকি ৳'+(d.amt-(d.paid||[]).reduce((s,p)=>s+p.a,0))+')'));if(!(a>0))return;(d.paid=d.paid||[]).push({d:iso(new Date()),a});saveState();smOpen()};
+window.smDueX=function(id){if(!confirm('এই বাকির হিসাব মুছবেন?'))return;appState.smDues=appState.smDues.filter(x=>x.id!==id);saveState();smOpen()};
+window.smSupAdd=function(){const n=$('sm-sn').value.trim();if(!n)return;(appState.smSuppliers=appState.smSuppliers||[]).push({id:nid(),n,e:[]});saveState();smOpen()};
+window.smSup=function(id,k){const z=(appState.smSuppliers||[]).find(x=>x.id===id);if(!z)return;const a=Number(prompt((k==='buy'?'কত টাকার মাল কিনেছেন?':'কত টাকা পরিশোধ করেছেন?')));if(!(a>0))return;const t=prompt('নোট (ঐচ্ছিক)')||'';z.e.push({d:iso(new Date()),k,a,t});saveState();smOpen()};
+window.smSupX=function(id){if(!confirm('সাপ্লায়ারসহ সব হিসাব মুছবেন?'))return;appState.smSuppliers=appState.smSuppliers.filter(x=>x.id!==id);saveState();smOpen()};
+window.smExp=function(){const a=Number($('sm-xa').value)||0;if(a<=0){alert('খরচের টাকা দিন');return}(appState.smExpenses=appState.smExpenses||[]).push({id:nid(),d:iso(new Date()),c:$('sm-xc').value,a,t:$('sm-xt').value.trim()});saveState();smOpen()};
+window.smExpX=function(id){appState.smExpenses=appState.smExpenses.filter(x=>x.id!==id);saveState();smOpen()};
 window.smBn=function(inp){const fs=Array.from(inp.files||[]).slice(0,3);appState.banners=appState.banners||[];let n=fs.length;if(!n)return;fs.forEach(f=>{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{if(appState.banners.length<3){const sc=Math.min(1,900/im.width),c=document.createElement('canvas');c.width=Math.round(im.width*sc);c.height=Math.round(im.height*sc);c.getContext('2d').drawImage(im,0,0,c.width,c.height);appState.banners.push(c.toDataURL('image/jpeg',.72))}if(--n===0){saveState();smOpen()}};im.src=r.result};r.readAsDataURL(f)})};
 window.smBnX=function(i){appState.banners.splice(i,1);saveState();smOpen()};
 let NT=[];
@@ -7252,6 +7259,42 @@ window.smNtOpen=function(){let o=$('sm-ov');if(!o){o=document.createElement('div
  o.style.display='flex';o.innerHTML='<div class="bg-white rounded-2xl w-full max-w-2xl max-h-[88vh] overflow-y-auto p-4"><div class="flex justify-between items-center mb-3"><h2 class="font-bold text-base">🔔 স্টকে এলে জানানোর অনুরোধ</h2><button onclick="document.getElementById(\'sm-ov\').style.display=\'none\'" class="text-2xl px-2">×</button></div><div id="sm-nt" class="text-xs">লোড হচ্ছে...</div></div>';ntRender()};
 /* স্টাফ (অ্যাডমিন ছাড়া) শুধু এই অনুরোধের তালিকা দেখবে */
 setInterval(()=>{const u=window.CUR_USER,a=u&&u.role==='admin';let b=$('sm-nb');if(u&&!a&&!b){b=document.createElement('button');b.id='sm-nb';b.textContent='🔔 স্টকে এলে';b.onclick=smNtOpen;b.style.cssText='position:fixed;left:54px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:2147482000;background:#4f46e5;color:#fff;border:0;border-radius:999px;height:40px;padding:0 12px;font-weight:700;font-size:12px;opacity:.92;box-shadow:0 4px 14px rgba(0,0,0,.25)';document.body.appendChild(b);setTimeout(ntWatch,5000);setInterval(ntWatch,600000)}else if((!u||a)&&b)b.remove()},1500);
+/* ===== পেজ ধরে বেছে রিসেট (অ্যাডমিন প্যানেল → সেটিংস) ===== */
+setInterval(()=>{const u=window.CUR_USER;if(u&&u.name){window.__lastUserName=u.name;try{localStorage.setItem('somi_lastu',u.name)}catch(e){}}},1000);
+const RS=[['sales','🧾 ইনভয়েস / বিক্রি (সবগুলো)',S=>{S.sales=[];S.records=Object.assign({},S.records,{invoices:[]});S.returnLog=[]}],
+['cancel','🚫 শুধু বাতিল ইনভয়েস',S=>{S.sales=(S.sales||[]).filter(x=>!/cancel/i.test(x.orderStatus||''))}],
+['orders','🛒 অনলাইন শপের অর্ডার (সব)','orders'],['notify','🔔 স্টকে-এলে-জানান অনুরোধ','notify'],
+['delivery','🚚 ডেলিভারি হিসাব (ক্যাশ জমার চিহ্ন, কুরিয়ার, ট্র্যাকিং নম্বর)',S=>{(S.sales||[]).forEach(x=>{delete x.dmCashBack;delete x.trackingNo;delete x.courierName})}],
+['purchases','📥 ক্রয় (কেনার তালিকা)',S=>{S.purchases=[]}],['stock','📦 স্টক ও পণ্যের ছোট ছবি',S=>{S.inventory=[];S.itemPhotos={}}],
+['fund','💰 ফান্ড ও খরচের খাতা',S=>{S.fund={log:[]};S.fundUse=[];S.exp={log:[],base:0,includeStaff:true}}],
+['offers','🏷 অফার, কম্বো ও কুপন',S=>{S.offers=[];S.comboRules=[];S.coupons=[]}],
+['smart','📊 স্মার্ট: বাকি খাতা, সাপ্লায়ার, খরচ, জন্মদিন, ক্যাশ লগ',S=>{S.smDues=[];S.smSuppliers=[];S.smExpenses=[];S.birthdays=[];S.cashLog={}}],
+['log','📝 এন্ট্রি লগ',S=>{S.entryLog=[]}]];
+async function wipeColl(name){const d=window.__onl&&window.__onl.db&&window.__onl.db();if(!d)throw new Error('অনলাইন ডাটাবেস সংযুক্ত নেই');let n=0;for(;;){const q=await d.collection(name).limit(300).get();if(q.empty)break;const b=d.batch();q.docs.forEach(x=>b.delete(x));await b.commit();n+=q.size;if(q.size<300)break}return n}
+window.rsSel=async function(){const ids=[...document.querySelectorAll('.rs-sel:checked')].map(x=>x.value);if(!ids.length){alert('কমপক্ষে একটি বাছুন');return}
+ if(($('rs-sel-c').value||'').trim().toUpperCase()!=='RESET'){alert('নিশ্চিত করতে বাক্সে RESET লিখুন');return}
+ const names=RS.filter(r=>ids.includes(r[0])).map(r=>r[1]).join('\n');if(!confirm('শুধু এই ডেটাগুলো মুছবে:\n\n'+names+'\n\nবাকি সব আগের মতো থাকবে। আর ফেরানো যাবে না। চালিয়ে যাবেন?'))return;
+ try{for(const r of RS){if(!ids.includes(r[0]))continue;if(typeof r[2]==='string')await wipeColl(r[2]);else r[2](appState)}
+  if(ids.includes('sales')&&$('rs-num').checked){appState.nextInvoiceNumber=1001;try{await firebase.firestore().doc('counters/invoice').set({next:1001})}catch(e){}}saveState();alert('✅ রিসেট হয়েছে। পেজ রিলোড হচ্ছে।');location.reload()}catch(e){saveState();alert('কিছু অংশ রিসেট হয়নি: '+(e.code||e.message))}};
+const _ra2=window.renderAdmin;
+if(typeof _ra2==='function')window.renderAdmin=function(){const r=_ra2.apply(this,arguments);try{const u=window.CUR_USER,p=$('adm-pane');if(u&&u.role==='admin'&&p&&window.__admPart==='settings'&&!$('rs-sel-box'))p.insertAdjacentHTML('beforeend',`<div id="rs-sel-box" class="bg-white rounded-2xl border border-amber-300 shadow-sm overflow-hidden mt-4"><div class="px-5 py-3 bg-amber-50 border-b border-amber-100 font-bold text-sm text-amber-800">বেছে বেছে রিসেট — শুধু টিক দেওয়া পেজের ডেটা মুছবে</div><div class="p-4 space-y-2"><div class="grid sm:grid-cols-2 gap-2">${RS.map(r=>`<label class="flex items-center gap-2 text-xs font-bold text-slate-700 border rounded-lg px-2 py-1.5"><input type="checkbox" class="rs-sel w-4 h-4" value="${r[0]}"> ${r[1]}</label>`).join('')}</div><label class="flex items-center gap-2 text-xs font-bold text-slate-700"><input id="rs-num" type="checkbox" class="w-4 h-4" checked> ইনভয়েস রিসেট করলে নম্বর আবার ১০০১ থেকে শুরু</label><div class="flex flex-wrap items-center gap-2"><input id="rs-sel-c" placeholder="নিশ্চিত করতে RESET লিখুন" class="border rounded-lg px-2 py-1.5 text-xs w-56 uppercase"><button onclick="rsSel()" class="bg-amber-600 text-white px-4 py-1.5 rounded-lg text-xs font-bold">নির্বাচিতগুলো রিসেট করুন</button></div><p class="text-[11px] text-slate-500">ইউজার, মেম্বার, পণ্যের ছবি (অনলাইন) আর বাকি সব ডেটা অক্ষত থাকবে।</p></div></div>`)}catch(e){console.error(e)}return r};
+
+/* ===== এক সময়ে এক ডিভাইসে লগইন + ইনভয়েস নম্বর (দুজনের একই নম্বর হবে না) ===== */
+let sessUid=null,sessUnsub=null,rsv=null,rsvBusy=false;
+const usedNos=()=>{const u=new Set();(appState.sales||[]).forEach(x=>{const k=/INV-(\d+)-/.exec(x.invoiceId||'');if(k)u.add(+k[1])});return u};
+const freeNos=k=>{const u=usedNos(),r=[];let n=1001;while(r.length<k&&n<1001+u.size+k+5){if(!u.has(n))r.push(n);n++}return r};
+/* ফাঁকা সবচেয়ে ছোট নম্বর রিজার্ভ: নিজের পুরনো রিজার্ভ সাথে সাথে ফেরত পায়, অন্যেরটা ৯০ সেকেন্ড পর ফাঁকা ধরা হয় */
+async function reserveInv(){if(rsvBusy||rsv||!window.FB_MODE||!navigator.onLine)return;rsvBusy=true;try{const db=firebase.firestore(),me=(firebase.auth().currentUser||{}).uid||'',cands=freeNos(8);rsv=await db.runTransaction(async t=>{let pick=null;const now=Date.now();for(const n of cands){const d=await t.get(db.doc('invres/'+n));if(!d.exists||d.data().uid===me||now-(d.data().t||0)>90000){pick=n;break}}if(pick==null)return null;t.set(db.doc('invres/'+pick),{uid:me,t:now});return pick})}catch(e){rsv=null}rsvBusy=false}
+window.__takeInvNo=function(){const u=usedNos();let n;if(rsv&&!u.has(rsv))n=rsv;else n=freeNos(1)[0];rsv=null;appState.nextInvoiceNumber=Math.max(Number(appState.nextInvoiceNumber)||1001,n+1);setTimeout(reserveInv,50);return n};
+setInterval(()=>{if(rsv&&window.FB_MODE&&navigator.onLine)firebase.firestore().doc('invres/'+rsv).set({uid:(firebase.auth().currentUser||{}).uid||'',t:Date.now()}).catch(()=>{})},30000);
+addEventListener('pagehide',()=>{try{if(rsv)firebase.firestore().doc('invres/'+rsv).delete().catch(()=>{})}catch(e){}});
+async function claimSess(uid){const ref=firebase.firestore().doc('sess/'+uid);let sid=localStorage.getItem('somi_sid');
+ try{if(!sid){sid=Math.random().toString(36).slice(2)+Date.now().toString(36);localStorage.setItem('somi_sid',sid);await ref.set({sid,t:Date.now()})}
+  sessUnsub=ref.onSnapshot(sn=>{const d=sn.data();if(d&&d.sid&&d.sid!==localStorage.getItem('somi_sid')){try{sessUnsub&&sessUnsub()}catch(e){}sessUnsub=null;localStorage.removeItem('somi_sid');if(typeof somiLogout==='function')somiLogout();if(typeof showLogin==='function')showLogin('অন্য ডিভাইসে আপনার আইডি দিয়ে লগইন হয়েছে, তাই এখান থেকে লগআউট করা হলো।')}})}
+ catch(e){localStorage.removeItem('somi_sid')}}
+const _lo=window.somiLogout;if(typeof _lo==='function')window.somiLogout=function(){try{localStorage.removeItem('somi_sid')}catch(e){}return _lo.apply(this,arguments)};
+setInterval(()=>{if(!window.FB_MODE||typeof firebase==='undefined')return;const u=window.CUR_USER;if(!u){sessUid=null;if(sessUnsub){try{sessUnsub()}catch(e){}sessUnsub=null}return}const au=firebase.auth&&firebase.auth().currentUser;if(!au||sessUid===au.uid)return;sessUid=au.uid;claimSess(au.uid);reserveInv()},1500);
+
 window.smOpen=function(){let o=$('sm-ov');if(!o){o=document.createElement('div');o.id='sm-ov';o.className='fixed inset-0 z-[2147483100] bg-black/50 flex items-end sm:items-center justify-center p-2';document.body.appendChild(o)}
  o.style.display='flex';o.innerHTML='<div class="bg-white rounded-2xl w-full max-w-2xl max-h-[88vh] overflow-y-auto p-4"><div class="flex justify-between items-center mb-3"><h2 class="font-bold text-base">📊 স্মার্ট রিপোর্ট <button onclick="smScan()" class="ml-2 text-xs bg-slate-800 text-white px-2 py-1 rounded-lg">📷 বারকোড স্ক্যান</button></h2><button onclick="document.getElementById(\'sm-ov\').style.display=\'none\'" class="text-2xl px-2">×</button></div>'+build()+'</div>';setTimeout(ntRender,50)};
 setInterval(()=>{const a=window.CUR_USER&&window.CUR_USER.role==='admin';let b=$('sm-btn');if(a&&!b){b=document.createElement('button');b.id='sm-btn';b.textContent='📊 স্মার্ট';b.onclick=smOpen;b.style.cssText='position:fixed;left:54px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:2147482000;background:#4f46e5;color:#fff;border:0;border-radius:999px;height:40px;padding:0 12px;font-weight:700;font-size:12px;opacity:.92;box-shadow:0 4px 14px rgba(0,0,0,.25)';document.body.appendChild(b);setTimeout(ntWatch,5000);setInterval(ntWatch,600000);try{if(!sessionStorage.smx){sessionStorage.smx=1;const T=iso(new Date()),ex=(appState.offers||[]).filter(o=>o.active&&o.to&&o.to>=T&&o.to<=ago(-2));if(ex.length&&typeof showToast==='function')showToast('⏰ '+ex.length+'টি অফার ২ দিনের মধ্যে শেষ হচ্ছে — 📊 স্মার্ট দেখুন','warning')}}catch(e){}}else if(!a&&b)b.remove()},1500);
