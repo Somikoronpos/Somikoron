@@ -5621,7 +5621,7 @@ function renderPhotos() {
     const onl = k => { try { return !!(window.__onl && window.__onl.has(k)); } catch (e) { return false; } };
     const vidOf = k => { try { return (window.__onl && window.__onl.vid(k)) || ''; } catch (e) { return ''; } };
     const colSel = (k, i) => { const cs = [...new Set((appState.inventory || []).filter(x => !x.closed && itemKeyOf(x) === k).map(x => x.color).filter(Boolean))]; return `<select id="ph-c-${i}" class="block mx-auto mt-1 border border-slate-300 rounded-lg px-1 py-0.5 text-[11px] max-w-full"><option value="">সব/সাধারণ ছবি (সাইজ চার্ট ইত্যাদি)</option>${cs.map(c => `<option value="${esc(c)}">${esc(c)} কালারের ছবি</option>`).join('')}</select>`; };
-    $('ph-body').innerHTML = (keys.length ? `<div class="grid grid-cols-2 md:grid-cols-4 gap-3">${keys.map((k, i) => `<div class="border rounded-xl p-2 text-center text-xs"><div class="h-24 flex items-center justify-center bg-slate-50 rounded-lg overflow-hidden">${photos()[k] ? `<img src="${photos()[k]}" class="max-h-24">` : '<span class="text-slate-300 text-2xl">🖼</span>'}</div><p class="font-bold mt-1 truncate">${esc(k)}</p>${onl(k) ? '<p class="text-[10px] font-bold text-emerald-600">🛒 অনলাইন শপে আছে</p>' : ''}<div class="mt-1 text-left"><input id="ph-v-${i}" value="${esc(vidOf(k))}" placeholder="🎬 ভিডিও লিংক (YouTube / Facebook / Drive)" class="w-full border border-slate-300 rounded-lg px-1.5 py-1 text-[10px]"><div class="flex items-center justify-between gap-1 mt-0.5"><button type="button" onclick="phVid(${i})" class="bg-sky-600 text-white px-2 py-0.5 rounded-lg font-bold text-[10px]">🎬 ভিডিও সেভ</button><span class="text-[10px] font-bold text-sky-700">${vidOf(k) ? '✔ ' + esc(vidKind(vidOf(k))) : ''}</span></div></div>${colSel(k, i)}<label class="inline-block mt-1 bg-indigo-600 text-white px-2 py-0.5 rounded-lg font-bold cursor-pointer">${photos()[k] ? 'আরও ছবি যোগ' : 'ছবি দিন (১–১০টি)'}<input type="file" accept="image/*" multiple class="hidden" onchange="phUp(${i},this)"></label>${photos()[k] ? ` <button onclick="phMg(${i})" class="text-amber-700 font-bold">🖼 ম্যানেজ</button> <button onclick="phDel(${i})" class="text-rose-500 font-bold">সব মুছুন</button>` : ''}</div>`).join('')}</div>` : '<p class="text-sm text-slate-400">স্টকে কোনো প্রোডাক্ট নেই</p>') + `<p class="text-[11px] ${kb > 2000 ? 'text-rose-600 font-bold' : 'text-slate-500'}">POS-এর জন্য ছোট ছবি (২০০px) ফোনে সেভ হয়; অনলাইন শপের বড় ছবি অনলাইন ডাটাবেসে যায়। POS ছবির সাইজ ≈ ${toBn(kb)} KB${kb > 2000 ? ' — ব্রাউজারের সীমা কাছাকাছি, ছবি কমান' : ''}।</p>`;
+    $('ph-body').innerHTML = (keys.length ? `<div class="grid grid-cols-2 md:grid-cols-4 gap-3">${keys.map((k, i) => `<div class="border rounded-xl p-2 text-center text-xs"><div class="h-24 flex items-center justify-center bg-slate-50 rounded-lg overflow-hidden">${photos()[k] ? `<img src="${photos()[k]}" class="max-h-24">` : '<span class="text-slate-300 text-2xl">🖼</span>'}</div><p class="font-bold mt-1 truncate">${esc(k)}</p>${onl(k) ? '<p class="text-[10px] font-bold text-emerald-600">🛒 অনলাইন শপে আছে</p>' : ''}<div class="mt-1 text-left"><label class="inline-block bg-sky-600 text-white px-2 py-1 rounded-lg font-bold text-[10px] cursor-pointer">🎬 ${vidOf(k).startsWith('db:') ? 'ভিডিও বদলান' : 'ভিডিও আপলোড'} (১০ MB পর্যন্ত)<input type="file" accept="video/*" class="hidden" onchange="phVid(${i}, this.files[0])"></label>${vidOf(k).startsWith('db:') ? `<div class="flex justify-between mt-1"><span class="text-[10px] font-bold text-sky-700">✔ ভিডিও আছে</span><button type="button" onclick="phVid(${i}, null)" class="text-[10px] font-bold text-rose-600">ভিডিও মুছুন</button></div>` : ''}</div>${colSel(k, i)}<label class="inline-block mt-1 bg-indigo-600 text-white px-2 py-0.5 rounded-lg font-bold cursor-pointer">${photos()[k] ? 'আরও ছবি যোগ' : 'ছবি দিন (১–১০টি)'}<input type="file" accept="image/*" multiple class="hidden" onchange="phUp(${i},this)"></label>${photos()[k] ? ` <button onclick="phMg(${i})" class="text-amber-700 font-bold">🖼 ম্যানেজ</button> <button onclick="phDel(${i})" class="text-rose-500 font-bold">সব মুছুন</button>` : ''}</div>`).join('')}</div>` : '<p class="text-sm text-slate-400">স্টকে কোনো প্রোডাক্ট নেই</p>') + `<p class="text-[11px] ${kb > 2000 ? 'text-rose-600 font-bold' : 'text-slate-500'}">POS-এর জন্য ছোট ছবি (২০০px) ফোনে সেভ হয়; অনলাইন শপের বড় ছবি অনলাইন ডাটাবেসে যায়। POS ছবির সাইজ ≈ ${toBn(kb)} KB${kb > 2000 ? ' — ব্রাউজারের সীমা কাছাকাছি, ছবি কমান' : ''}।</p>`;
     window.__phKeys = keys;
 }
 window.__renderPhotos = renderPhotos;
@@ -5634,12 +5634,23 @@ window.phUp = async function (i, inp) {
     const f = files[0];
     const r = new FileReader(); r.onload = () => { const im = new Image(); im.onload = () => { const s = Math.min(1, 200 / Math.max(im.width, im.height)), cv = document.createElement('canvas'); cv.width = Math.round(im.width * s); cv.height = Math.round(im.height * s); cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height); photos()[k] = cv.toDataURL('image/jpeg', 0.7); saveState(); renderPhotos(); try { renderPOSSelector(); } catch (e) {} toast('⚠ অনলাইন সংযোগ এখনো হয়নি — ছবি শুধু POS-এ সেভ হয়েছে। অনলাইনে পাঠাতে সংযোগ হলে আবার ছবি দিন', 'warning'); }; im.src = r.result; }; r.readAsDataURL(f);
 };
-const vidKind = u => /youtu\.?be/i.test(u) ? 'YouTube ভিডিও' : /facebook\.com|fb\.watch/i.test(u) ? 'Facebook ভিডিও' : /drive\.google\.com/i.test(u) ? 'Google Drive ভিডিও' : /\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(u) ? 'সরাসরি ভিডিও ফাইল' : 'লিংক';
-window.phVid = i => {
-    const k = (window.__phKeys || [])[i]; if (!k) return; const el = $('ph-v-' + i), u = ((el && el.value) || '').trim();
-    if (u && !/^https?:\/\//i.test(u)) { toast('লিংকটা https:// দিয়ে শুরু হতে হবে', 'warning'); return; }
+window.phVid = async (i, file) => {
+    const k = (window.__phKeys || [])[i]; if (!k) return;
     if (!(window.__onl && window.__onl.ready())) { toast('অনলাইন সংযোগ এখনো হয়নি — একটু পরে চেষ্টা করুন', 'warning'); return; }
-    window.__onl.setVid(k, u); toast(u ? 'ভিডিও লিংক সেভ হয়েছে (' + vidKind(u) + ') — শপে ছবির সাথে দেখাবে' : 'ভিডিও লিংক মুছে গেছে', 'success'); renderPhotos();
+    if (!file && !confirm('ভিডিওটা মুছবেন?')) return;
+    try {
+        if (file) {
+            if (file.size > 10 * 1024 * 1024) { toast('ভিডিওটা ১০ MB-এর বেশি। ছোট করে দিন।', 'warning'); return; }
+            const url = URL.createObjectURL(file);
+            const ok = await new Promise(res => { const v = document.createElement('video'); v.preload = 'metadata'; v.onloadedmetadata = () => res(v.videoWidth > 0); v.onerror = () => res(false); v.src = url; });
+            URL.revokeObjectURL(url);
+            if (!ok) { toast('এই ভিডিও ফরম্যাট চলবে না। MP4 ভিডিও দিন।', 'warning'); return; }
+            toast('ভিডিও আপলোড হচ্ছে, পেজ বন্ধ করবেন না...', 'info');
+        }
+        await window.__onl.upVid(k, file);
+        toast(file ? 'ভিডিও আপলোড হয়েছে — শপে ছবির সাথে দেখাবে' : 'ভিডিও মুছে গেছে', 'success');
+    } catch (e) { toast('ভিডিও সেভ হয়নি: ' + (e.code || e.message), 'warning'); }
+    renderPhotos();
 };
 window.phMg = i => { const k = (window.__phKeys || [])[i]; if (!k) return; if (window.__onl && window.__onl.ready() && window.__onl.manage) window.__onl.manage(k); else toast('অনলাইন সংযোগ এখনো হয়নি — একটু পরে চেষ্টা করুন', 'warning'); };
 window.phDel = async i => {
@@ -6941,7 +6952,7 @@ function catalogHTML() {
       <div class="flex-1 min-w-0 space-y-1.5">
         <div class="flex flex-wrap items-center gap-x-3 gap-y-1"><label class="flex items-center gap-1.5 font-bold text-sm cursor-pointer"><input type="checkbox" data-of="on" data-pid="${g.pid}" data-k="${esc(g.k)}" ${it.on ? 'checked' : ''}> অনলাইনে দেখাও</label><span class="font-bold text-sm truncate">${esc(g.name)}${g.brand ? ' • ' + esc(g.brand) : ''}</span></div>
         <p class="text-xs text-slate-500">স্টক ${g.qty} পিস • দাম ${lo === hi ? money(lo) : money(lo) + ' – ' + money(hi)} • ${g.v.length} টি ভ্যারিয়েন্ট (রং/সাইজ)</p>
-        <textarea data-of="d" data-pid="${g.pid}" data-k="${esc(g.k)}" rows="2" placeholder="ছোট বিবরণ (ঐচ্ছিক) — কাপড়, ফিটিং, ইত্যাদি" class="${INP}">${esc(it.d || '')}</textarea>
+        <textarea data-of="d" data-pid="${g.pid}" data-k="${esc(g.k)}" rows="6" maxlength="10000" placeholder="বিবরণ (ঐচ্ছিক) — কাপড়, ফিটিং, ইত্যাদি" class="${INP}">${esc(it.d || '')}</textarea>
       </div></div>`;
   }).join('');
   return `<datalist id="onl-cats">${cats.map(c => `<option value="${esc(c)}">`).join('')}</datalist>
@@ -7084,7 +7095,20 @@ window.mgSave = async () => {
     const n = m.imgs.length; mgClose(true); showToast('ছবি সেভ হয়েছে (মোট ' + n + 'টি, POS + অনলাইন শপ)', 'success');
   } catch (e) { m.busy = false; mgDraw(); toastE('ছবি সেভ হয়নি: ' + (e.code || e.message)); }
 };
-window.__onl = {vid: k => String((S().items[pidOf(k)] || {}).vid || ''), setVid: (k, u) => { const it = item(pidOf(k), k); it.vid = String(u || '').trim().slice(0, 300); saveState(); publishSoon(); try { renderOnline(); } catch (e) {} }, manage: k => managePhotos(pidOf(k), k), db: () => db, ready: () => !!db, has: k => { const it = S().items[pidOf(k)]; return !!(it && it.iv); }, add: (k, files, color) => addPhotos(pidOf(k), k, files, color), del: k => wipePhotos(pidOf(k))};
+async function upVid(k, file) {
+  const pid = pidOf(k), it = item(pid, k), old = String(it.vid || '').split(':');
+  const drop = async (ts, n) => { for (let i = 0; i < n; i++) { try { await db.doc('pfull/' + pid + 'v' + ts + '_' + i).delete(); } catch (e) {} } };
+  let val = '';
+  if (file) {
+    const u8 = new Uint8Array(await file.arrayBuffer()), size = 900000, n = Math.ceil(u8.length / size), ts = Date.now();
+    try { for (let i = 0; i < n; i++) await db.doc('pfull/' + pid + 'v' + ts + '_' + i).set({b: firebase.firestore.Blob.fromUint8Array(u8.slice(i * size, (i + 1) * size))}); }
+    catch (e) { await drop(ts, n); throw e; }
+    val = 'db:' + n + ':' + ts + ':' + (file.type || 'video/mp4');
+  }
+  it.vid = val; saveState(); publishSoon(); try { renderOnline(); } catch (e) {}
+  if (old[0] === 'db') await drop(old[2], +old[1]);
+}
+window.__onl = {upVid, vid: k => String((S().items[pidOf(k)] || {}).vid || ''), setVid: (k, u) => { const it = item(pidOf(k), k); it.vid = String(u || '').trim().slice(0, 300); saveState(); publishSoon(); try { renderOnline(); } catch (e) {} }, manage: k => managePhotos(pidOf(k), k), db: () => db, ready: () => !!db, has: k => { const it = S().items[pidOf(k)]; return !!(it && it.iv); }, add: (k, files, color) => addPhotos(pidOf(k), k, files, color), del: k => wipePhotos(pidOf(k))};
 
 /* ---------- UI: reviews ---------- */
 function reviewsHTML() {
@@ -7145,7 +7169,7 @@ document.addEventListener('change', e => {
   const f = t.dataset.of, s = S();
   if (f === 'on') { item(t.dataset.pid, t.dataset.k).on = t.checked; saveState(); publishSoon(); renderOnline(); }
   else if (f === 'cat') { item(t.dataset.pid, t.dataset.k).cat = t.value.trim().slice(0, 30); saveState(); publishSoon(); }
-  else if (f === 'd') { item(t.dataset.pid, t.dataset.k).d = t.value.trim().slice(0, 400); saveState(); publishSoon(); }
+  else if (f === 'd') { item(t.dataset.pid, t.dataset.k).d = t.value.trim().slice(0, 10000); saveState(); publishSoon(); }
   else if (f === 'img') { if (t.files && t.files.length) addPhotos(t.dataset.pid, t.dataset.k, t.files); }
   else if (f === 'appr') { if (t.checked) s.approved[t.dataset.id] = true; else delete s.approved[t.dataset.id]; saveState(); publishSoon(); }
   else if (f === 'cfg') { s.cfg[t.dataset.k] = t.value.trim(); saveState(); publishSoon(); }
