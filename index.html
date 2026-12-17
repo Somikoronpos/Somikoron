@@ -423,6 +423,25 @@
                                 </h3>
                             </div>
 
+                            <!-- Excel চার্ট থেকে একসাথে বসানো -->
+                            <details id="xl-box" class="rounded-xl border border-emerald-300 bg-emerald-50/70 p-3">
+                                <summary class="text-xs font-bold text-emerald-900 cursor-pointer select-none">📋 Excel চার্ট থেকে কালার-সাইজ-পিস একসাথে বসান (কপি-পেস্ট বা ফাইল)</summary>
+                                <div class="mt-2 space-y-2">
+                                    <p class="text-[11px] text-slate-600">Excel-এ সেলগুলো সিলেক্ট করে Copy (Ctrl+C) করুন → নিচের বক্সে Paste (Ctrl+V) → "বসান" চাপুন। দুই ধরনের চার্টই চলবে:</p>
+                                    <div class="flex flex-wrap gap-3 text-[10px] text-slate-700">
+                                        <div><p class="font-bold mb-0.5">১) কালার × সাইজ চার্ট</p><table class="border border-slate-300 bg-white text-center"><tr class="bg-slate-100 font-bold"><td class="border px-1.5">কালার</td><td class="border px-1.5">S</td><td class="border px-1.5">M</td><td class="border px-1.5">L</td></tr><tr><td class="border px-1.5">Black</td><td class="border">5</td><td class="border">10</td><td class="border">8</td></tr><tr><td class="border px-1.5">Navy</td><td class="border">4</td><td class="border">6</td><td class="border">3</td></tr></table></div>
+                                        <div><p class="font-bold mb-0.5">২) লিস্ট (প্রতি লাইনে একটা)</p><table class="border border-slate-300 bg-white text-center"><tr class="bg-slate-100 font-bold"><td class="border px-1.5">Color</td><td class="border px-1.5">Size</td><td class="border px-1.5">Qty</td></tr><tr><td class="border px-1.5">Black</td><td class="border">S</td><td class="border">5</td></tr><tr><td class="border px-1.5">Black</td><td class="border">M</td><td class="border">10</td></tr></table></div>
+                                    </div>
+                                    <p class="text-[10px] text-slate-500">ওয়েস্ট × ইনসিম লাগলে সাইজ ঘরে <b>30x32</b> লিখুন (ওয়েস্ট ৩০, ইনসিম ৩২)। সাইজ ছাড়া আইটেমে সাইজ ঘর ফাঁকা রাখুন। পিস ০ বা ফাঁকা থাকলে সেটা বাদ যাবে।</p>
+                                    <textarea id="xl-paste" rows="4" placeholder="এখানে Excel থেকে কপি করা ডেটা Paste করুন..." class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <button type="button" onclick="xlPasteGo()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs px-4 py-2 rounded-lg">✔ চার্টের ডেটা বসান</button>
+                                        <label class="bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs px-4 py-2 rounded-lg cursor-pointer">📁 Excel / CSV ফাইল থেকে<input type="file" accept=".xlsx,.xls,.csv" class="hidden" onchange="xlFile(this)"></label>
+                                    </div>
+                                    <p class="text-[10px] text-slate-500">যোগ হওয়া কালার-সাইজ নিচের "যোগকৃত কালার ও সাইজ তালিকা"-তে জমা হবে; ভুল হলে সেখান থেকে মুছে দিতে পারবেন। একই কালার আগে থাকলে পিস যোগ হবে।</p>
+                                </div>
+                            </details>
+
                             <div>
                                 <label class="block text-xs font-bold text-slate-700 mb-1">কালারের নাম লিখুন (Color) *</label>
                                 <input type="text" id="matrix-color-input" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500">
@@ -7377,6 +7396,112 @@ setInterval(()=>{if(!window.FB_MODE||typeof firebase==='undefined')return;const 
 window.smOpen=function(){let o=$('sm-ov');if(!o){o=document.createElement('div');o.id='sm-ov';o.className='fixed inset-0 z-[2147483100] bg-black/50 flex items-end sm:items-center justify-center p-2';document.body.appendChild(o)}
  o.style.display='flex';o.innerHTML='<div class="bg-white rounded-2xl w-full max-w-2xl max-h-[88vh] overflow-y-auto p-4"><div class="flex justify-between items-center mb-3"><h2 class="font-bold text-base">📊 স্মার্ট রিপোর্ট <button onclick="smScan()" class="ml-2 text-xs bg-slate-800 text-white px-2 py-1 rounded-lg">📷 বারকোড স্ক্যান</button></h2><button onclick="document.getElementById(\'sm-ov\').style.display=\'none\'" class="text-2xl px-2">×</button></div>'+build()+'</div>';setTimeout(ntRender,50)};
 setInterval(()=>{const a=window.CUR_USER&&window.CUR_USER.role==='admin';let b=$('sm-btn');if(a&&!b){b=document.createElement('button');b.id='sm-btn';b.textContent='📊 স্মার্ট';b.onclick=smOpen;b.style.cssText='position:fixed;left:54px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:2147482000;background:#4f46e5;color:#fff;border:0;border-radius:999px;height:40px;padding:0 12px;font-weight:700;font-size:12px;opacity:.92;box-shadow:0 4px 14px rgba(0,0,0,.25)';document.body.appendChild(b);setTimeout(ntWatch,5000);setInterval(ntWatch,600000);try{if(!sessionStorage.smx){sessionStorage.smx=1;const T=iso(new Date()),ex=(appState.offers||[]).filter(o=>o.active&&o.to&&o.to>=T&&o.to<=ago(-2));if(ex.length&&typeof showToast==='function')showToast('⏰ '+ex.length+'টি অফার ২ দিনের মধ্যে শেষ হচ্ছে — 📊 স্মার্ট দেখুন','warning')}}catch(e){}}else if(!a&&b)b.remove()},1500);
+})();
+</script>
+<script>
+/* ===== Excel চার্ট থেকে কালার × সাইজ × পিস একসাথে বসানো ===== */
+(function () {
+  const $ = id => document.getElementById(id);
+  const norm = s => String(s == null ? '' : s).replace(/\u00a0/g, ' ').trim();
+  const num = s => { const n = parseFloat(String(s).replace(/[,\s]/g, '')); return isFinite(n) ? n : NaN; };
+  const enDigits = s => String(s).replace(/[০-৯]/g, d => '০১২৩৪৫৬৭৮৯'.indexOf(d));
+  const ALIAS = { 'FREESIZE': 'Free Size', 'FREE': 'Free Size', 'NOSIZE': 'No Size', '2XL': 'XXL', 'XXXL': '3XL' };
+  function canonSize(raw) {
+    const z = enDigits(norm(raw)); if (!z) return 'No Size';
+    const key = z.toUpperCase().replace(/\s+/g, '');
+    const hit = (appState.customSizes || []).find(c => String(c).toUpperCase().replace(/\s+/g, '') === key);
+    if (hit) return hit;
+    if (ALIAS[key]) return ALIAS[key];
+    if (/^\d+(\.\d+)?$/.test(z)) return String(parseFloat(z));
+    return z.toUpperCase();
+  }
+  function rowsFromText(t) {
+    const lines = String(t).replace(/\r/g, '').split('\n').filter(l => l.trim() !== '');
+    const sep = lines.some(l => l.includes('\t')) ? '\t' : (lines.some(l => l.includes(',')) ? ',' : (lines.some(l => l.includes(';')) ? ';' : '\t'));
+    return lines.map(l => l.split(sep).map(norm));
+  }
+  function toEntries(rows) {
+    rows = rows.filter(r => r.some(c => c !== ''));
+    const out = []; let skipped = 0;
+    if (!rows.length) return { out, skipped, err: 'কোনো ডেটা পাওয়া যায়নি' };
+    const isCol = c => /^(colou?rs?|কালার|রং|রঙ)/.test(c), isSz = c => /^(size|সাইজ)/.test(c);
+    const isQ = c => /^(qty|quantity|pcs?|pieces?|পিস|পরিমাণ)/.test(c), isMs = c => /^(inseam|measure|ইনসিম)/.test(c);
+    const add = (color, size, measure, qty) => {
+      color = norm(color); qty = Math.round(num(qty));
+      let sz = enDigits(norm(size)), ms = enDigits(norm(measure));
+      const m = sz.match(/^(\d+(?:\.\d+)?)\s*[x×*]\s*(\d+(?:\.\d+)?)$/i);
+      if (m) { sz = m[1]; if (!ms) ms = m[2]; }
+      if (qty === 0 && color) return;
+      if (!color || !(qty > 0)) { skipped++; return; }
+      out.push({ color, size: canonSize(sz), measure: ms, qty });
+    };
+    const head = rows[0].map(c => c.toLowerCase());
+    const ci = head.findIndex(isCol), si = head.findIndex(isSz), qi = head.findIndex(isQ), mi = head.findIndex(isMs);
+    if (ci >= 0 && si >= 0 && qi >= 0) {
+      let last = '';
+      rows.slice(1).forEach(r => { if (r[ci]) last = r[ci]; add(r[ci] || last, r[si], mi >= 0 ? r[mi] : '', r[qi]); });
+      return { out, skipped };
+    }
+    const corner = head[0];
+    if (corner === '' || /colou?r|size|কালার|সাইজ|রং|রঙ/.test(corner)) {
+      const hdr = rows[0];
+      rows.slice(1).forEach(r => {
+        if (!r[0]) { if (r.some(c => c !== '')) skipped++; return; }
+        for (let j = 1; j < hdr.length; j++) {
+          if (r[j] === undefined || r[j] === '' || hdr[j] === '') continue;
+          add(r[0], isQ(hdr[j].toLowerCase()) ? '' : hdr[j], '', r[j]);
+        }
+      });
+      return { out, skipped };
+    }
+    let last = '';
+    rows.forEach(r => {
+      if (r[0]) last = r[0];
+      if (r.length >= 3 && !isNaN(num(r[2]))) add(r[0] || last, r[1], r[3] || '', r[2]);
+      else if (r.length === 2 && !isNaN(num(r[1]))) add(r[0] || last, '', '', r[1]);
+      else skipped++;
+    });
+    return { out, skipped };
+  }
+  function commit(entries) {
+    const used = new Set();
+    entries.forEach(e => {
+      let b = stagedBatches.find(x => x.color.toLowerCase() === e.color.toLowerCase());
+      if (!b) { b = { color: e.color, sizes: [] }; stagedBatches.push(b); }
+      const ex = b.sizes.find(x => x.size === e.size && (x.measure || '') === (e.measure || ''));
+      if (ex) ex.qty += e.qty; else b.sizes.push({ size: e.size, qty: e.qty, measure: e.measure || '' });
+      used.add(e.size);
+    });
+    let ch = false;
+    used.forEach(z => { if (!appState.customSizes.includes(z)) { appState.customSizes.push(z); ch = true; } });
+    if (ch) { saveState(); window.__keepSizes = true; renderSizeMatrixGrid(); }
+    renderStagedBatches(); recalculatePurchaseCosting();
+  }
+  function run(rows) {
+    const r = toEntries(rows);
+    if (r.err || !r.out.length) { showToast(r.err || 'কোনো সঠিক লাইন পাওয়া যায়নি — নিচের নমুনার মতো সাজিয়ে আবার চেষ্টা করুন', 'error'); return false; }
+    commit(r.out);
+    const colors = new Set(r.out.map(e => e.color.toLowerCase())).size, pcs = r.out.reduce((a, e) => a + e.qty, 0);
+    showToast(`${colors} টি কালার, মোট ${pcs} পিস যোগ হয়েছে` + (r.skipped ? ` (${r.skipped} টি লাইন বাদ গেছে)` : ''), r.skipped ? 'warning' : 'success');
+    return true;
+  }
+  window.xlPasteGo = function () {
+    const t = $('xl-paste'); if (!t || !t.value.trim()) { showToast('আগে Excel থেকে কপি করা ডেটা বক্সে পেস্ট করুন', 'warning'); return; }
+    if (run(rowsFromText(t.value))) t.value = '';
+  };
+  window.xlFile = function (inp) {
+    const f = inp.files && inp.files[0]; inp.value = ''; if (!f) return;
+    if (!window.XLSX) { showToast('Excel লাইব্রেরি লোড হয়নি — ইন্টারনেট দেখুন, অথবা সেল কপি করে বক্সে পেস্ট করুন', 'warning'); return; }
+    const rd = new FileReader();
+    rd.onload = () => {
+      try {
+        const wb = XLSX.read(rd.result, { type: 'array' }), ws = wb.Sheets[wb.SheetNames[0]];
+        run(XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', raw: false }).map(a => a.map(norm)));
+      } catch (e) { console.error(e); showToast('ফাইলটা পড়া যায়নি', 'error'); }
+    };
+    rd.readAsArrayBuffer(f);
+  };
+  window.__xlTest = { rowsFromText, toEntries };
 })();
 </script>
 </body>
