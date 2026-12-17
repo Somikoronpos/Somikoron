@@ -7107,7 +7107,7 @@ window.somiTaxAdd = (name, brand) => {
 (function addPickers() {
   const inp = $('matrix-color-input'); if (!inp) return;
   const box = document.createElement('div'); box.className = 'space-y-2 my-2';
-  const skip = ['VIOLATE', 'VIOLET', 'GRAY', 'SKY BLUE', 'DUSTY BLUE', 'ROYAL BLUE', 'CORNFLOWER BLUE', 'OLIVE', 'TAUPE', 'MAUVE', 'OCEAN BLUE', 'LILAC', 'NUDE', 'INDIGO', 'LEAF GREEN'], seen = {};
+  const skip = ['VIOLATE', 'VIOLET', 'GRAY', 'SKY BLUE', 'DUSTY BLUE', 'ROYAL BLUE', 'CORNFLOWER BLUE', 'OLIVE', 'TAUPE', 'MAUVE', 'OCEAN BLUE', 'LILAC', 'NUDE', 'INDIGO', 'LEAF GREEN', 'CHOCOLATE'], seen = {};
   box.innerHTML = `<div style="display:flex;flex-wrap:wrap;gap:6px">${Object.keys(COL).filter(n => !skip.includes(n) && !seen[COL[n]] && (seen[COL[n]] = 1)).map(n => `<button type="button" data-cn="${n}" title="${n}" style="width:28px;height:28px;border-radius:50%;border:1px solid #94a3b8;background:${COL[n]};color:#fff;font-weight:700;text-shadow:0 0 3px #000"></button>`).join('')}</div><div class="rounded-xl border border-indigo-200 p-2 space-y-2"><p class="text-xs font-bold text-slate-700">শপের কোন ট্যাবে যাবে?</p><div data-deps class="flex flex-wrap gap-2"></div><div data-subs class="flex flex-wrap gap-2"></div></div>`;
   inp.insertAdjacentElement('afterend', box);
   box.querySelectorAll('[data-cn]').forEach(b => b.onclick = () => { inp.value = b.dataset.cn; inp.dispatchEvent(new Event('input', {bubbles: true})); box.querySelectorAll('[data-cn]').forEach(x => x.textContent = x === b ? '✓' : ''); });
