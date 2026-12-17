@@ -5614,7 +5614,7 @@ function renderPhotos() {
     const keys = [...new Set((appState.inventory || []).filter(i => !i.closed).map(itemKeyOf))]; const kb = Math.round(JSON.stringify(photos()).length / 1024);
     const onl = k => { try { return !!(window.__onl && window.__onl.has(k)); } catch (e) { return false; } };
     const colSel = (k, i) => { const cs = [...new Set((appState.inventory || []).filter(x => !x.closed && itemKeyOf(x) === k).map(x => x.color).filter(Boolean))]; return `<select id="ph-c-${i}" class="block mx-auto mt-1 border border-slate-300 rounded-lg px-1 py-0.5 text-[11px] max-w-full"><option value="">সব/সাধারণ ছবি (সাইজ চার্ট ইত্যাদি)</option>${cs.map(c => `<option value="${esc(c)}">${esc(c)} কালারের ছবি</option>`).join('')}</select>`; };
-    $('ph-body').innerHTML = (keys.length ? `<div class="grid grid-cols-2 md:grid-cols-4 gap-3">${keys.map((k, i) => `<div class="border rounded-xl p-2 text-center text-xs"><div class="h-24 flex items-center justify-center bg-slate-50 rounded-lg overflow-hidden">${photos()[k] ? `<img src="${photos()[k]}" class="max-h-24">` : '<span class="text-slate-300 text-2xl">🖼</span>'}</div><p class="font-bold mt-1 truncate">${esc(k)}</p>${onl(k) ? '<p class="text-[10px] font-bold text-emerald-600">🛒 অনলাইন শপে আছে</p>' : ''}${colSel(k, i)}<label class="inline-block mt-1 bg-indigo-600 text-white px-2 py-0.5 rounded-lg font-bold cursor-pointer">${photos()[k] ? 'আরও ছবি যোগ' : 'ছবি দিন (১–১০টি)'}<input type="file" accept="image/*" multiple class="hidden" onchange="phUp(${i},this)"></label>${photos()[k] ? ` <button onclick="phDel(${i})" class="text-rose-500 font-bold">সব মুছুন</button>` : ''}</div>`).join('')}</div>` : '<p class="text-sm text-slate-400">স্টকে কোনো প্রোডাক্ট নেই</p>') + `<p class="text-[11px] ${kb > 2000 ? 'text-rose-600 font-bold' : 'text-slate-500'}">POS-এর জন্য ছোট ছবি (২০০px) ফোনে সেভ হয়; অনলাইন শপের বড় ছবি অনলাইন ডাটাবেসে যায়। POS ছবির সাইজ ≈ ${toBn(kb)} KB${kb > 2000 ? ' — ব্রাউজারের সীমা কাছাকাছি, ছবি কমান' : ''}।</p>`;
+    $('ph-body').innerHTML = (keys.length ? `<div class="grid grid-cols-2 md:grid-cols-4 gap-3">${keys.map((k, i) => `<div class="border rounded-xl p-2 text-center text-xs"><div class="h-24 flex items-center justify-center bg-slate-50 rounded-lg overflow-hidden">${photos()[k] ? `<img src="${photos()[k]}" class="max-h-24">` : '<span class="text-slate-300 text-2xl">🖼</span>'}</div><p class="font-bold mt-1 truncate">${esc(k)}</p>${onl(k) ? '<p class="text-[10px] font-bold text-emerald-600">🛒 অনলাইন শপে আছে</p>' : ''}${colSel(k, i)}<label class="inline-block mt-1 bg-indigo-600 text-white px-2 py-0.5 rounded-lg font-bold cursor-pointer">${photos()[k] ? 'আরও ছবি যোগ' : 'ছবি দিন (১–১০টি)'}<input type="file" accept="image/*" multiple class="hidden" onchange="phUp(${i},this)"></label>${photos()[k] ? ` <button onclick="phMg(${i})" class="text-amber-700 font-bold">🖼 ম্যানেজ</button> <button onclick="phDel(${i})" class="text-rose-500 font-bold">সব মুছুন</button>` : ''}</div>`).join('')}</div>` : '<p class="text-sm text-slate-400">স্টকে কোনো প্রোডাক্ট নেই</p>') + `<p class="text-[11px] ${kb > 2000 ? 'text-rose-600 font-bold' : 'text-slate-500'}">POS-এর জন্য ছোট ছবি (২০০px) ফোনে সেভ হয়; অনলাইন শপের বড় ছবি অনলাইন ডাটাবেসে যায়। POS ছবির সাইজ ≈ ${toBn(kb)} KB${kb > 2000 ? ' — ব্রাউজারের সীমা কাছাকাছি, ছবি কমান' : ''}।</p>`;
     window.__phKeys = keys;
 }
 window.__renderPhotos = renderPhotos;
@@ -5627,6 +5627,7 @@ window.phUp = async function (i, inp) {
     const f = files[0];
     const r = new FileReader(); r.onload = () => { const im = new Image(); im.onload = () => { const s = Math.min(1, 200 / Math.max(im.width, im.height)), cv = document.createElement('canvas'); cv.width = Math.round(im.width * s); cv.height = Math.round(im.height * s); cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height); photos()[k] = cv.toDataURL('image/jpeg', 0.7); saveState(); renderPhotos(); try { renderPOSSelector(); } catch (e) {} toast('⚠ অনলাইন সংযোগ এখনো হয়নি — ছবি শুধু POS-এ সেভ হয়েছে। অনলাইনে পাঠাতে সংযোগ হলে আবার ছবি দিন', 'warning'); }; im.src = r.result; }; r.readAsDataURL(f);
 };
+window.phMg = i => { const k = (window.__phKeys || [])[i]; if (!k) return; if (window.__onl && window.__onl.ready() && window.__onl.manage) window.__onl.manage(k); else toast('অনলাইন সংযোগ এখনো হয়নি — একটু পরে চেষ্টা করুন', 'warning'); };
 window.phDel = async i => {
     const k = (window.__phKeys || [])[i]; if (!k) return; if (!confirm('"' + k + '" এর সব ছবি (POS + অনলাইন শপ) মুছবেন?')) return;
     delete photos()[k]; saveState();
@@ -6927,7 +6928,7 @@ function catalogHTML() {
         <div class="flex flex-wrap items-center gap-x-3 gap-y-1"><label class="flex items-center gap-1.5 font-bold text-sm cursor-pointer"><input type="checkbox" data-of="on" data-pid="${g.pid}" data-k="${esc(g.k)}" ${it.on ? 'checked' : ''}> অনলাইনে দেখাও</label><span class="font-bold text-sm truncate">${esc(g.name)}${g.brand ? ' • ' + esc(g.brand) : ''}</span></div>
         <p class="text-xs text-slate-500">স্টক ${g.qty} পিস • দাম ${lo === hi ? money(lo) : money(lo) + ' – ' + money(hi)} • ${g.v.length} টি ভ্যারিয়েন্ট (রং/সাইজ)</p>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2"><input data-of="cat" data-pid="${g.pid}" data-k="${esc(g.k)}" list="onl-cats" value="${esc(it.cat || '')}" placeholder="ক্যাটাগরি (যেমন: শার্ট, পাঞ্জাবি)" class="${INP}">
-        <div class="flex items-center gap-2"><label class="${BTN} bg-indigo-600 text-white cursor-pointer">📷 ছবি যোগ (সর্বোচ্চ ১০টি)<input type="file" accept="image/*" multiple class="hidden" data-of="img" data-pid="${g.pid}" data-k="${esc(g.k)}"></label>${it.iv ? `<button data-oa="delimg" data-pid="${g.pid}" class="${BTN} bg-rose-50 text-rose-700 border border-rose-200">ছবি মুছুন</button>` : ''}</div></div>
+        <div class="flex items-center gap-2"><label class="${BTN} bg-indigo-600 text-white cursor-pointer">📷 ছবি যোগ (সর্বোচ্চ ১০টি)<input type="file" accept="image/*" multiple class="hidden" data-of="img" data-pid="${g.pid}" data-k="${esc(g.k)}"></label>${it.iv ? `<button data-oa="mgimg" data-pid="${g.pid}" data-k="${esc(g.k)}" class="${BTN} bg-amber-50 text-amber-800 border border-amber-300">🖼 ছবি ম্যানেজ</button><button data-oa="delimg" data-pid="${g.pid}" class="${BTN} bg-rose-50 text-rose-700 border border-rose-200">ছবি মুছুন</button>` : ''}</div></div>
         <textarea data-of="d" data-pid="${g.pid}" data-k="${esc(g.k)}" rows="2" placeholder="ছোট বিবরণ (ঐচ্ছিক) — কাপড়, ফিটিং, ইত্যাদি" class="${INP}">${esc(it.d || '')}</textarea>
       </div></div>`;
   }).join('');
@@ -6972,7 +6973,7 @@ async function addPhotos(pid, k, files, color) {
   const it = item(pid, k); showToast('ছবি প্রসেস হচ্ছে (HD কোয়ালিটিতে)...', 'info');
   try {
     let imgs = it.iv ? await readAllImgs(pid) : []; const cols = (imgs.cols || []).slice(); while (cols.length < imgs.length) cols.push('');
-    if (imgs.length >= MAXIMG) { showToast('সর্বোচ্চ ' + MAXIMG + 'টি ছবি — আগে "সব মুছুন" দিন', 'warning'); return false; }
+    if (imgs.length >= MAXIMG) { showToast('সর্বোচ্চ ' + MAXIMG + 'টি ছবি — "🖼 ছবি ম্যানেজ" থেকে একটা মুছুন বা বদলান', 'warning'); return false; }
     let skipped = 0;
     for (const f of Array.from(files)) { if (imgs.length >= MAXIMG) { skipped++; continue; } imgs.push(fitJpeg(await loadImg(await fileUrl(f)), 1400, .82)); cols.push(color || ''); }
     if (imgs.some(x => x.length > 900000)) { toastE('একটা ছবি অতি বড় — অন্য ছবি দিন'); return false; }
@@ -6996,7 +6997,82 @@ async function delPhotos(pid) {
   if (!confirm('এই পণ্যের সব ছবি (POS + অনলাইন শপ) মুছবেন?')) return;
   await wipePhotos(pid);
 }
-window.__onl = {db: () => db, ready: () => !!db, has: k => { const it = S().items[pidOf(k)]; return !!(it && it.iv); }, add: (k, files, color) => addPhotos(pidOf(k), k, files, color), del: k => wipePhotos(pidOf(k))};
+/* ===== ছবি ম্যানেজার: একটা ছবি বদলান/মুছুন, টেনে আগে-পরে করুন, রং ঠিক করুন ===== */
+let mg = null;
+const mgNum = n => String(n).replace(/\d/g, d => '০১২৩৪৫৬৭৮৯'[d]);
+function mgColors() { const g = groups().find(x => x.pid === mg.pid); return g ? [...new Set(g.v.map(i => i.color).filter(Boolean))] : []; }
+function mgClose(force) {
+  if (mg && mg.dirty && !force && !confirm('সেভ না করা পরিবর্তন বাদ যাবে। বন্ধ করবেন?')) return;
+  const o = document.getElementById('mg-ov'); if (o) o.remove(); mg = null; document.removeEventListener('keydown', mgKey);
+}
+function mgKey(e) { if (e.key === 'Escape') mgClose(); }
+async function managePhotos(pid, k) {
+  if (!db) { toastE('অনলাইন ডাটাবেস সংযুক্ত নেই'); return; }
+  mgClose(true);
+  mg = {pid, k, imgs: [], cols: [], dirty: false, busy: false, at: null, newCol: ''};
+  const o = document.createElement('div'); o.id = 'mg-ov'; o.className = 'fixed inset-0 z-[2147483000] bg-black/60 flex items-center justify-center p-3';
+  o.innerHTML = '<div class="bg-white rounded-2xl w-full max-w-3xl max-h-[92vh] overflow-y-auto p-4" id="mg-box"><p class="text-center text-sm text-slate-500 py-10">ছবি লোড হচ্ছে...</p></div>';
+  document.body.appendChild(o); document.addEventListener('keydown', mgKey);
+  try { const it = item(pid, k); if (it.iv) { const im = await readAllImgs(pid); mg.imgs = im.slice(); mg.cols = (im.cols || []).slice(); } while (mg.cols.length < mg.imgs.length) mg.cols.push(''); }
+  catch (e) { toastE('ছবি লোড হয়নি: ' + (e.code || e.message)); mgClose(true); return; }
+  mgDraw();
+}
+function mgDraw() {
+  const b = document.getElementById('mg-box'); if (!b || !mg) return;
+  const cs = mgColors(), n = mg.imgs.length;
+  const colOpt = sel => '<option value="">সাধারণ ছবি</option>' + cs.map(c => `<option value="${esc(c)}" ${c === sel ? 'selected' : ''}>${esc(c)}</option>`).join('');
+  b.innerHTML = `<div class="flex items-start justify-between gap-2 mb-2"><div><p class="font-bold text-base">🖼 ছবি ম্যানেজ — ${esc(mg.k)}</p><p class="text-[11px] text-slate-500">ছবি মাউস দিয়ে ধরে টেনে আগে-পরে করুন (ফোনে ◀ ▶ চাপুন)। ১ নম্বর ছবিটাই কভার ছবি হবে। শেষে "✔ সেভ করুন" চাপুন।</p></div><button onclick="mgClose()" class="text-slate-400 text-xl font-bold px-2">✕</button></div>
+  ${n ? `<div class="grid grid-cols-2 sm:grid-cols-3 gap-3">${mg.imgs.map((u, i) => `<div draggable="true" ondragstart="mgDS(${i},event)" ondragover="mgOver(event)" ondragleave="mgLeave(event)" ondrop="mgDrop(${i},event)" ondragend="mgEnd()" class="border-2 ${i === 0 ? 'border-indigo-500' : 'border-slate-200'} rounded-xl p-2 bg-white cursor-grab select-none">
+    <div class="relative aspect-square bg-slate-50 rounded-lg overflow-hidden flex items-center justify-center"><img src="${u}" draggable="false" class="max-h-full max-w-full object-contain pointer-events-none"><span class="absolute top-1 left-1 bg-slate-900/80 text-white text-[11px] font-bold rounded-md px-1.5">${mgNum(i + 1)}${i === 0 ? ' • কভার' : ''}</span></div>
+    ${cs.length ? `<select onchange="mgCol(${i},this.value)" class="mt-1.5 w-full border border-slate-300 rounded-lg px-1 py-0.5 text-[11px]">${colOpt(mg.cols[i] || '')}</select>` : ''}
+    <div class="flex items-center justify-between gap-1 mt-1.5"><button onclick="mgMove(${i},-1)" ${i === 0 ? 'disabled' : ''} class="px-2 py-0.5 rounded-lg bg-slate-100 font-bold disabled:opacity-30">◀</button><button onclick="mgRep(${i})" class="px-2 py-0.5 rounded-lg bg-amber-50 text-amber-700 border border-amber-200 text-[11px] font-bold">🔄 বদলান</button><button onclick="mgDel(${i})" class="px-2 py-0.5 rounded-lg bg-rose-50 text-rose-600 border border-rose-200 text-[11px] font-bold">🗑</button><button onclick="mgMove(${i},1)" ${i === n - 1 ? 'disabled' : ''} class="px-2 py-0.5 rounded-lg bg-slate-100 font-bold disabled:opacity-30">▶</button></div></div>`).join('')}</div>` : '<p class="text-center text-sm text-slate-400 py-8">কোনো ছবি নেই — নিচ থেকে ছবি যোগ করুন</p>'}
+  <div class="flex flex-wrap items-center gap-2 mt-3">${n < MAXIMG ? `<label class="bg-indigo-600 text-white text-xs font-bold px-3 py-2 rounded-lg cursor-pointer">＋ নতুন ছবি যোগ (${mgNum(n)}/${mgNum(MAXIMG)})<input type="file" accept="image/*" multiple class="hidden" onchange="mgAdd(this)"></label>${cs.length ? `<select onchange="mg.newCol=this.value" class="border border-slate-300 rounded-lg px-2 py-1.5 text-xs">${colOpt(mg.newCol)}</select>` : ''}` : `<span class="text-xs text-amber-700 font-bold">সর্বোচ্চ ${mgNum(MAXIMG)}টি ছবি — নতুন দিতে আগে একটা মুছুন বা 🔄 বদলান</span>`}
+  <span class="flex-1"></span><button onclick="mgClose()" class="px-3 py-2 rounded-lg bg-slate-100 text-xs font-bold">বাতিল</button><button onclick="mgSave()" ${mg.busy ? 'disabled' : ''} class="px-4 py-2 rounded-lg bg-emerald-600 text-white text-xs font-bold disabled:opacity-50">✔ সেভ করুন</button></div>
+  <input type="file" id="mg-rep" accept="image/*" class="hidden" onchange="mgRepGo(this)">`;
+}
+window.mgClose = mgClose;
+window.mgDS = (i, e) => { if (!mg) return; mg.at = i; try { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(i)); } catch (x) {} };
+window.mgOver = e => { e.preventDefault(); const t = e.currentTarget; t.classList.add('ring-2', 'ring-indigo-500'); };
+window.mgLeave = e => e.currentTarget.classList.remove('ring-2', 'ring-indigo-500');
+window.mgEnd = () => { if (mg) mg.at = null; document.querySelectorAll('#mg-box .ring-2').forEach(x => x.classList.remove('ring-2', 'ring-indigo-500')); };
+window.mgDrop = (j, e) => { e.preventDefault(); if (!mg || mg.at == null || mg.at === j) { mgEnd(); return; } const i = mg.at; mg.at = null; mgReorder(i, j); };
+function mgReorder(i, j) { const a = mg.imgs.splice(i, 1)[0], c = mg.cols.splice(i, 1)[0]; mg.imgs.splice(j, 0, a); mg.cols.splice(j, 0, c); mg.dirty = true; mgDraw(); }
+window.mgMove = (i, d) => { const j = i + d; if (!mg || j < 0 || j >= mg.imgs.length) return; mgReorder(i, j); };
+window.mgCol = (i, v) => { if (!mg) return; mg.cols[i] = v; mg.dirty = true; };
+window.mgDel = i => { if (!mg || !confirm('এই ' + mgNum(i + 1) + ' নম্বর ছবিটা মুছবেন? (বাকি ছবি থাকবে)')) return; mg.imgs.splice(i, 1); mg.cols.splice(i, 1); mg.dirty = true; mgDraw(); };
+window.mgRep = i => { if (!mg) return; mg.rep = i; const f = document.getElementById('mg-rep'); if (f) { f.value = ''; f.click(); } };
+window.mgRepGo = async inp => {
+  const f = inp.files && inp.files[0]; if (!f || !mg || mg.rep == null) return;
+  try { const u = fitJpeg(await loadImg(await fileUrl(f)), 1400, .82); if (u.length > 900000) { toastE('ছবিটা অতি বড় — অন্য ছবি দিন'); return; } mg.imgs[mg.rep] = u; mg.dirty = true; mg.rep = null; mgDraw(); }
+  catch (e) { toastE('ছবি পড়া যায়নি'); }
+};
+window.mgAdd = async inp => {
+  if (!mg) return; const files = Array.from(inp.files || []); inp.value = ''; if (!files.length) return;
+  let skipped = 0;
+  try {
+    for (const f of files) {
+      if (mg.imgs.length >= MAXIMG) { skipped++; continue; }
+      const u = fitJpeg(await loadImg(await fileUrl(f)), 1400, .82); if (u.length > 900000) { skipped++; continue; }
+      mg.imgs.push(u); mg.cols.push(mg.newCol || '');
+    }
+    mg.dirty = true; mgDraw(); if (skipped) showToast(skipped + 'টি ছবি যোগ হয়নি (সর্বোচ্চ ' + MAXIMG + 'টি বা ছবি অতি বড়)', 'warning');
+  } catch (e) { toastE('ছবি পড়া যায়নি'); }
+};
+window.mgSave = async () => {
+  if (!mg || mg.busy) return; const m = mg; m.busy = true; mgDraw(); showToast('ছবি সেভ হচ্ছে...', 'info');
+  try {
+    const it = item(m.pid, m.k);
+    if (!m.imgs.length) { mgClose(true); await wipePhotos(m.pid); showToast('সব ছবি মুছে গেছে', 'success'); return; }
+    const th = squareJpeg(await loadImg(m.imgs[0]), 400, .8), v = Date.now();
+    await writeAllImgs(m.pid, m.imgs, v, m.cols); await db.doc('pimg/' + m.pid).set({v, th});
+    it.iv = v; thumbCache[m.pid] = {iv: v, th};
+    try { const ip = (appState.itemPhotos = appState.itemPhotos || {}); if (it.k) ip[it.k] = fitJpeg(await loadImg(m.imgs[0]), 200, .7); } catch (e) {}
+    saveState(); publishSoon(); renderOnline();
+    try { window.__renderPhotos && window.__renderPhotos(); window.renderPOSSelector && window.renderPOSSelector(); } catch (e) {}
+    const n = m.imgs.length; mgClose(true); showToast('ছবি সেভ হয়েছে (মোট ' + n + 'টি, POS + অনলাইন শপ)', 'success');
+  } catch (e) { m.busy = false; mgDraw(); toastE('ছবি সেভ হয়নি: ' + (e.code || e.message)); }
+};
+window.__onl = {manage: k => managePhotos(pidOf(k), k), db: () => db, ready: () => !!db, has: k => { const it = S().items[pidOf(k)]; return !!(it && it.iv); }, add: (k, files, color) => addPhotos(pidOf(k), k, files, color), del: k => wipePhotos(pidOf(k))};
 
 /* ---------- UI: reviews ---------- */
 function reviewsHTML() {
@@ -7045,6 +7121,7 @@ document.addEventListener('click', e => {
   else if (a === 'pub') { pubMsg = 'পাবলিশ হচ্ছে...'; paintMsg(); publish(true); }
   else if (a === 'more') { catLimit += 40; renderOnline(); }
   else if (a === 'delimg') delPhotos(t.dataset.pid);
+  else if (a === 'mgimg') managePhotos(t.dataset.pid, t.dataset.k);
   else if (a === 'allon' || a === 'alloff') {
     const s = S(); groups().forEach(g => { if (a === 'allon') { if (g.qty > 0) item(g.pid, g.k).on = true; } else if (s.items[g.pid]) s.items[g.pid].on = false; });
     saveState(); publishSoon(); renderOnline();
@@ -7368,12 +7445,12 @@ const RS=[['sales','🧾 ইনভয়েস / বিক্রি (সবগ�
 ['offers','🏷 অফার, কম্বো ও কুপন',S=>{S.offers=[];S.comboRules=[];S.coupons=[]}],
 ['smart','📊 স্মার্ট: বাকি খাতা, সাপ্লায়ার, খরচ, জন্মদিন, ক্যাশ লগ',S=>{S.smDues=[];S.smSuppliers=[];S.smExpenses=[];S.birthdays=[];S.cashLog={}}],
 ['log','📝 এন্ট্রি লগ',S=>{S.entryLog=[]}]];
-async function wipeColl(name){const d=window.__onl&&window.__onl.db&&window.__onl.db();if(!d)throw new Error('অনলাইন ডাটাবেস সংযুক্ত নেই');let n=0;for(;;){const q=await d.collection(name).limit(300).get();if(q.empty)break;const b=d.batch();q.docs.forEach(x=>b.delete(x));await b.commit();n+=q.size;if(q.size<300)break}return n}
+async function wipeColl(name){const d=window.__onl&&window.__onl.db&&window.__onl.db();if(!d)throw new Error('অনলাইন ডাটাবেস সংযুক্ত নেই');let n=0;for(;;){const q=await d.collection(name).limit(300).get();if(q.empty)break;const b=d.batch();q.docs.forEach(x=>b.delete(x.ref));await b.commit();n+=q.size;if(q.size<300)break}return n}
 window.rsSel=async function(){const ids=[...document.querySelectorAll('.rs-sel:checked')].map(x=>x.value);if(!ids.length){alert('কমপক্ষে একটি বাছুন');return}
  if(($('rs-sel-c').value||'').trim().toUpperCase()!=='RESET'){alert('নিশ্চিত করতে বাক্সে RESET লিখুন');return}
  const names=RS.filter(r=>ids.includes(r[0])).map(r=>r[1]).join('\n');if(!confirm('শুধু এই ডেটাগুলো মুছবে:\n\n'+names+'\n\nবাকি সব আগের মতো থাকবে। আর ফেরানো যাবে না। চালিয়ে যাবেন?'))return;
- try{for(const r of RS){if(!ids.includes(r[0]))continue;if(typeof r[2]==='string')await wipeColl(r[2]);else r[2](appState)}
-  if(ids.includes('sales')&&$('rs-num').checked){appState.nextInvoiceNumber=1001;try{await firebase.firestore().doc('counters/invoice').set({next:1001})}catch(e){}}saveState();alert('✅ রিসেট হয়েছে। পেজ রিলোড হচ্ছে।');location.reload()}catch(e){saveState();alert('কিছু অংশ রিসেট হয়নি: '+(e.code||e.message))}};
+ try{const bad=[];for(const r of RS){if(!ids.includes(r[0]))continue;try{if(typeof r[2]==='string')await wipeColl(r[2]);else r[2](appState)}catch(e){bad.push(r[1].replace(/^\S+\s/,'')+' ('+(e.code||e.message)+')')}}
+  if(ids.includes('sales')&&$('rs-num').checked){appState.nextInvoiceNumber=1001;try{await firebase.firestore().doc('counters/invoice').set({next:1001})}catch(e){}}saveState();if(bad.length){alert('কিছু অংশ রিসেট হয়নি:\n'+bad.join('\n')+'\n\nবাকিগুলো রিসেট হয়েছে।');return}alert('✅ রিসেট হয়েছে। পেজ রিলোড হচ্ছে।');location.reload()}catch(e){saveState();alert('কিছু অংশ রিসেট হয়নি: '+(e.code||e.message))}};
 const _ra2=window.renderAdmin;
 if(typeof _ra2==='function')window.renderAdmin=function(){const r=_ra2.apply(this,arguments);try{const u=window.CUR_USER,p=$('adm-pane');if(u&&u.role==='admin'&&p&&window.__admPart==='settings'&&!$('rs-sel-box'))p.insertAdjacentHTML('beforeend',`<div id="rs-sel-box" class="bg-white rounded-2xl border border-amber-300 shadow-sm overflow-hidden mt-4"><div class="px-5 py-3 bg-amber-50 border-b border-amber-100 font-bold text-sm text-amber-800">বেছে বেছে রিসেট — শুধু টিক দেওয়া পেজের ডেটা মুছবে</div><div class="p-4 space-y-2"><div class="grid sm:grid-cols-2 gap-2">${RS.map(r=>`<label class="flex items-center gap-2 text-xs font-bold text-slate-700 border rounded-lg px-2 py-1.5"><input type="checkbox" class="rs-sel w-4 h-4" value="${r[0]}"> ${r[1]}</label>`).join('')}</div><label class="flex items-center gap-2 text-xs font-bold text-slate-700"><input id="rs-num" type="checkbox" class="w-4 h-4" checked> ইনভয়েস রিসেট করলে নম্বর আবার ১০০১ থেকে শুরু</label><div class="flex flex-wrap items-center gap-2"><input id="rs-sel-c" placeholder="নিশ্চিত করতে RESET লিখুন" class="border rounded-lg px-2 py-1.5 text-xs w-56 uppercase"><button onclick="rsSel()" class="bg-amber-600 text-white px-4 py-1.5 rounded-lg text-xs font-bold">নির্বাচিতগুলো রিসেট করুন</button></div><p class="text-[11px] text-slate-500">ইউজার, মেম্বার, পণ্যের ছবি (অনলাইন) আর বাকি সব ডেটা অক্ষত থাকবে।</p></div></div>`)}catch(e){console.error(e)}return r};
 
