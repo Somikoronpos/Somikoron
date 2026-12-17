@@ -1076,9 +1076,15 @@ var A = {
   open: function (t) { openProduct(t.dataset.p); },
   img: function (t) { gSlide(+t.dataset.i); },
   color: function (t) {
+    /* রং বদলালে পেজ যেন লাফ না দেয়: রঙের সারিটা পর্দায় যেখানে ছিল সেখানেই রাখি, ফলে নিচের সাইজ সামনেই থাকে */
+    var sb0 = $('sb'), row0 = t.parentNode, off = (sb0 && row0) ? row0.getBoundingClientRect().top - sb0.getBoundingClientRect().top : null;
     sel.color = t.dataset.c; pickDefault(); drawProduct(); applyColorImgs();
-    var sb = $('sb'), z = $('szbox');
-    if (sb && z) sb.scrollTop += z.getBoundingClientRect().top - sb.getBoundingClientRect().top - 90;
+    var keep = function () {
+      var sb = $('sb'); if (!sb || off === null) return;
+      var b = sb.querySelector('[data-act="color"]'); if (!b || !b.parentNode) return;
+      sb.scrollTop += b.parentNode.getBoundingClientRect().top - sb.getBoundingClientRect().top - off;
+    };
+    keep(); if (window.requestAnimationFrame) requestAnimationFrame(keep); setTimeout(keep, 250);
   },
   'var': function (t) { sel.vid = t.dataset.i; sel.qty = 1; drawProduct(); },
   pq: function (t) { var mx = stockOf(sel.vid) || 1; if (sel.qty + (+t.dataset.d) > mx) toast('সর্বোচ্চ ' + bn(mx) + ' পিস স্টকে আছে'); sel.qty = Math.max(1, Math.min(mx, sel.qty + (+t.dataset.d))); drawProduct(); },
