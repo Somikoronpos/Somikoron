@@ -1770,6 +1770,14 @@
                 showToast('ক্রয়মূল্য এবং ফিক্সড বিক্রয়মূল্য সঠিকভাবে লিখুন!', 'error');
                 return;
             }
+            if (window.somiTaxSel) {
+                const tx = somiTaxSel();
+                if (!tx.d || !tx.c) {
+                    showToast('আগে "শপের কোন ট্যাবে যাবে?" থেকে উইমেন্স/মেন্স/কিডস এবং ক্যাটাগরি (স্লিপওয়্যার, বটমস...) সিলেক্ট করুন — না দিলে আইটেম অ্যাড হবে না', 'error');
+                    if (window.somiTaxFocus) somiTaxFocus();
+                    return;
+                }
+            }
 
             // 1. Auto-save Item Name into dynamic dropdown list for future use
             if (!appState.savedItemNames.some(n => n.toLowerCase() === itemName.toLowerCase())) {
@@ -1788,7 +1796,7 @@
             const landedCost = Math.round((buyPrice + ((transport + utility + other) / totalPcs) + ((buyPrice * staffPct) / 100)) * 100) / 100;
 
             // 3. Save each Color + Size combination into Inventory
-            if (window.somiTaxAdd) somiTaxAdd(itemName, brand);
+            if (window.somiTaxAdd) { somiTaxAdd(itemName, brand); if (window.somiTaxReset) setTimeout(somiTaxReset, 80); }
             stagedBatches.forEach(batch => {
                 batch.sizes.forEach(szObj => {
                     const existing = appState.inventory.find(inv => 
@@ -7202,15 +7210,19 @@ window.somiTaxAdd = (name, brand) => {
   const inp = $('matrix-color-input'); if (!inp) return;
   const box = document.createElement('div'); box.className = 'space-y-2 my-2';
   const skip = ['VIOLATE', 'VIOLET', 'GRAY', 'SKY BLUE', 'DUSTY BLUE', 'ROYAL BLUE', 'CORNFLOWER BLUE', 'OLIVE', 'TAUPE', 'MAUVE', 'OCEAN BLUE', 'LILAC', 'NUDE', 'INDIGO', 'LEAF GREEN', 'CHOCOLATE'], seen = {};
-  box.innerHTML = `<div style="display:flex;flex-wrap:wrap;gap:6px">${Object.keys(COL).filter(n => !skip.includes(n) && !seen[COL[n]] && (seen[COL[n]] = 1)).map(n => `<button type="button" data-cn="${n}" title="${n}" style="width:28px;height:28px;border-radius:50%;border:1px solid #94a3b8;background:${COL[n]};color:#fff;font-weight:700;text-shadow:0 0 3px #000"></button>`).join('')}</div><div class="rounded-xl border border-indigo-200 p-2 space-y-2"><p class="text-xs font-bold text-slate-700">শপের কোন ট্যাবে যাবে?</p><div data-deps class="flex flex-wrap gap-2"></div><div data-subs class="flex flex-wrap gap-2"></div></div>`;
+  box.innerHTML = `<div style="display:flex;flex-wrap:wrap;gap:6px">${Object.keys(COL).filter(n => !skip.includes(n) && !seen[COL[n]] && (seen[COL[n]] = 1)).map(n => `<button type="button" data-cn="${n}" title="${n}" style="width:28px;height:28px;border-radius:50%;border:1px solid #94a3b8;background:${COL[n]};color:#fff;font-weight:700;text-shadow:0 0 3px #000"></button>`).join('')}</div>`;
   inp.insertAdjacentElement('afterend', box);
+  const tbox = document.createElement('div'); tbox.id = 'tax-box'; tbox.className = 'rounded-xl border-2 border-indigo-300 bg-indigo-50/50 p-3 space-y-2 transition-all';
+  tbox.innerHTML = `<p class="text-sm font-bold text-slate-800">🗂️ শপের কোন ট্যাবে যাবে? <span class="text-rose-600">*</span></p><p class="text-[11px] text-slate-600">Excel পেস্ট বা কালার যোগ করার <b>আগে</b> এটা সিলেক্ট করুন — উইমেন্স/মেন্স/কিডস ও ক্যাটাগরি না দিলে আইটেম অ্যাড হবে না।</p><div data-deps class="flex flex-wrap gap-2"></div><div data-subs class="flex flex-wrap gap-2"></div><p data-tmsg class="text-[11px] font-bold"></p>`;
+  { const xl = $('xl-box'); if (xl) xl.insertAdjacentElement('beforebegin', tbox); else inp.closest('div').insertAdjacentElement('beforebegin', tbox); }
   box.querySelectorAll('[data-cn]').forEach(b => b.onclick = () => { inp.value = b.dataset.cn; inp.dispatchEvent(new Event('input', {bubbles: true})); box.querySelectorAll('[data-cn]').forEach(x => x.textContent = x === b ? '✓' : ''); });
   const chip = (on, attr, text) => `<button type="button" ${attr} class="${BTN} ${on ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700'}">${text}</button>`;
   const draw = () => {
-    box.querySelector('[data-deps]').innerHTML = DEPS.map(x => chip(taxSel.d === x[0], `data-d="${x[0]}"`, x[1])).join('');
-    const s = box.querySelector('[data-subs]');
+    tbox.querySelector('[data-deps]').innerHTML = DEPS.map(x => chip(taxSel.d === x[0], `data-d="${x[0]}"`, x[1])).join('');
+    const s = tbox.querySelector('[data-subs]');
     s.innerHTML = taxSel.d ? subsFor(taxSel.d).map(x => chip(taxSel.c === x[0], `data-c="${esc(x[0])}"`, esc(x[1]))).join('') + chip(false, 'data-new', '➕ নতুন সাব-ট্যাব') : '';
-    box.querySelectorAll('[data-d]').forEach(b => b.onclick = async () => {
+    { const m = tbox.querySelector('[data-tmsg]'), dn = (DEPS.find(x => x[0] === taxSel.d) || [])[1], cn = (subsFor(taxSel.d).find(x => x[0] === taxSel.c) || [])[1]; m.textContent = taxSel.d && taxSel.c ? '✔ ' + dn + ' › ' + cn : (taxSel.d ? '⚠ এবার ক্যাটাগরি (সাব-ট্যাব) বাছুন' : '⚠ এখনো সিলেক্ট করা হয়নি'); m.className = 'text-[11px] font-bold ' + (taxSel.d && taxSel.c ? 'text-emerald-700' : 'text-rose-600'); }
+    tbox.querySelectorAll('[data-d]').forEach(b => b.onclick = async () => {
       taxSel.d = taxSel.d === b.dataset.d ? '' : b.dataset.d; taxSel.c = ''; draw();
       if (db) try { const x = await taxRef().get(); customSubs = (x.exists && x.data().subs) || {}; draw(); } catch (e) { console.error(e); }
     });
@@ -7225,6 +7237,15 @@ window.somiTaxAdd = (name, brand) => {
     };
   };
   draw();
+  window.somiTaxSel = () => ({d: taxSel.d, c: taxSel.c});
+  window.somiTaxReset = () => { taxSel.d = ''; taxSel.c = ''; draw(); };
+  window.somiTaxFocus = () => { tbox.scrollIntoView({behavior: 'smooth', block: 'center'}); tbox.classList.add('ring-4', 'ring-rose-400'); setTimeout(() => tbox.classList.remove('ring-4', 'ring-rose-400'), 2500); };
+  /* আগে থেকে ক্যাটাগরি দেওয়া আইটেম আবার কিনলে নিজে থেকে বসে যাবে */
+  let pfT; const prefill = () => { clearTimeout(pfT); pfT = setTimeout(async () => {
+    if (!db || taxSel.d) return; const n = (($('purchase-item-name') || {}).value || '').trim().toLowerCase(), b = (($('purchase-brand') || {}).value || '').trim().toLowerCase(); if (!n) return;
+    try { const x = await taxRef().get(), t = x.exists ? x.data() : {}; customSubs = t.subs || customSubs; const g = groups().find(g => g.name.toLowerCase() === n && (g.brand || '').toLowerCase() === b), tp = g && (t.p || {})[g.pid]; if (tp && tp.d && !taxSel.d) { taxSel.d = tp.d; taxSel.c = tp.c || ''; draw(); } } catch (e) {}
+  }, 600); };
+  ['purchase-item-name', 'purchase-brand'].forEach(id => { const el = $(id); if (el) { el.addEventListener('input', prefill); el.addEventListener('change', prefill); } });
 })();
 async function paintTax() {
   const el = $('onl-tax'); if (!el) return;
@@ -7594,12 +7615,15 @@ setInterval(()=>{const a=window.CUR_USER&&window.CUR_USER.role==='admin';let b=$
     showToast(`${colors} টি কালার, মোট ${pcs} পিস যোগ হয়েছে` + (r.skipped ? ` (${r.skipped} টি লাইন বাদ গেছে)` : ''), r.skipped ? 'warning' : 'success');
     return true;
   }
+  const xlNeedTax = () => { if (!window.somiTaxSel) return false; const t = somiTaxSel(); if (t.d && t.c) return false; showToast('আগে উপরে "শপের কোন ট্যাবে যাবে?" থেকে উইমেন্স/মেন্স/কিডস ও ক্যাটাগরি সিলেক্ট করুন, তারপর Excel ডেটা বসান', 'error'); if (window.somiTaxFocus) somiTaxFocus(); return true; };
   window.xlPasteGo = function () {
+    if (xlNeedTax()) return;
     const t = $('xl-paste'); if (!t || !t.value.trim()) { showToast('আগে Excel থেকে কপি করা ডেটা বক্সে পেস্ট করুন', 'warning'); return; }
     if (run(rowsFromText(t.value))) t.value = '';
   };
   window.xlFile = function (inp) {
     const f = inp.files && inp.files[0]; inp.value = ''; if (!f) return;
+    if (xlNeedTax()) return;
     { const nm = $('purchase-item-name'); if (nm && !nm.value.trim()) { nm.value = f.name.replace(/\.[^.]+$/, '').replace(/_s_/gi, "'s ").replace(/_/g, ' ').replace(/\s+/g, ' ').trim(); try { nm.dispatchEvent(new Event('input', {bubbles: true})); } catch (e) {} } }
     if (!window.XLSX) { showToast('Excel লাইব্রেরি লোড হয়নি — ইন্টারনেট দেখুন, অথবা সেল কপি করে বক্সে পেস্ট করুন', 'warning'); return; }
     const rd = new FileReader();
