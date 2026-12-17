@@ -427,12 +427,9 @@
                             <details id="xl-box" class="rounded-xl border border-emerald-300 bg-emerald-50/70 p-3">
                                 <summary class="text-xs font-bold text-emerald-900 cursor-pointer select-none">📋 Excel চার্ট থেকে কালার-সাইজ-পিস একসাথে বসান (কপি-পেস্ট বা ফাইল)</summary>
                                 <div class="mt-2 space-y-2">
-                                    <p class="text-[11px] text-slate-600">Excel-এ সেলগুলো সিলেক্ট করে Copy (Ctrl+C) করুন → নিচের বক্সে Paste (Ctrl+V) → "বসান" চাপুন। দুই ধরনের চার্টই চলবে:</p>
-                                    <div class="flex flex-wrap gap-3 text-[10px] text-slate-700">
-                                        <div><p class="font-bold mb-0.5">১) কালার × সাইজ চার্ট</p><table class="border border-slate-300 bg-white text-center"><tr class="bg-slate-100 font-bold"><td class="border px-1.5">কালার</td><td class="border px-1.5">S</td><td class="border px-1.5">M</td><td class="border px-1.5">L</td></tr><tr><td class="border px-1.5">Black</td><td class="border">5</td><td class="border">10</td><td class="border">8</td></tr><tr><td class="border px-1.5">Navy</td><td class="border">4</td><td class="border">6</td><td class="border">3</td></tr></table></div>
-                                        <div><p class="font-bold mb-0.5">২) লিস্ট (প্রতি লাইনে একটা)</p><table class="border border-slate-300 bg-white text-center"><tr class="bg-slate-100 font-bold"><td class="border px-1.5">Color</td><td class="border px-1.5">Size</td><td class="border px-1.5">Qty</td></tr><tr><td class="border px-1.5">Black</td><td class="border">S</td><td class="border">5</td></tr><tr><td class="border px-1.5">Black</td><td class="border">M</td><td class="border">10</td></tr></table></div>
-                                    </div>
-                                    <p class="text-[10px] text-slate-500">ফাইল থেকে নিলে আইটেমের নাম ফাঁকা থাকলে ফাইলের নাম থেকে বসে যাবে। ওয়েস্ট × ইনসিম লাগলে সাইজ ঘরে <b>30x32</b> লিখুন (ওয়েস্ট ৩০, ইনসিম ৩২)। সাইজ ছাড়া আইটেমে সাইজ ঘর ফাঁকা রাখুন। পিস ০ বা ফাঁকা থাকলে সেটা বাদ যাবে। TOTAL নামের কলাম ও সারি নিজে থেকে বাদ যাবে।</p>
+                                    <p class="text-[11px] text-slate-600">Excel-এ সেলগুলো সিলেক্ট করে Copy (Ctrl+C) করুন → নিচের বক্সে Paste (Ctrl+V) → "বসান" চাপুন। এই চার ধরনের চার্টই চলবে:</p>
+                                    <div class="flex flex-wrap gap-3 text-[10px] text-slate-700"><div><p class="font-bold mb-0.5">১) কালার × সাইজ (অক্ষর বা নাম্বার)</p><table class="border border-slate-300 bg-white text-center"><tr class="bg-slate-100 font-bold"><td class="border px-1.5">কালার</td><td class="border px-1.5">S</td><td class="border px-1.5">M</td><td class="border px-1.5">L</td></tr><tr><td class="border px-1.5">Black</td><td class="border px-1.5">5</td><td class="border px-1.5">10</td><td class="border px-1.5">8</td></tr><tr><td class="border px-1.5">Navy</td><td class="border px-1.5">4</td><td class="border px-1.5">6</td><td class="border px-1.5">3</td></tr></table></div><div><p class="font-bold mb-0.5">২) শুধু নাম্বার সাইজ</p><table class="border border-slate-300 bg-white text-center"><tr class="bg-slate-100 font-bold"><td class="border px-1.5">কালার</td><td class="border px-1.5">28</td><td class="border px-1.5">30</td><td class="border px-1.5">32</td></tr><tr><td class="border px-1.5">Black</td><td class="border px-1.5">5</td><td class="border px-1.5">10</td><td class="border px-1.5">8</td></tr></table></div><div><p class="font-bold mb-0.5">৩) ওয়েস্ট × ইনসিম (কালার-ভিত্তিক ব্লক)</p><table class="border border-slate-300 bg-white text-center"><tr class="bg-slate-100 font-bold"><td class="border px-1.5">BLACK</td><td class="border px-1.5"></td><td class="border px-1.5"></td><td class="border px-1.5"></td></tr><tr><td class="border px-1.5">Waist</td><td class="border px-1.5">30</td><td class="border px-1.5">32</td><td class="border px-1.5">34</td></tr><tr><td class="border px-1.5">28</td><td class="border px-1.5">2</td><td class="border px-1.5">3</td><td class="border px-1.5"></td></tr><tr><td class="border px-1.5">30</td><td class="border px-1.5">4</td><td class="border px-1.5">5</td><td class="border px-1.5">1</td></tr></table></div><div><p class="font-bold mb-0.5">৪) লিস্ট (প্রতি লাইনে একটা)</p><table class="border border-slate-300 bg-white text-center"><tr class="bg-slate-100 font-bold"><td class="border px-1.5">Color</td><td class="border px-1.5">Waist</td><td class="border px-1.5">Inseam</td><td class="border px-1.5">Qty</td></tr><tr><td class="border px-1.5">Black</td><td class="border px-1.5">30</td><td class="border px-1.5">32</td><td class="border px-1.5">5</td></tr><tr><td class="border px-1.5">Black</td><td class="border px-1.5">32</td><td class="border px-1.5">32</td><td class="border px-1.5">4</td></tr></table></div></div>
+                                    <p class="text-[10px] text-slate-500">ওয়েস্ট × ইনসিম চার্টে ওপরের সারিতে ইনসিম, বাঁ পাশে ওয়েস্ট থাকবে; কালারের নাম চার্টের ঠিক ওপরের সারিতে লিখুন (একাধিক কালার হলে একটার নিচে আরেকটা ব্লক)। সাইজ ঘরে <b>30x32</b> লিখলেও চলবে। শুধু সাইজ ও পিসের দুই সারির চার্ট (কালার ছাড়া) হলে আগে উপরের "কালারের নাম" ঘরে নামটা লিখে নিন। ফাইল থেকে নিলে আইটেমের নাম ফাঁকা থাকলে ফাইলের নাম থেকে বসে যাবে। সাইজ ছাড়া আইটেমে সাইজ ঘর ফাঁকা রাখুন। পিস ০ বা ফাঁকা থাকলে সেটা বাদ যাবে। TOTAL নামের কলাম ও সারি নিজে থেকে বাদ যাবে।</p>
                                     <label class="flex items-center gap-1.5 text-[11px] font-bold text-slate-700"><input type="checkbox" id="xl-title" checked class="w-3.5 h-3.5"> কালারের নাম সুন্দর করে বসান (LIGHT BLUE → Light Blue)</label>
                                     <textarea id="xl-paste" rows="4" placeholder="এখানে Excel থেকে কপি করা ডেটা Paste করুন..." class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
                                     <div class="flex flex-wrap items-center gap-2">
@@ -7504,24 +7501,54 @@ setInterval(()=>{const a=window.CUR_USER&&window.CUR_USER.role==='admin';let b=$
     rows = rows.filter(r => r.some(c => c !== ''));
     const out = []; let skipped = 0;
     if (!rows.length) return { out, skipped, err: 'কোনো ডেটা পাওয়া যায়নি' };
-    const isCol = c => /^(colou?rs?|কালার|রং|রঙ)/.test(c), isSz = c => /^(size|সাইজ)/.test(c);
-    const isQ = c => /^(qty|quantity|pcs?|pieces?|পিস|পরিমাণ)/.test(c), isMs = c => /^(inseam|measure|ইনসিম)/.test(c);
+    const isCol = c => /^(colou?rs?|কালার|রং|রঙ)/.test(c), isSz = c => /^(size|সাইজ|waist|ওয়েস্ট)/.test(c);
+    const isQ = c => /^(qty|quantity|pcs?|pieces?|পিস|পরিমাণ)/.test(c), isMs = c => /^(inseam|measure|length|ইনসিম)/.test(c);
     const add = (color, size, measure, qty) => {
       color = norm(color); if (isTot(color)) return;
       { const tc = $('xl-title'); if (!tc || tc.checked) color = titleCase(color); }
       qty = Math.round(num(qty));
       let sz = enDigits(norm(size)), ms = enDigits(norm(measure));
-      const m = sz.match(/^(\d+(?:\.\d+)?)\s*[x×*]\s*(\d+(?:\.\d+)?)$/i);
+      const m = sz.match(/^(\d+(?:\.\d+)?)\s*[x×*\/]\s*(\d+(?:\.\d+)?)$/i);
       if (m) { sz = m[1]; if (!ms) ms = m[2]; }
       if (qty === 0 && color) return;
       if (!color || !(qty > 0)) { skipped++; return; }
       out.push({ color, size: canonSize(sz), measure: ms, qty });
     };
+    const colorDefault = () => norm((($('matrix-color-input') || {}).value) || '');
+    const isNumC = c => c !== '' && !isNaN(num(c));
+    /* ওয়েস্ট × ইনসিম গ্রিড (এক বা একাধিক কালার ব্লক) */
+    const isHdr = r => /waist|ওয়েস্ট|inseam|ইনসিম/i.test(r[0] || '') && !/^colou?r|কালার|রং/i.test((r[0] || '').trim()) && r.slice(1).filter(isNumC).length >= 2 && r.slice(1).every(c => c === '' || isNumC(c) || isTot(c));
+    const hIdx = rows.map((r, i) => isHdr(r) ? i : -1).filter(i => i >= 0);
+    if (hIdx.length) {
+      for (let b = 0; b < hIdx.length; b++) {
+        const h = hIdx[b], hdr = rows[h], end = b + 1 < hIdx.length ? hIdx[b + 1] : rows.length, corner = (hdr[0] || '').toLowerCase();
+        const wi = corner.search(/waist|ওয়েস্ট/), ii = corner.search(/inseam|ইনসিম/), rowsAreWaist = !(ii >= 0 && (wi < 0 || ii < wi));
+        let color = '';
+        if (h > 0) { const pr = rows[h - 1]; if (pr[0] && pr.slice(1).every(c => c === '') && !isTot(pr[0]) && !isNumC(pr[0])) color = pr[0]; }
+        if (!color) color = colorDefault();
+        if (!color) return { out, skipped, err: 'কালারের নাম পাওয়া যায়নি — চার্টের ওপরের সারিতে কালারের নাম লিখুন, অথবা "কালারের নাম" ঘরে লিখে আবার চাপুন' };
+        for (let i = h + 1; i < end; i++) {
+          const r = rows[i]; if (!r[0] || isTot(r[0])) continue;
+          if (!isNumC(r[0])) { if (r.slice(1).every(c => c === '')) break; skipped++; continue; }
+          for (let j = 1; j < hdr.length; j++) {
+            if (r[j] === undefined || r[j] === '' || !isNumC(hdr[j])) continue;
+            if (rowsAreWaist) add(color, r[0], hdr[j], r[j]); else add(color, hdr[j], r[0], r[j]);
+          }
+        }
+      }
+      return { out, skipped };
+    }
     const head = rows[0].map(c => c.toLowerCase());
     const ci = head.findIndex(isCol), si = head.findIndex(isSz), qi = head.findIndex(isQ), mi = head.findIndex(isMs);
     if (ci >= 0 && si >= 0 && qi >= 0) {
       let last = '';
       rows.slice(1).forEach(r => { if (r[ci]) last = r[ci]; add(r[ci] || last, r[si], mi >= 0 ? r[mi] : '', r[qi]); });
+      return { out, skipped };
+    }
+    const sizeLike = c => /^(\d+(\.\d+)?|\d*x{0,3}[sml]|xs|free\s*size|no\s*size)$/i.test(c.trim());
+    if (rows.length === 2 && rows[0].length >= 2 && rows[0].every(c => c !== '' && sizeLike(c)) && rows[1].some(isNumC)) {
+      const cn = colorDefault(); if (!cn) return { out, skipped, err: 'শুধু সাইজ-পিস চার্ট — আগে উপরের "কালারের নাম" ঘরে কালারের নাম লিখুন, তারপর আবার চাপুন' };
+      rows[0].forEach((z, j) => { if (rows[1][j] !== undefined && rows[1][j] !== '') add(cn, z, '', rows[1][j]); });
       return { out, skipped };
     }
     const corner = head[0];
