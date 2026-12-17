@@ -432,7 +432,8 @@
                                         <div><p class="font-bold mb-0.5">১) কালার × সাইজ চার্ট</p><table class="border border-slate-300 bg-white text-center"><tr class="bg-slate-100 font-bold"><td class="border px-1.5">কালার</td><td class="border px-1.5">S</td><td class="border px-1.5">M</td><td class="border px-1.5">L</td></tr><tr><td class="border px-1.5">Black</td><td class="border">5</td><td class="border">10</td><td class="border">8</td></tr><tr><td class="border px-1.5">Navy</td><td class="border">4</td><td class="border">6</td><td class="border">3</td></tr></table></div>
                                         <div><p class="font-bold mb-0.5">২) লিস্ট (প্রতি লাইনে একটা)</p><table class="border border-slate-300 bg-white text-center"><tr class="bg-slate-100 font-bold"><td class="border px-1.5">Color</td><td class="border px-1.5">Size</td><td class="border px-1.5">Qty</td></tr><tr><td class="border px-1.5">Black</td><td class="border">S</td><td class="border">5</td></tr><tr><td class="border px-1.5">Black</td><td class="border">M</td><td class="border">10</td></tr></table></div>
                                     </div>
-                                    <p class="text-[10px] text-slate-500">ওয়েস্ট × ইনসিম লাগলে সাইজ ঘরে <b>30x32</b> লিখুন (ওয়েস্ট ৩০, ইনসিম ৩২)। সাইজ ছাড়া আইটেমে সাইজ ঘর ফাঁকা রাখুন। পিস ০ বা ফাঁকা থাকলে সেটা বাদ যাবে।</p>
+                                    <p class="text-[10px] text-slate-500">ফাইল থেকে নিলে আইটেমের নাম ফাঁকা থাকলে ফাইলের নাম থেকে বসে যাবে। ওয়েস্ট × ইনসিম লাগলে সাইজ ঘরে <b>30x32</b> লিখুন (ওয়েস্ট ৩০, ইনসিম ৩২)। সাইজ ছাড়া আইটেমে সাইজ ঘর ফাঁকা রাখুন। পিস ০ বা ফাঁকা থাকলে সেটা বাদ যাবে। TOTAL নামের কলাম ও সারি নিজে থেকে বাদ যাবে।</p>
+                                    <label class="flex items-center gap-1.5 text-[11px] font-bold text-slate-700"><input type="checkbox" id="xl-title" checked class="w-3.5 h-3.5"> কালারের নাম সুন্দর করে বসান (LIGHT BLUE → Light Blue)</label>
                                     <textarea id="xl-paste" rows="4" placeholder="এখানে Excel থেকে কপি করা ডেটা Paste করুন..." class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
                                     <div class="flex flex-wrap items-center gap-2">
                                         <button type="button" onclick="xlPasteGo()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs px-4 py-2 rounded-lg">✔ চার্টের ডেটা বসান</button>
@@ -7481,6 +7482,8 @@ setInterval(()=>{const a=window.CUR_USER&&window.CUR_USER.role==='admin';let b=$
   const $ = id => document.getElementById(id);
   const norm = s => String(s == null ? '' : s).replace(/\u00a0/g, ' ').trim();
   const num = s => { const n = parseFloat(String(s).replace(/[,\s]/g, '')); return isFinite(n) ? n : NaN; };
+  const isTot = c => /^(grand\s*total|sub\s*total|total|sum|মোট)\b/i.test(norm(c));
+  const titleCase = s => (s !== s.toUpperCase() || s === s.toLowerCase()) ? s : s.toLowerCase().replace(/(^|[\s\-\/(])([a-z])/g, (m, a, b) => a + b.toUpperCase());
   const enDigits = s => String(s).replace(/[০-৯]/g, d => '০১২৩৪৫৬৭৮৯'.indexOf(d));
   const ALIAS = { 'FREESIZE': 'Free Size', 'FREE': 'Free Size', 'NOSIZE': 'No Size', '2XL': 'XXL', 'XXXL': '3XL' };
   function canonSize(raw) {
@@ -7504,7 +7507,9 @@ setInterval(()=>{const a=window.CUR_USER&&window.CUR_USER.role==='admin';let b=$
     const isCol = c => /^(colou?rs?|কালার|রং|রঙ)/.test(c), isSz = c => /^(size|সাইজ)/.test(c);
     const isQ = c => /^(qty|quantity|pcs?|pieces?|পিস|পরিমাণ)/.test(c), isMs = c => /^(inseam|measure|ইনসিম)/.test(c);
     const add = (color, size, measure, qty) => {
-      color = norm(color); qty = Math.round(num(qty));
+      color = norm(color); if (isTot(color)) return;
+      { const tc = $('xl-title'); if (!tc || tc.checked) color = titleCase(color); }
+      qty = Math.round(num(qty));
       let sz = enDigits(norm(size)), ms = enDigits(norm(measure));
       const m = sz.match(/^(\d+(?:\.\d+)?)\s*[x×*]\s*(\d+(?:\.\d+)?)$/i);
       if (m) { sz = m[1]; if (!ms) ms = m[2]; }
@@ -7525,7 +7530,7 @@ setInterval(()=>{const a=window.CUR_USER&&window.CUR_USER.role==='admin';let b=$
       rows.slice(1).forEach(r => {
         if (!r[0]) { if (r.some(c => c !== '')) skipped++; return; }
         for (let j = 1; j < hdr.length; j++) {
-          if (r[j] === undefined || r[j] === '' || hdr[j] === '') continue;
+          if (r[j] === undefined || r[j] === '' || hdr[j] === '' || isTot(hdr[j])) continue;
           add(r[0], isQ(hdr[j].toLowerCase()) ? '' : hdr[j], '', r[j]);
         }
       });
@@ -7568,6 +7573,7 @@ setInterval(()=>{const a=window.CUR_USER&&window.CUR_USER.role==='admin';let b=$
   };
   window.xlFile = function (inp) {
     const f = inp.files && inp.files[0]; inp.value = ''; if (!f) return;
+    { const nm = $('purchase-item-name'); if (nm && !nm.value.trim()) { nm.value = f.name.replace(/\.[^.]+$/, '').replace(/_s_/gi, "'s ").replace(/_/g, ' ').replace(/\s+/g, ' ').trim(); try { nm.dispatchEvent(new Event('input', {bubbles: true})); } catch (e) {} } }
     if (!window.XLSX) { showToast('Excel লাইব্রেরি লোড হয়নি — ইন্টারনেট দেখুন, অথবা সেল কপি করে বক্সে পেস্ট করুন', 'warning'); return; }
     const rd = new FileReader();
     rd.onload = () => {
