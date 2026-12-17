@@ -7085,15 +7085,18 @@ async function paintOcc() {
 }
 
 /* ---------- ক্যাটাগরি ও রং ---------- */
-const COL = {PINK:'#f4a6c0','DEEP PINK':'#d6336c',KHAKI:'#b8a77a',ORANGE:'#f28c28','DEEP BLUE':'#1f3a8a','LIGHT BLUE':'#9cc9ee',VIOLATE:'#7c4dbe',VIOLET:'#7c4dbe',PURPLE:'#6b3fa0',GREY:'#8e8e93',GRAY:'#8e8e93','PARISIAN BLUE':'#4f7cac',GREEN:'#3a7d44',OLIVE:'#6b7b3a',PEACH:'#ffc4a3',BLACK:'#111111',WHITE:'#ffffff',RED:'#c92a2a',MAROON:'#7a1f2b',YELLOW:'#f5d000',BROWN:'#6f4e37',BEIGE:'#d9c6a5',CREAM:'#f5ecd2',NAVY:'#1b2550','NAVY BLUE':'#1b2550',BLUE:'#2f6fd0','SKY BLUE':'#7ec8e3'};
+const COL = {PINK:'#f4a6c0','DEEP PINK':'#d6336c',KHAKI:'#b8a77a','DEEP BLUE':'#1f3a8a','LIGHT BLUE':'#9cc9ee',VIOLATE:'#7c4dbe',VIOLET:'#7c4dbe',PURPLE:'#6b3fa0',GREY:'#8e8e93',GRAY:'#8e8e93','PARISIAN BLUE':'#4f7cac',GREEN:'#3a7d44',OLIVE:'#6b7b3a',PEACH:'#ffc4a3',BLACK:'#111111',WHITE:'#ffffff',RED:'#c92a2a',MAROON:'#7a1f2b',YELLOW:'#f5d000',BROWN:'#6f4e37',BEIGE:'#d9c6a5',CREAM:'#f5ecd2',NAVY:'#1b2550','NAVY BLUE':'#1b2550',BLUE:'#2f6fd0','SKY BLUE':'#7ec8e3',ORANGE:'#e25822',INDIGO:'#2b2070',CORAL:'#f49c8a',ORCHID:'#e6a0d2',LAVENDER:'#d5c9e0',TAUPE:'#b7ab98',TANGERINE:'#f08a5d','LEAF GREEN':'#56813f',AQUA:'#6cc4d8',TURQUOISE:'#1ea6dc','LIGHT PURPLE':'#8d6ae0','HOT PINK':'#ee36b4','LIME GREEN':'#5ccf3c',MAGENTA:'#c1277c',NUDE:'#c2a18a','DARK OLIVE':'#3c4a24',CHOCOLATE:'#4b2e20','CORNFLOWER BLUE':'#6fa0e0',CHARCOAL:'#58595c','OCEAN BLUE':'#2588c9',LILAC:'#b6a6c6','ROYAL BLUE':'#4a49c0',MAUVE:'#d696ba','DUSTY PINK':'#df958a','STEEL BLUE':'#5f87ae',EMERALD:'#04795f','DUSTY BLUE':'#7da1c0'};
 const DEPS = [['women','উইমেন্স'],['men','মেন্স'],['kids','কিডস']];
 const SUBS = [['tops','টপস'],['bottoms','বটমস'],['sleepwear','স্লিপওয়্যার'],['intimates','ইন্টিমেটস ও আন্ডারওয়্যার'],['lounge','লাউঞ্জ'],['accessories','অ্যাক্সেসরিজ']];
 const opts = (l, v, first) => `<option value="">${first}</option>` + l.map(x => `<option value="${x[0]}"${x[0] === v ? ' selected' : ''}>${x[1]}</option>`).join('');
 const taxRef = () => db.doc('catalog/tax');
 const taxFail = e => toast('ক্যাটাগরি/রং সেভ হয়নি: ' + (e.code || e.message), 'warning');
+const taxSel = {d: '', c: ''};
+let customSubs = {};
+const subsFor = d => SUBS.concat(Object.entries(customSubs).filter(([k, v]) => v && v.d === d).map(([k, v]) => [k, v.n]));
 window.somiTaxAdd = (name, brand) => {
-  const d = ($('tax-dep') || {}).value || '', c = ($('tax-sub') || {}).value || '';
-  if (!d && !c) return;
+  const {d, c} = taxSel;
+  if (!d) return;
   if (!db) { toast('অনলাইনে লগইন নেই, ক্যাটাগরি সেভ হয়নি', 'warning'); return; }
   setTimeout(() => {
     const p = {};
@@ -7104,21 +7107,44 @@ window.somiTaxAdd = (name, brand) => {
 (function addPickers() {
   const inp = $('matrix-color-input'); if (!inp) return;
   const box = document.createElement('div'); box.className = 'space-y-2 my-2';
-  const seen = {};
-  box.innerHTML = `<div style="display:flex;flex-wrap:wrap;gap:6px">${Object.keys(COL).filter(n => !seen[COL[n]] && (seen[COL[n]] = 1)).map(n => `<button type="button" data-cn="${n}" title="${n}" style="width:26px;height:26px;border-radius:50%;border:1px solid #94a3b8;background:${COL[n]};color:${n === 'WHITE' || n === 'CREAM' ? '#000' : '#fff'};font-weight:700"></button>`).join('')}</div><div class="grid grid-cols-2 gap-2"><select id="tax-dep" class="${INP}">${opts(DEPS, '', 'কার জন্য?')}</select><select id="tax-sub" class="${INP}">${opts(SUBS, '', 'ক্যাটাগরি')}</select></div>`;
+  const skip = ['VIOLATE', 'VIOLET', 'GRAY'], seen = {};
+  box.innerHTML = `<div style="display:flex;flex-wrap:wrap;gap:6px">${Object.keys(COL).filter(n => !skip.includes(n) && !seen[COL[n]] && (seen[COL[n]] = 1)).map(n => `<button type="button" data-cn="${n}" title="${n}" style="width:28px;height:28px;border-radius:50%;border:1px solid #94a3b8;background:${COL[n]};color:#fff;font-weight:700;text-shadow:0 0 3px #000"></button>`).join('')}</div><div class="rounded-xl border border-indigo-200 p-2 space-y-2"><p class="text-xs font-bold text-slate-700">শপের কোন ট্যাবে যাবে?</p><div data-deps class="flex flex-wrap gap-2"></div><div data-subs class="flex flex-wrap gap-2"></div></div>`;
   inp.insertAdjacentElement('afterend', box);
   box.querySelectorAll('[data-cn]').forEach(b => b.onclick = () => { inp.value = b.dataset.cn; inp.dispatchEvent(new Event('input', {bubbles: true})); box.querySelectorAll('[data-cn]').forEach(x => x.textContent = x === b ? '✓' : ''); });
+  const chip = (on, attr, text) => `<button type="button" ${attr} class="${BTN} ${on ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700'}">${text}</button>`;
+  const draw = () => {
+    box.querySelector('[data-deps]').innerHTML = DEPS.map(x => chip(taxSel.d === x[0], `data-d="${x[0]}"`, x[1])).join('');
+    const s = box.querySelector('[data-subs]');
+    s.innerHTML = taxSel.d ? subsFor(taxSel.d).map(x => chip(taxSel.c === x[0], `data-c="${esc(x[0])}"`, esc(x[1]))).join('') + chip(false, 'data-new', '➕ নতুন সাব-ট্যাব') : '';
+    box.querySelectorAll('[data-d]').forEach(b => b.onclick = async () => {
+      taxSel.d = taxSel.d === b.dataset.d ? '' : b.dataset.d; taxSel.c = ''; draw();
+      if (db) try { const x = await taxRef().get(); customSubs = (x.exists && x.data().subs) || {}; draw(); } catch (e) { console.error(e); }
+    });
+    s.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { taxSel.c = b.dataset.c; draw(); });
+    const nw = s.querySelector('[data-new]');
+    if (nw) nw.onclick = () => {
+      const n = (prompt('নতুন সাব-ট্যাবের নাম') || '').trim().slice(0, 30); if (!n) return;
+      if (!db) { toast('অনলাইনে লগইন নেই', 'warning'); return; }
+      const k = 's' + Date.now().toString(36), d = taxSel.d;
+      customSubs[k] = {n, d}; taxSel.c = k; draw();
+      taxRef().set({subs: {[k]: {n, d}}}, {merge: true}).catch(taxFail);
+    };
+  };
+  draw();
 })();
 async function paintTax() {
   const el = $('onl-tax'); if (!el) return;
   let tax, img;
   try { const [a, b] = await Promise.all([taxRef().get(), db.doc('catalog/catimg').get()]); tax = a.exists ? a.data() : {}; img = b.exists ? b.data() : {}; }
   catch (e) { el.textContent = 'ক্যাটাগরি লোড করা যায়নি।'; return; }
+  customSubs = tax.subs || {};
   const gs = groups(), cols = [...new Set((appState.inventory || []).map(i => String(i.color || '').trim().toUpperCase()).filter(Boolean))];
-  el.innerHTML = `<p class="text-sm font-bold text-slate-700">🗂️ পণ্যের ক্যাটাগরি</p><div style="max-height:260px;overflow:auto" class="space-y-2">${gs.map(g => { const x = (tax.p || {})[g.pid] || {}; return `<div data-pid="${g.pid}"><p class="text-xs font-bold">${esc(g.name)} <span class="text-slate-400">${esc(g.brand)}</span></p><div class="grid grid-cols-2 gap-1"><select data-k="d" class="${INP}">${opts(DEPS, x.d, 'কার জন্য?')}</select><select data-k="c" class="${INP}">${opts(SUBS, x.c, 'ক্যাটাগরি')}</select></div></div>`; }).join('')}</div>
+  el.innerHTML = `<p class="text-sm font-bold text-slate-700">🗂️ পণ্যের ক্যাটাগরি</p><div style="max-height:260px;overflow:auto" class="space-y-2">${gs.map(g => { const x = (tax.p || {})[g.pid] || {}; return `<div data-pid="${g.pid}"><p class="text-xs font-bold">${esc(g.name)} <span class="text-slate-400">${esc(g.brand)}</span></p><div class="grid grid-cols-2 gap-1"><select data-k="d" class="${INP}">${opts(DEPS, x.d, 'কার জন্য?')}</select><select data-k="c" class="${INP}">${opts(subsFor(x.d), x.c, 'ক্যাটাগরি')}</select></div></div>`; }).join('')}</div>
   <p class="text-sm font-bold text-slate-700">🎨 রঙের গোল বিন্দু</p><div class="flex flex-wrap gap-2">${cols.map(c => `<label class="text-[11px] font-bold flex items-center gap-1"><input type="color" data-col="${esc(c)}" value="${esc((tax.col || {})[c] || COL[c] || '#cccccc')}" style="width:28px;height:28px">${esc(c)}</label>`).join('')}</div>
-  <p class="text-sm font-bold text-slate-700">🖼️ ক্যাটাগরির ছবি (চারকোনা)</p>${SUBS.map(c => `<div class="space-y-1"><p class="text-[11px] font-bold">${c[1]}${img[c[0]] ? ' ✅ নতুন ছবি আছে' : ''}</p><input type="file" accept="image/*" data-ci="${c[0]}" class="${INP}">${img[c[0]] ? `<label class="text-[11px] flex gap-1"><input type="checkbox" data-ct="${c[0]}"${img[c[0] + '_t'] ? ' checked' : ''}> ছবিতেই লেখা আছে</label>` : ''}</div>`).join('')}`;
-  el.querySelectorAll('select[data-k]').forEach(s => s.onchange = () => taxRef().set({p: {[s.closest('[data-pid]').dataset.pid]: {[s.dataset.k]: s.value}}}, {merge: true}).then(() => toast('সেভ হয়েছে', 'success'), taxFail));
+  <p class="text-sm font-bold text-slate-700">🖼️ ক্যাটাগরির ছবি (চারকোনা)</p>${DEPS.flatMap(d => subsFor(d[0]).filter(c => gs.some(g => { const x = (tax.p || {})[g.pid] || {}; return x.d === d[0] && x.c === c[0]; })).map(c => { const k = d[0] === 'women' && !img['women_' + c[0]] ? c[0] : d[0] + '_' + c[0]; return `<div class="space-y-1"><p class="text-[11px] font-bold">${d[1]} › ${esc(c[1])}${img[k] ? ' ✅ নতুন ছবি আছে' : ''}</p><input type="file" accept="image/*" data-ci="${esc(k)}" class="${INP}">${img[k] ? `<label class="text-[11px] flex gap-1"><input type="checkbox" data-ct="${esc(k)}"${img[k + '_t'] ? ' checked' : ''}> ছবিতেই লেখা আছে</label>` : ''}</div>`; })).join('')}
+  ${Object.entries(customSubs).map(([k, v]) => `<button type="button" data-ds="${esc(k)}" class="${BTN} bg-rose-100 text-rose-700">✕ ${esc(v.n)}</button>`).join(' ')}`;
+  el.querySelectorAll('[data-ds]').forEach(b => b.onclick = () => { if (confirm('এই সাব-ট্যাব মুছবেন?')) taxRef().update({['subs.' + b.dataset.ds]: firebase.firestore.FieldValue.delete()}).then(paintTax, taxFail); });
+  el.querySelectorAll('select[data-k]').forEach(s => s.onchange = () => taxRef().set({p: {[s.closest('[data-pid]').dataset.pid]: {[s.dataset.k]: s.value}}}, {merge: true}).then(() => { toast('সেভ হয়েছে', 'success'); paintTax(); }, taxFail));
   el.querySelectorAll('[data-col]').forEach(i => i.onchange = () => taxRef().set({col: {[i.dataset.col]: i.value}}, {merge: true}).then(() => toast('সেভ হয়েছে', 'success'), taxFail));
   const saveImg = patch => db.doc('catalog/catimg').set(patch, {merge: true}).then(paintTax, taxFail);
   el.querySelectorAll('[data-ct]').forEach(i => i.onchange = () => saveImg({[i.dataset.ct + '_t']: i.checked}));
