@@ -20,7 +20,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <!-- PWA: install as app on Android/iOS -->
     <link rel="manifest" href="manifest.json">
-    <meta name="theme-color" content="#0f172a">
+    <meta name="theme-color" content="#fdebd0">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="সমীকরণ">
@@ -159,6 +159,25 @@
             .no-print { display: none !important; }
         }
     </style>
+<style id="somi-light-header">
+/* Logo-friendly header: warm cream background so the dark-navy logo letters stand out */
+.brand-header{background:radial-gradient(circle at 10% 0%,rgba(234,122,26,.16),transparent 45%),radial-gradient(circle at 92% 100%,rgba(13,148,136,.14),transparent 45%),linear-gradient(135deg,#fffaf0 0%,#fdebd0 55%,#fff6e6 100%) !important;color:#1e293b !important}
+.brand-header .nav-btn:not(.active){color:#334155 !important}
+.brand-header .nav-btn:not(.active):hover{background:rgba(31,42,68,.09) !important;color:#0f172a !important}
+.brand-header .nav-btn.active{background:#1f2a44 !important;color:#fff !important}
+.brand-header .brand-tagline{color:#b45309 !important;animation:none !important}
+.brand-header .brand-tagline::before,.brand-header .brand-tagline::after{background:linear-gradient(90deg,transparent,#ea7a1a) !important;animation:none !important;box-shadow:none !important}
+.brand-header .text-slate-400{color:#64748b !important}
+.brand-header .text-amber-400{color:#d97706 !important}
+.brand-header label.ring-2{--tw-ring-color:#fff7ed !important}
+#somi-clock{background:rgba(255,255,255,.75) !important;border-color:rgba(234,122,26,.5) !important}
+#somi-clock-time{color:#c2410c !important}
+#somi-clock-date{color:#475569 !important}
+#user-chip,#user-chip .text-slate-300,#user-chip .text-slate-200{color:#334155 !important}
+#user-chip .bg-white\/10{background:rgba(31,42,68,.09) !important}
+#user-chip .text-slate-100{color:#1e293b !important}
+#user-chip button.bg-white\/10:hover{background:rgba(31,42,68,.16) !important}
+</style>
 </head>
 <body class="text-slate-800 antialiased min-h-screen flex flex-col">
 
@@ -173,7 +192,7 @@
                     <div class="flex items-center gap-3">
                         <div class="min-w-0">
                             <div class="relative inline-block">
-                                <img id="header-brand-logo" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" onerror="this.style.display='none'; document.getElementById('header-logo-fallback').classList.remove('hidden');" alt="সমীকরণ" class="h-12 sm:h-16 w-auto block object-contain" style="filter:drop-shadow(0 0 6px rgba(251,191,36,.5))">
+                                <img id="header-brand-logo" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" onerror="this.style.display='none'; document.getElementById('header-logo-fallback').classList.remove('hidden');" alt="সমীকরণ" class="h-12 sm:h-16 w-auto block object-contain" style="filter:drop-shadow(0 1px 2px rgba(15,23,42,.28))">
                                 <div id="header-logo-fallback" class="hidden"><span class="brand-name text-2xl sm:text-3xl">সমীকরণ</span></div>
                                 <label title="লোগো পরিবর্তন করুন" class="absolute top-0 -right-7 w-6 h-6 rounded-full bg-indigo-600 text-white text-[10px] flex items-center justify-center cursor-pointer shadow-lg hover:bg-indigo-500 ring-2 ring-slate-900">
                                     <i class="fa-solid fa-camera"></i>
@@ -3065,7 +3084,7 @@ const reqs=()=>appState.userRequests||(appState.userRequests=[]);
 const PW=(id,ph,k)=>`<input id="${id}" type="password" placeholder="${ph}" class="${INP}" ${k?`onkeydown="if(event.key==='Enter')${k}"`:''}>`;
 function ov(h){let o=document.getElementById('login-overlay');if(!o){o=document.createElement('div');o.id='login-overlay';o.className='fixed inset-0 z-[100] bg-slate-900/95 flex items-center justify-center p-4';document.body.appendChild(o)}o.classList.remove('hidden');o.innerHTML='<div class="bg-white rounded-2xl p-6 w-full max-w-sm space-y-3 shadow-2xl">'+h+'</div>';}
 const msgH=(m,ok)=>m?`<p class="text-xs font-semibold ${ok?'text-emerald-600':'text-rose-600'}">${esc(m)}</p>`:'';
-function showLogin(msg,ok){ensure();ov(`<div style="margin:-24px -24px 14px;padding:18px 20px;background:linear-gradient(135deg,#0f172a,#1e1b4b 60%,#312e81);display:flex;align-items:center;gap:14px;border-bottom:3px solid #f59e0b"><div style="display:flex;flex-direction:column;align-items:center;gap:6px;width:100%"><img src="${window.somiLogoSrc?somiLogoSrc():''}" style="height:64px;width:auto;max-width:100%;display:block;object-fit:contain;filter:drop-shadow(0 0 6px rgba(251,191,36,.55))" alt="সমীকরণ"><div style="font-size:9px;letter-spacing:.22em;color:#fcd34d;font-weight:700;text-shadow:0 0 8px rgba(252,211,77,.7)">THE EQUATION OF MODERN WEAR</div></div></div><p class="text-center text-xs font-bold text-slate-500">লগইন করুন</p><input id="lg-name" placeholder="ইউজার নেম" autocomplete="username" class="${INP}">${PW('lg-pin','পাসওয়ার্ড','somiLogin()')}<button onclick="somiLogin()" class="${BTN}">লগইন করুন</button><button onclick="showForgot()" class="w-full text-sm underline text-slate-600">পাসওয়ার্ড ভুলে গেছেন?</button><button onclick="showReq()" class="w-full text-sm underline text-indigo-600">নতুন ইউজার? অ্যাকাউন্টের রিকোয়েস্ট করুন</button>${msgH(msg,ok)}<p class="text-[11px] text-slate-400 text-center">প্রথমবার: ইউজার নেম <b>Admin</b>, পাসওয়ার্ড <b>1234</b></p>`);}
+function showLogin(msg,ok){ensure();ov(`<div style="margin:-24px -24px 14px;padding:18px 20px;background:linear-gradient(135deg,#fffaf0,#fdebd0 60%,#fff6e6);display:flex;align-items:center;gap:14px;border-bottom:3px solid #ea7a1a"><div style="display:flex;flex-direction:column;align-items:center;gap:6px;width:100%"><img src="${window.somiLogoSrc?somiLogoSrc():''}" style="height:64px;width:auto;max-width:100%;display:block;object-fit:contain;filter:drop-shadow(0 1px 2px rgba(15,23,42,.28))" alt="সমীকরণ"><div style="font-size:9px;letter-spacing:.22em;color:#b45309;font-weight:700">THE EQUATION OF MODERN WEAR</div></div></div><p class="text-center text-xs font-bold text-slate-500">লগইন করুন</p><input id="lg-name" placeholder="ইউজার নেম" autocomplete="username" class="${INP}">${PW('lg-pin','পাসওয়ার্ড','somiLogin()')}<button onclick="somiLogin()" class="${BTN}">লগইন করুন</button><button onclick="showForgot()" class="w-full text-sm underline text-slate-600">পাসওয়ার্ড ভুলে গেছেন?</button><button onclick="showReq()" class="w-full text-sm underline text-indigo-600">নতুন ইউজার? অ্যাকাউন্টের রিকোয়েস্ট করুন</button>${msgH(msg,ok)}<p class="text-[11px] text-slate-400 text-center">প্রথমবার: ইউজার নেম <b>Admin</b>, পাসওয়ার্ড <b>1234</b></p>`);}
 window.showLogin=showLogin;
 window.showReq=function(msg){ov(`<h2 class="text-lg font-bold text-center">নতুন অ্যাকাউন্টের রিকোয়েস্ট</h2><input id="rq-name" placeholder="ইউজার নেম" class="${INP}"><input id="rq-mob" type="tel" placeholder="মোবাইল নম্বর (01XXXXXXXXX)" class="${INP}">${PW('rq-pw','পাসওয়ার্ড (কমপক্ষে ৪ অক্ষর)')}${PW('rq-pw2','পাসওয়ার্ড আবার','somiReq()')}<button onclick="somiReq()" class="${BTN}">রিকোয়েস্ট পাঠান</button><button onclick="showLogin()" class="w-full text-sm underline text-slate-500">← লগইনে ফিরুন</button>${msgH(msg)}<p class="text-[11px] text-slate-400 text-center">অ্যাডমিন অনুমোদন করলে তবেই লগইন করতে পারবেন।</p>`);};
 window.somiReq=function(){const g=id=>document.getElementById(id).value.trim(),n=g('rq-name'),m=g('rq-mob').replace(/[\s-]/g,''),p=document.getElementById('rq-pw').value,p2=document.getElementById('rq-pw2').value,L=n.toLowerCase();
@@ -3274,7 +3293,7 @@ function gateMsg(){try{if(me.role==='admin')return '';const m=window.somiMemberO
 function go(){if(ready.m&&ready.s&&!started){const gm=gateMsg();if(gm){started=true;try{sessionStorage.setItem('somi_loginmsg',gm)}catch(e){}unsub.forEach(f=>f());auth.signOut().then(()=>location.reload());return}started=true;hide();unlock();__somi.set(me);const pl=document.createElement('div');pl.className='fixed bottom-4 left-4 z-50 bg-slate-900 text-white rounded-full pl-3 pr-1 py-1 text-xs flex items-center gap-2 shadow-lg';pl.innerHTML='<span>'+String(me.name).replace(/</g,'&lt;')+' · '+(me.role==='admin'?'Admin':'User')+'</span><button onclick="somiLogout()" class="bg-rose-500 rounded-full px-3 py-1 font-bold">লগআউট / ইউজার বদল</button>';/* bottom-left user pill removed: logout is in the header */if(missing)push();rerender();social();try{pwCheck()}catch(e){console.error(e)}}}
 
 /* ---- auth ---- */
-function loginUI(msg){try{if(!msg){msg=sessionStorage.getItem('somi_loginmsg')||'';sessionStorage.removeItem('somi_loginmsg')}}catch(e){}ov(`<div style="margin:-24px -24px 14px;padding:18px 20px;background:linear-gradient(135deg,#0f172a,#1e1b4b 60%,#312e81);display:flex;align-items:center;gap:14px;border-bottom:3px solid #f59e0b"><div style="display:flex;flex-direction:column;align-items:center;gap:6px;width:100%"><img src="${window.somiLogoSrc?somiLogoSrc():''}" style="height:64px;width:auto;max-width:100%;display:block;object-fit:contain;filter:drop-shadow(0 0 6px rgba(251,191,36,.55))" alt="সমীকরণ"><div style="font-size:9px;letter-spacing:.22em;color:#fcd34d;font-weight:700;text-shadow:0 0 8px rgba(252,211,77,.7)">THE EQUATION OF MODERN WEAR</div></div></div><p class="text-center text-xs font-bold text-slate-500">লগইন করুন</p><input id="fb-em" type="text" autocapitalize="none" autocomplete="username" placeholder="ইউজার নেম" class="${INP}"><input id="fb-pw" type="password" placeholder="পাসওয়ার্ড" class="${INP}" onkeydown="if(event.key==='Enter')fbLogin()"><button class="${BTN}" onclick="fbLogin()">লগইন করুন</button><button class="w-full text-xs underline text-slate-600" onclick="fbReset()">পাসওয়ার্ড ভুলে গেছেন?</button><button class="w-full text-[11px] text-slate-400 underline" onclick="localStorage.removeItem('somi_fbcfg');location.reload()">Firebase কনফিগ বদলান</button><p class="text-xs text-rose-600">${msg||''}</p>`)}
+function loginUI(msg){try{if(!msg){msg=sessionStorage.getItem('somi_loginmsg')||'';sessionStorage.removeItem('somi_loginmsg')}}catch(e){}ov(`<div style="margin:-24px -24px 14px;padding:18px 20px;background:linear-gradient(135deg,#fffaf0,#fdebd0 60%,#fff6e6);display:flex;align-items:center;gap:14px;border-bottom:3px solid #ea7a1a"><div style="display:flex;flex-direction:column;align-items:center;gap:6px;width:100%"><img src="${window.somiLogoSrc?somiLogoSrc():''}" style="height:64px;width:auto;max-width:100%;display:block;object-fit:contain;filter:drop-shadow(0 1px 2px rgba(15,23,42,.28))" alt="সমীকরণ"><div style="font-size:9px;letter-spacing:.22em;color:#b45309;font-weight:700">THE EQUATION OF MODERN WEAR</div></div></div><p class="text-center text-xs font-bold text-slate-500">লগইন করুন</p><input id="fb-em" type="text" autocapitalize="none" autocomplete="username" placeholder="ইউজার নেম" class="${INP}"><input id="fb-pw" type="password" placeholder="পাসওয়ার্ড" class="${INP}" onkeydown="if(event.key==='Enter')fbLogin()"><button class="${BTN}" onclick="fbLogin()">লগইন করুন</button><button class="w-full text-xs underline text-slate-600" onclick="fbReset()">পাসওয়ার্ড ভুলে গেছেন?</button><button class="w-full text-[11px] text-slate-400 underline" onclick="localStorage.removeItem('somi_fbcfg');location.reload()">Firebase কনফিগ বদলান</button><p class="text-xs text-rose-600">${msg||''}</p>`)}
 let pickHits=[],pickPw='';
 window.fbBack=()=>loginUI();
 window.fbPick=async k=>{const h=pickHits[k];if(!h)return;try{await auth.signInWithEmailAndPassword(h.em,pickPw)}catch(e){loginUI('লগইন হয়নি: '+(e.code||e.message))}};

@@ -21,7 +21,7 @@
 <meta name="twitter:title" content="সমীকরণ — অনলাইন শপ">
 <meta name="twitter:description" content="পছন্দের পণ্য বেছে নিন, ক্যাশ অন ডেলিভারিতে অর্ডার করুন।">
 <meta name="twitter:image" content="https://somikoronpos.github.io/Somikoron/shop-cover.jpg">
-<meta name="theme-color" content="#0f172a">
+<meta name="theme-color" content="#fdebd0">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="mobile-web-app-capable" content="yes">
@@ -42,7 +42,7 @@ header{background:linear-gradient(135deg,#0f172a,#1e1b4b 60%,#312e81);border-bot
 .logo{height:38px;width:38px;border-radius:10px;background:#fffbeb;border:2px solid var(--gold);object-fit:cover;flex:none}
 .brand{font-family:'Noto Serif Bengali',serif;font-weight:800;font-size:18px;color:#fbbf24;line-height:1}
 .wmw{display:flex;flex-direction:column;align-items:center;min-width:0}
-.wm{height:46px;width:auto;max-width:100%;display:block;object-fit:contain;filter:drop-shadow(0 0 5px rgba(251,191,36,.5))}
+.wm{height:46px;width:auto;max-width:100%;display:block;object-fit:contain;filter:drop-shadow(0 1px 2px rgba(15,23,42,.28))}
 .srq{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .hd .sp{flex:1}
 .hbtn{background:rgba(255,255,255,.12);color:#fff;border-radius:10px;padding:7px 11px;font-size:13px;font-weight:600;white-space:nowrap}
@@ -256,7 +256,7 @@ document.addEventListener('DOMContentLoaded',function(){
   if(t){
    var col=document.createElement('div');col.style.cssText='display:flex;flex-direction:column;align-items:flex-end;gap:5px';
    t.parentNode.insertBefore(col,t);col.appendChild(t);
-   var lb=btn(lang==='en'?'বাংলা':'English',lang==='en'?'bn':'en','padding:3px 10px;border:1px solid #fbbf24;border-radius:999px;background:transparent;color:#fde68a;font:600 12px sans-serif;cursor:pointer');
+   var lb=btn(lang==='en'?'বাংলা':'English',lang==='en'?'bn':'en','padding:3px 10px;border:1px solid #ea7a1a;border-radius:999px;background:transparent;color:#9a3412;font:600 12px sans-serif;cursor:pointer');
    lb.setAttribute('data-noi18n','');var cb=document.querySelector('header .cartb');if(cb){var rw=document.createElement('div');rw.style.cssText='display:flex;align-items:center;gap:6px';rw.appendChild(cb);rw.appendChild(lb);col.appendChild(rw);}else{col.appendChild(lb);}
   }
   return;
@@ -264,6 +264,16 @@ document.addEventListener('DOMContentLoaded',function(){
  document.body.appendChild(w)});
 })();
 </script>
+<style id="somi-light-header">
+/* Logo-friendly header: warm cream background so the dark-navy logo letters stand out */
+header{background:radial-gradient(circle at 10% 0%,rgba(234,122,26,.16),transparent 45%),radial-gradient(circle at 92% 100%,rgba(13,148,136,.14),transparent 45%),linear-gradient(135deg,#fffaf0 0%,#fdebd0 55%,#fff6e6 100%) !important;color:#1e293b !important}
+header .hbtn,header .hmb{background:rgba(31,42,68,.09) !important;color:#1e293b !important}
+header .tag{color:#b45309 !important;animation:none !important}
+header .cartb i{box-shadow:0 0 0 2px #fdebd0 !important}
+#drw .dh{background:linear-gradient(135deg,#fffaf0,#fdebd0 60%,#fff6e6) !important;color:#1e293b !important;border-bottom:3px solid #ea7a1a}
+#drw .dh2{color:#b45309 !important}
+#drw .dx{background:rgba(31,42,68,.1) !important;color:#1e293b !important}
+</style>
 </head>
 <body>
 <noscript><p style="padding:30px;text-align:center">অর্ডার করতে JavaScript চালু করুন।</p></noscript>
@@ -791,7 +801,7 @@ var deepP = (new URLSearchParams(location.search).get('p') || '');
 var drwDep = '';
 function drawerHtml() {
   var deps = DEPS.filter(function (d) { return used(d[0]); }), lgE = $('logo'), lg = (lgE && lgE.getAttribute('src') && lgE.style.display !== 'none') ? lgE.getAttribute('src') : '';
-  var h = '<div class="dbg" onclick="somiDrawer(false)"></div><div class="dpn"><div class="dh"><div style="display:flex;align-items:center;gap:12px;min-width:0">' + (lg ? '<img src="' + esc(lg) + '" alt="সমীকরণ" style="height:44px;width:auto;max-width:100%;display:block;object-fit:contain;filter:drop-shadow(0 0 5px rgba(251,191,36,.5))">' : '<div class="dh2">' + esc(($('brand') || {}).textContent || 'সমীকরণ') + '</div>') + '</div><button class="dx" type="button" onclick="somiDrawer(false)">✕</button></div>';
+  var h = '<div class="dbg" onclick="somiDrawer(false)"></div><div class="dpn"><div class="dh"><div style="display:flex;align-items:center;gap:12px;min-width:0">' + (lg ? '<img src="' + esc(lg) + '" alt="সমীকরণ" style="height:44px;width:auto;max-width:100%;display:block;object-fit:contain;filter:drop-shadow(0 1px 2px rgba(15,23,42,.28))">' : '<div class="dh2">' + esc(($('brand') || {}).textContent || 'সমীকরণ') + '</div>') + '</div><button class="dx" type="button" onclick="somiDrawer(false)">✕</button></div>';
   h += '<button class="di main" type="button" onclick="somiDGo(\'home\')"><span>' + LL('হোম', 'Home') + '</span><span>🏠</span></button>';
   h += '<button class="di main" type="button" onclick="somiDGo(\'trend\')"><span>' + LL('ট্রেন্ডিং', 'Trending') + '</span><span>🔥</span></button>';
   if (deps.length) {
