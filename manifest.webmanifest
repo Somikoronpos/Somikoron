@@ -1,0 +1,27 @@
+{
+  "id": "./shop.html",
+  "name": "সমীকরণ — অনলাইন শপ",
+  "short_name": "সমীকরণ",
+  "description": "পছন্দের পণ্য বেছে নিন, ক্যাশ অন ডেলিভারিতে অর্ডার করুন।",
+  "start_url": "./shop.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "lang": "bn",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

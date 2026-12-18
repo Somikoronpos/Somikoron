@@ -1,8 +1,12 @@
-const C='somi-v1';
-self.addEventListener('install',e=>self.skipWaiting());
-self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
-self.addEventListener('fetch',e=>{
-  const r=e.request;if(r.method!=='GET')return;const u=new URL(r.url);
-  if(/(firestore|identitytoolkit|securetoken|firebaseinstallations)\.googleapis\.com|firebaseio\.com/.test(u.host))return;
-  e.respondWith(fetch(r).then(res=>{if(res&&(res.ok||res.type==='opaque')){const cp=res.clone();caches.open(C).then(c=>c.put(r,cp))}return res}).catch(()=>caches.match(r).then(m=>m||(r.mode==='navigate'?caches.match('index.html'):undefined))));
+/* সমীকরণ শপ — সার্ভিস ওয়ার্কার: শুধু shop.html ও আইকন নেয়; নেটওয়ার্ক আগে, না থাকলে সংরক্ষিত কপি */
+var C = 'somi-shop-v1';
+self.addEventListener('install', function () { self.skipWaiting(); });
+self.addEventListener('activate', function (e) {
+  e.waitUntil(caches.keys().then(function (k) { return Promise.all(k.filter(function (x) { return x !== C; }).map(function (x) { return caches.delete(x); })); }).then(function () { return self.clients.claim(); }));
+});
+self.addEventListener('fetch', function (e) {
+  var r = e.request, u = new URL(r.url);
+  if (r.method !== 'GET' || u.origin !== location.origin) return;
+  if (!/(shop\.html|icon-\d+\.png|manifest\.webmanifest)$/.test(u.pathname)) return;
+  e.respondWith(fetch(r).then(function (res) { var c = res.clone(); caches.open(C).then(function (ch) { ch.put(r, c); }); return res; }).catch(function () { return caches.match(r); }));
 });
