@@ -178,7 +178,7 @@
 #user-chip .bg-white\/10{background:rgba(31,42,68,.09) !important}
 #user-chip .text-slate-100{color:#1e293b !important}
 #user-chip button.bg-white\/10:hover{background:rgba(31,42,68,.16) !important}
-#user-chip>span:first-child{font-weight:600 !important;color:#0f172a !important;background:rgba(255,255,255,.85) !important}
+#user-chip>span:first-child{font-weight:600 !important}
 </style>
 </head>
 <body class="text-slate-800 antialiased min-h-screen flex flex-col">
@@ -4428,6 +4428,17 @@ function logFiltered() {
     return (appState.entryLog || []).slice().reverse().filter(e => (!elf.user || e.user === elf.user) && (!elf.action || e.action === elf.action) && (!elf.coll || e.coll === elf.coll) && (!elf.from || e.ts.slice(0, 10) >= elf.from) && (!elf.to || e.ts.slice(0, 10) <= elf.to) &&
         (!q || (e.ref + ' ' + e.label + ' ' + e.user + ' ' + (e.changes || []).map(c => c.f + c.a + c.b).join(' ')).toLowerCase().includes(q)));
 }
+const elSel = new Set();
+function elSelUi() { const c = $('el-selcnt'); if (c) c.textContent = toBn(elSel.size); const b = $('el-delbtn'); if (b) b.disabled = !elSel.size; }
+window.elTick = (id, on) => { if (on) elSel.add(id); else elSel.delete(id); elSelUi(); };
+window.elTickAll = on => { logFiltered().slice(0, elf.n).forEach(e => { if (on) elSel.add(e.id); else elSel.delete(e.id); }); renderAdmin(); };
+window.elTickNone = () => { elSel.clear(); renderAdmin(); };
+window.elDelSel = () => {
+    if (!isAdmin()) { toast('শুধু Admin মুছতে পারবে', 'warning'); return; }
+    if (!elSel.size) return;
+    if (!confirm(toBn(elSel.size) + 'টি এন্ট্রি লগ থেকে মুছবেন? (শুধু লগ মুছবে — স্টক, বিক্রি, ফান্ড কিছুই মুছবে না)')) return;
+    const ids = new Set(elSel); appState.entryLog = (appState.entryLog || []).filter(e => !ids.has(e.id)); elSel.clear(); saveState(); renderAdmin(); toast('সিলেক্ট করা এন্ট্রি লগ থেকে মুছে গেছে', 'success');
+};
 window.elSet = (k, v) => { elf[k] = v; if (k !== 'n') elf.n = 100; renderAdmin(); };
 window.elMore = () => { elf.n += 100; renderAdmin(); };
 window.elReset = () => { Object.assign(elf, { user: '', action: '', coll: '', from: '', to: '', q: '', n: 100 }); renderAdmin(); };
@@ -4449,10 +4460,11 @@ function logCard() {
     const all = appState.entryLog || [], users = [...new Set(all.map(e => e.user))].sort(), f = logFiltered(), shown = f.slice(0, elf.n);
     const sel = (k, opts, ph) => `<select onchange="elSet('${k}',this.value)" class="${IN}"><option value="">${ph}</option>${opts.map(([v, l]) => `<option value="${esc(v)}" ${elf[k] === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
     const rows = shown.map(e => { const a = AL[e.action] || [e.action, 'bg-slate-100'], sm = (e.changes || []).slice(0, 3).map(c => `${esc(c.f)}: ${esc(c.a) || '—'} → <b>${esc(c.b) || '—'}</b>`).join('; ') + ((e.changes || []).length > 3 ? ' …' : '');
-        return `<tr class="border-t"><td class="${TD} whitespace-nowrap">${tm(e.ts)}</td><td class="${TD} font-bold whitespace-nowrap">${esc(e.user)}</td><td class="${TD}"><span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${a[1]}">${a[0]}</span></td><td class="${TD} whitespace-nowrap">${esc(e.label)}</td><td class="${TD}">${esc(e.ref)}</td><td class="${TD} text-slate-500">${sm}</td><td class="${TD}"><button onclick="elView('${e.id}')" class="border border-slate-300 px-2 py-1 rounded-lg text-[11px] font-bold">বিস্তারিত</button></td></tr>`; }).join('');
+        return `<tr class="border-t"><td class="${TD}"><input type="checkbox" ${elSel.has(e.id) ? 'checked' : ''} onchange="elTick('${e.id}',this.checked)" class="w-4 h-4 accent-rose-600"></td><td class="${TD} whitespace-nowrap">${tm(e.ts)}</td><td class="${TD} font-bold whitespace-nowrap">${esc(e.user)}</td><td class="${TD}"><span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${a[1]}">${a[0]}</span></td><td class="${TD} whitespace-nowrap">${esc(e.label)}</td><td class="${TD}">${esc(e.ref)}</td><td class="${TD} text-slate-500">${sm}</td><td class="${TD}"><button onclick="elView('${e.id}')" class="border border-slate-300 px-2 py-1 rounded-lg text-[11px] font-bold">বিস্তারিত</button></td></tr>`; }).join('');
     return `<div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden"><div class="px-5 py-3 bg-slate-50 border-b border-slate-100 font-bold text-sm text-slate-800 flex flex-wrap items-center justify-between gap-2"><span>এন্ট্রি লগ <span class="font-normal text-xs text-slate-500">(কে কখন কী যোগ/এডিট/মুছেছে — মোট ${toBn(all.length)}টি)</span></span><button onclick="elExcel()" class="border border-slate-300 px-3 py-1.5 rounded-lg text-xs font-bold">Excel ডাউনলোড</button></div><div class="p-4 space-y-3">
       <div class="flex flex-wrap items-center gap-2">${sel('user', users.map(u => [u, u]), 'সব ইউজার')}${sel('action', [['add', 'যোগ'], ['edit', 'এডিট'], ['del', 'মুছে ফেলা']], 'সব কাজ')}${sel('coll', COLL.map(c => [c[0], c[2]]), 'সব বিভাগ')}<input type="date" value="${elf.from}" onchange="elSet('from',this.value)" class="${IN}"><span class="text-xs">থেকে</span><input type="date" value="${elf.to}" onchange="elSet('to',this.value)" class="${IN}"><input type="text" value="${esc(elf.q)}" placeholder="খুঁজুন…" onchange="elSet('q',this.value)" class="${IN} w-32"><button onclick="elReset()" class="text-xs underline">রিসেট</button></div>
-      ${rows ? `<div class="overflow-x-auto"><table class="w-full text-xs"><tr class="bg-slate-50 font-bold text-slate-600"><th class="${TH}">সময়</th><th class="${TH}">ইউজার</th><th class="${TH}">কাজ</th><th class="${TH}">বিভাগ</th><th class="${TH}">কী</th><th class="${TH}">পরিবর্তন</th><th class="${TH}"></th></tr>${rows}</table></div>${f.length > shown.length ? `<button onclick="elMore()" class="${BTN}">আরও দেখান (${toBn(f.length - shown.length)}টি বাকি)</button>` : ''}` : '<p class="text-sm text-slate-400">কোনো এন্ট্রি নেই</p>'}
+      <div class="flex flex-wrap items-center gap-2 text-xs"><span>✔ সিলেক্ট: <b id="el-selcnt">${toBn(elSel.size)}</b>টি</span><button id="el-delbtn" onclick="elDelSel()" ${elSel.size ? '' : 'disabled'} class="border border-rose-400 text-rose-600 px-3 py-1.5 rounded-lg text-xs font-bold disabled:opacity-40">🗑 সিলেক্ট করা মুছুন</button><button onclick="elTickNone()" class="underline">সিলেকশন বাতিল</button><span class="text-[11px] text-slate-500">বাম পাশের টিক দিয়ে যেগুলো মুছতে চান বাছুন</span></div>
+      ${rows ? `<div class="overflow-x-auto"><table class="w-full text-xs"><tr class="bg-slate-50 font-bold text-slate-600"><th class="${TH}"><input type="checkbox" title="সবগুলো সিলেক্ট" ${shown.length && shown.every(e => elSel.has(e.id)) ? 'checked' : ''} onchange="elTickAll(this.checked)" class="w-4 h-4 accent-rose-600"></th><th class="${TH}">সময়</th><th class="${TH}">ইউজার</th><th class="${TH}">কাজ</th><th class="${TH}">বিভাগ</th><th class="${TH}">কী</th><th class="${TH}">পরিবর্তন</th><th class="${TH}"></th></tr>${rows}</table></div>${f.length > shown.length ? `<button onclick="elMore()" class="${BTN}">আরও দেখান (${toBn(f.length - shown.length)}টি বাকি)</button>` : ''}` : '<p class="text-sm text-slate-400">কোনো এন্ট্রি নেই</p>'}
       <p class="text-[11px] text-slate-500">স্টক আইটেমের পিস (বিক্রির কারণে কমা) আলাদা করে লগ হয় না। সর্বশেষ ২৫০০টি এন্ট্রি রাখা হয়।</p></div></div>`;
 }
 
