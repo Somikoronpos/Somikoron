@@ -909,7 +909,7 @@ function calc(lines, loc) {
   lines.forEach(function (l) { pcs += l.qty; sub += l.qty * l.price; });
   if (pcs > 0) {
     if (loc === 'ctg_city') {
-      if (pcs >= d.megaMinPcs) { combo = d.megaDiscount; ship = 0; }
+      if (d.megaOn !== false && pcs >= d.megaMinPcs) { combo = d.megaDiscount; ship = 0; }
       else if (d.comboFreeOn !== false && pcs >= d.comboFreeMinPcs) ship = 0;
       else ship = shop().fd ? 0 : d.ctgCityCharge;
     } else if (loc === 'ctg_outside') ship = d.ctgOutsideCharge;
@@ -1825,7 +1825,7 @@ function progHtml(c) {
   var d = ds(); if (form.loc !== 'ctg_city' || c.pcs <= 0) return '';
   if (shop().fd) return '<div class="tip g">🚚 ' + LL('চট্টগ্রাম সিটিতে সব পণ্যে ডেলিভারি ফ্রি!', 'Free delivery on everything in Chattogram city!') + '</div>';
   if (shop().fdp === false) return '';
-  var fr = d.comboFreeOn === false ? 0 : (+d.comboFreeMinPcs || 0), mg = +d.megaMinPcs || 0;
+  var fr = d.comboFreeOn === false ? 0 : (+d.comboFreeMinPcs || 0), mg = d.megaOn === false ? 0 : (+d.megaMinPcs || 0);
   if (mg && c.pcs >= mg) return '<div class="tip g">🎁 ' + LL('মেগা কম্বো! ', 'Mega combo! ') + money(d.megaDiscount) + LL(' ছাড় + ডেলিভারি ফ্রি', ' off + free delivery') + '</div>';
   if (!fr) return '';
   var free = c.pcs >= fr, goal = free ? mg : fr;

@@ -645,8 +645,8 @@
                     <div id="ds-rules-preview" class="text-xs text-slate-700 bg-amber-50 border border-amber-200 rounded-xl p-3 space-y-1"></div>
                     <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
                         <div><label class="block text-[11px] font-bold text-slate-600 mb-1">সিটির ভিতরে চার্জ (৳)</label><input type="number" min="0" id="ds-ctg-city" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm font-bold"></div>
-                        <div><label class="flex items-center gap-1.5 text-[11px] font-bold text-emerald-700 mb-1 cursor-pointer"><input type="checkbox" id="ds-free-on"> ✅ পিস দিয়ে ফ্রি ডেলিভারি চালু (টিক না দিলে ফ্রি হবে না)</label><label class="block text-[11px] font-bold text-slate-600 mb-1">ফ্রি ডেলিভারি — কমপক্ষে পিস</label><input type="number" min="1" id="ds-free-min" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm font-bold"></div>
-                        <div><label class="block text-[11px] font-bold text-slate-600 mb-1">মেগা কম্বো — কমপক্ষে পিস</label><input type="number" min="1" id="ds-mega-min" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm font-bold"></div>
+                        <div><label class="block text-[11px] font-bold text-slate-600 mb-1">ফ্রি ডেলিভারি — কমপক্ষে পিস <span class="text-rose-600">(০ বা ফাঁকা = ফ্রি ডেলিভারি বন্ধ)</span></label><input type="number" min="0" id="ds-free-min" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm font-bold"></div>
+                        <div><label class="block text-[11px] font-bold text-slate-600 mb-1">মেগা কম্বো — কমপক্ষে পিস <span class="text-rose-600">(০ বা ফাঁকা = মেগা কম্বো বন্ধ)</span></label><input type="number" min="0" id="ds-mega-min" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm font-bold"></div>
                         <div><label class="block text-[11px] font-bold text-slate-600 mb-1">মেগা কম্বো ডিসকাউন্ট (৳)</label><input type="number" min="0" id="ds-mega-disc" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm font-bold"></div>
                         <div><label class="block text-[11px] font-bold text-slate-600 mb-1">সিটির বাইরে (জেলা) চার্জ (৳)</label><input type="number" min="0" id="ds-ctg-outside" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm font-bold"></div>
                         <div><label class="block text-[11px] font-bold text-slate-600 mb-1">অন্যান্য জেলা চার্জ (৳)</label><input type="number" min="0" id="ds-other-district" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm font-bold"></div>
@@ -1194,6 +1194,7 @@
         // Delivery charge & combo offer rules (editable from the POS tab)
         const DEFAULT_DELIVERY = {
             ctgCityCharge: 70,        // চট্টগ্রাম সিটির ভিতরে কুরিয়ার চার্জ
+            megaOn: true,            // টিক থাকলে তবেই মেগা কম্বো চলবে
             comboFreeOn: true,        // টিক থাকলে তবেই পিস দিয়ে ফ্রি ডেলিভারি চলবে
             comboFreeMinPcs: 5,       // এত পিস বা তার বেশি নিলে ডেলিভারি ফ্রি
             megaMinPcs: 10,           // এত পিস বা তার বেশি নিলে মেগা কম্বো
@@ -2280,7 +2281,7 @@
                 courierCharge = 0;
                 setAlert('font-medium bg-slate-100 text-slate-600 border-slate-200', 'fa-circle-info text-indigo-500', 'কার্টে পণ্য যোগ করলে অটো কম্বো ডিসকাউন্ট ও কুরিয়ার চার্জ হিসাব হবে।');
             } else if (location === 'ctg_city') {
-                if (totalPieces >= ds.megaMinPcs) {
+                if (ds.megaOn !== false && totalPieces >= ds.megaMinPcs) {
                     comboDiscount = ds.megaDiscount;
                     courierCharge = 0;
                     promoNote = `${toBn(ds.megaMinPcs)}+ পিস মেগা কম্বো (চট্টগ্রাম সিটি): ৳${toBn(ds.megaDiscount)} ছাড় + কুরিয়ার ফ্রি!`;
@@ -2331,6 +2332,7 @@
             set('ds-free-min', ds.comboFreeMinPcs);
             const fo = document.getElementById('ds-free-on'); if (fo) fo.checked = ds.comboFreeOn !== false;
             set('ds-mega-min', ds.megaMinPcs);
+            const mo = document.getElementById('ds-mega-on'); if (mo) mo.checked = ds.megaOn !== false;
             set('ds-mega-disc', ds.megaDiscount);
             set('ds-ctg-outside', ds.ctgOutsideCharge);
             set('ds-other-district', ds.otherDistrictCharge);
@@ -2340,7 +2342,7 @@
             if (prev) {
                 const midTo = Math.max(ds.comboFreeMinPcs, ds.megaMinPcs - 1);
                 prev.innerHTML = `
-                    <p><b>চট্টগ্রাম সিটির ভিতরে:</b> কুরিয়ার চার্জ ৳${toBn(ds.ctgCityCharge)}। ${ds.comboFreeOn !== false ? `তবে ${toBn(ds.comboFreeMinPcs)}-${toBn(midTo)} পিস নিলে ডেলিভারি ফ্রি, এবং` : 'পিস দিয়ে ফ্রি ডেলিভারি বন্ধ আছে, তবে'} ${toBn(ds.megaMinPcs)}+ পিস নিলে ৳${toBn(ds.megaDiscount)} ডিসকাউন্ট + ফ্রি ডেলিভারি!</p>
+                    <p><b>চট্টগ্রাম সিটির ভিতরে:</b> কুরিয়ার চার্জ ৳${toBn(ds.ctgCityCharge)}। ${ds.comboFreeOn !== false ? `তবে ${toBn(ds.comboFreeMinPcs)}-${toBn(midTo)} পিস নিলে ডেলিভারি ফ্রি, এবং` : 'পিস দিয়ে ফ্রি ডেলিভারি বন্ধ আছে, তবে'} ${ds.megaOn !== false ? `${toBn(ds.megaMinPcs)}+ পিস নিলে ৳${toBn(ds.megaDiscount)} ডিসকাউন্ট + ফ্রি ডেলিভারি!` : 'মেগা কম্বো বন্ধ আছে।'}</p>
                     <p><b>চট্টগ্রাম সিটির বাইরে (জেলা):</b> কুরিয়ার চার্জ ফিক্সড ৳${toBn(ds.ctgOutsideCharge)} (কম্বো ছাড় প্রযোজ্য নয়)।</p>
                     <p><b>অন্যান্য জেলা (ঢাকা/সারাদেশ):</b> কুরিয়ার চার্জ ফিক্সড ৳${toBn(ds.otherDistrictCharge)} (কম্বো ছাড় প্রযোজ্য নয়)।</p>
                     <p><b>সরাসরি দোকান থেকে:</b> ৳${toBn(ds.shopPickupCharge)}।</p>`;
@@ -2362,15 +2364,16 @@
             const num = id => Math.max(0, Math.round(Number(document.getElementById(id).value) || 0));
             const next = {
                 ctgCityCharge: num('ds-ctg-city'),
-                comboFreeOn: !!(document.getElementById('ds-free-on') || {}).checked,
-                comboFreeMinPcs: Math.max(1, num('ds-free-min')),
-                megaMinPcs: Math.max(1, num('ds-mega-min')),
+                comboFreeOn: num('ds-free-min') > 0,
+                comboFreeMinPcs: num('ds-free-min'),
+                megaOn: num('ds-mega-min') > 0,
+                megaMinPcs: num('ds-mega-min'),
                 megaDiscount: num('ds-mega-disc'),
                 ctgOutsideCharge: num('ds-ctg-outside'),
                 otherDistrictCharge: num('ds-other-district'),
                 shopPickupCharge: num('ds-shop')
             };
-            if (next.comboFreeOn && next.megaMinPcs < next.comboFreeMinPcs) {
+            if (next.comboFreeOn && next.megaOn && next.megaMinPcs < next.comboFreeMinPcs) {
                 showToast('মেগা কম্বোর পিস সংখ্যা ফ্রি ডেলিভারির পিস সংখ্যার চেয়ে কম হতে পারবে না', 'warning');
                 return;
             }
@@ -6741,6 +6744,7 @@ function S() {
   const s = a.shop;
   if (!s.items) s.items = {};
   if (!s.approved) s.approved = {};
+  if (!s.seen) s.seen = {};
   if (!s.cfg) s.cfg = {enabled: false, open: true, name: '', phone: '', wa: '', fb: '', note: '', hideOos: false};
   return s;
 }
@@ -6767,7 +6771,7 @@ function calcSale(lines, loc) {
   lines.forEach(l => { pcs += l.qty; sub += l.qty * l.sellPrice; });
   if (pcs > 0) {
     if (loc === 'ctg_city') {
-      if (pcs >= d.megaMinPcs) { combo = d.megaDiscount; ship = 0; }
+      if (d.megaOn !== false && pcs >= d.megaMinPcs) { combo = d.megaDiscount; ship = 0; }
       else if (d.comboFreeOn !== false && pcs >= d.comboFreeMinPcs) ship = 0;
       else ship = S().cfg.fdAll ? 0 : d.ctgCityCharge;
     } else if (loc === 'ctg_outside') ship = d.ctgOutsideCharge;
@@ -6883,27 +6887,57 @@ function soldAllOut() {
 function ratingsOut() {
   const s = S(), idMap = {}; groups().forEach(g => g.v.forEach(i => { idMap[i.id] = g.pid; }));
   const acc = {};
-  ORD.filter(o => o.rv && s.approved[o.id]).forEach(o => {
-    const seen = new Set();
-    (o.items || []).forEach(it => { const pid = idMap[it.id]; if (pid && !seen.has(pid)) { seen.add(pid); const a = acc[pid] || (acc[pid] = [0, 0]); a[0] += +o.rv.r || 0; a[1]++; } });
-  });
+  approvedRevs().forEach(o => { o.k.forEach(pid => { const a = acc[pid] || (acc[pid] = [0, 0]); a[0] += o.r; a[1]++; }); });
   const out = {}; Object.keys(acc).forEach(k => { out[k] = [Math.round(acc[k][0] / acc[k][1] * 10) / 10, acc[k][1]]; });
   return out;
 }
 function reviewsOut() {
-  const s = S(); let pc = 0;
-  return ORD.filter(o => o.rv && s.approved[o.id]).slice(0, 20).map(o => ({n: String(o.name || '').split(' ')[0].slice(0, 20), r: o.rv.r, x: String(o.rv.x || '').slice(0, 160)}));
+  return approvedRevs().slice(0, 20).map(o => ({n: o.n, r: o.r, x: o.x.slice(0, 160)}));
 }
 /* ছবিসহ পাবলিক রিভিউ — আলাদা ডকুমেন্টে (catalog/rv), কোন পণ্যের রিভিউ তা k তে */
-function reviewsDoc() {
+/* অ্যাপ্রুভ করা রিভিউ আলাদা স্থায়ী স্টোরে (catalog/ra_<অর্ডার>) জমা থাকে — অর্ডার ১৫০টির বাইরে গেলেও হারায় না */
+let ARC = {}, arcOk = false;
+function approvedRevs() {
   const s = S(), idMap = {}; groups().forEach(g => g.v.forEach(i => { idMap[i.id] = g.pid; }));
-  let bud = 700000; const l = [];
-  ORD.filter(o => o.rv && s.approved[o.id]).slice(0, 60).forEach(o => {
-    const ks = [...new Set((o.items || []).map(it => idMap[it.id]).filter(Boolean))].slice(0, 6);
-    const r = {n: String(o.name || '').split(' ')[0].slice(0, 20), r: +o.rv.r || 0, x: String(o.rv.x || '').slice(0, 300), d: +o.rv.t || +o.t || 0, k: ks};
-    if (o.rv.im && /^data:image\//.test(o.rv.im) && o.rv.im.length < bud) { r.im = o.rv.im; bud -= o.rv.im.length; }
-    l.push(r);
+  const m = {};
+  Object.keys(ARC).forEach(id => { if (s.approved[id]) m[id] = ARC[id]; });
+  ORD.filter(o => o.rv && s.approved[o.id]).forEach(o => {
+    const old = ARC[o.id] || {}, k = [...new Set((o.items || []).map(it => idMap[it.id]).filter(Boolean))].slice(0, 12);
+    m[o.id] = {id: o.id, n: String(o.name || '').split(' ')[0].slice(0, 20), r: +o.rv.r || 0, x: String(o.rv.x || '').slice(0, 300), d: +o.rv.t || +o.t || 0, k: k.length ? k : (old.k || []), im: (o.rv.im && /^data:image\//.test(o.rv.im)) ? o.rv.im : (old.im || '')};
   });
+  return Object.values(m).filter(r => r.r >= 1).sort((a, b) => b.d - a.d);
+}
+async function archiveSync() {
+  if (!db) return;
+  if (!arcOk) {
+    try {
+      const q = await db.collection('catalog').orderBy(firebase.firestore.FieldPath.documentId()).startAt('ra_').endAt('ra_\uf8ff').get();
+      ARC = {}; q.docs.forEach(d => { ARC[d.id.slice(3)] = Object.assign({id: d.id.slice(3)}, d.data()); }); arcOk = true;
+    } catch (e) { return; }
+  }
+  const s = S();
+  for (const r of approvedRevs()) {
+    if (!ARC[r.id] || (r.im && !ARC[r.id].im)) {
+      const doc = {n: r.n, r: r.r, x: r.x, d: r.d, k: r.k, im: r.im || ''};
+      try { await db.doc('catalog/ra_' + r.id).set(doc); ARC[r.id] = Object.assign({id: r.id}, doc); } catch (e) {}
+    }
+  }
+  for (const id of Object.keys(ARC)) { if (!s.approved[id]) { try { await db.doc('catalog/ra_' + id).delete(); delete ARC[id]; } catch (e) {} } }
+}
+/* অটো-অ্যাপ্রুভ: শুধু লেখা-রিভিউ, ছবি/লিংক/ফোন নম্বর ছাড়া, কমপক্ষে নির্দিষ্ট স্টার; আপনি পরে টিক তুললে আর অটো হবে না */
+function autoApprove() {
+  const s = S(), c = s.cfg; if (!c.autoRev) return;
+  const min = Math.min(5, Math.max(1, Number(c.autoMin) || 4)); let ch = false;
+  ORD.forEach(o => {
+    if (!o.rv || s.seen[o.id] || (+o.rv.t || 0) < (+c.autoFrom || 0)) return;
+    s.seen[o.id] = 1; ch = true;
+    if ((+o.rv.r || 0) >= min && !o.rv.im && !/https?:|www\.|\d{8,}/i.test(String(o.rv.x || ''))) s.approved[o.id] = true;
+  });
+  if (ch) saveState();
+}
+function reviewsDoc() {
+  let bud = 700000; const l = [];
+  approvedRevs().slice(0, 60).forEach(r => { const o = {n: r.n, r: r.r, x: r.x, d: r.d, k: r.k.slice(0, 6)}; if (r.im && r.im.length < bud) { o.im = r.im; bud -= r.im.length; } l.push(o); });
   return {l};
 }
 /* "X জন কিনেছেন" ও "যারা কিনেছে তারা আরও কিনেছে" — বিক্রির খাতা থেকে হিসাব করে শপে পাঠানো হয় */
@@ -6964,6 +6998,7 @@ async function publish(manual) {
   const s = S(); if (!s.cfg.enabled && !manual) return;
   pubBusy = true;
   try {
+    autoApprove(); await archiveSync();
     await legacyPhotoSync();
     const {prods, stock} = buildCatalog();
     const pj = JSON.stringify(prods), v = hsh(pj) + pj.length.toString(36);
@@ -7511,9 +7546,10 @@ async function walAct(a, t) {
 
 /* ---------- UI: reviews ---------- */
 function reviewsHTML() {
-  const s = S(), list = ORD.filter(o => o.rv);
-  if (!list.length) return '<p class="text-center text-slate-400 py-10 text-sm">এখনো কোনো রিভিউ আসেনি। ডেলিভারি সম্পন্ন হলে কাস্টমার ট্র্যাকিং পেজ থেকে রিভিউ দিতে পারবে।</p>';
-  return `<p class="text-xs text-slate-500">টিক দিলে রিভিউটি শপ পেজে "ক্রেতাদের মতামত" এ দেখাবে (শুধু প্রথম নাম সহ)।</p><div class="space-y-2">${list.map(o => `<div class="border border-slate-200 rounded-xl p-3 flex items-start gap-3"><input type="checkbox" class="mt-1" data-of="appr" data-id="${o.id}" ${s.approved[o.id] ? 'checked' : ''}><div class="text-sm"><div class="text-amber-500 font-bold">${'★'.repeat(o.rv.r)}${'☆'.repeat(5 - o.rv.r)} <span class="text-slate-700 font-semibold">${esc(o.name)}</span> <span class="text-[11px] text-slate-400">${fmtCode(o.id)}</span></div><p>${esc(o.rv.x || '(মন্তব্য নেই)')}</p>${o.rv.im ? `<img src="${esc(o.rv.im)}" class="h-24 rounded-lg mt-1 border">` : ''}</div></div>`).join('')}</div>`;
+  const s = S(), list = ORD.filter(o => o.rv), c = s.cfg, am = String(c.autoMin || 4);
+  const ctl = `<div class="rounded-xl border border-emerald-200 bg-emerald-50/40 p-3 mb-3 space-y-1"><label class="flex items-center gap-2 text-sm font-semibold cursor-pointer"><input type="checkbox" data-of="cfgc" data-k="autoRev" ${c.autoRev ? 'checked' : ''}> ⚡ অটো-অ্যাপ্রুভ চালু (শুধু লেখা-রিভিউ — ছবি, লিংক বা ফোন নম্বর থাকলে নয়)</label><label class="text-xs font-bold text-slate-600">কমপক্ষে <select data-of="cfg" data-k="autoMin" class="${INP} w-20 inline-block"><option value="3" ${am === '3' ? 'selected' : ''}>৩ ★</option><option value="4" ${am === '4' ? 'selected' : ''}>৪ ★</option><option value="5" ${am === '5' ? 'selected' : ''}>৫ ★</option></select> বা বেশি হলে নিজে থেকে শপে যাবে</label><p class="text-[11px] text-slate-500">ছবিসহ রিভিউ ও কম স্টারের রিভিউ আপনি নিজে দেখে টিক দিন। অ্যাপ্রুভ করা রিভিউ আলাদা স্থায়ী স্টোরে জমা থাকে — ১৫০ অর্ডারের বাইরে চলে গেলেও হারাবে না। টিক তুলে দিলে শপ থেকে সরে যাবে।</p></div>`;
+  if (!list.length) return ctl + '<p class="text-center text-slate-400 py-10 text-sm">এখনো কোনো রিভিউ আসেনি। ডেলিভারি সম্পন্ন হলে কাস্টমার ট্র্যাকিং পেজ থেকে রিভিউ দিতে পারবে।</p>';
+  return ctl + `<p class="text-xs text-slate-500">টিক দিলে রিভিউটি শপ পেজে "ক্রেতাদের মতামত" এ দেখাবে (শুধু প্রথম নাম সহ)।</p><div class="space-y-2">${list.map(o => `<div class="border border-slate-200 rounded-xl p-3 flex items-start gap-3"><input type="checkbox" class="mt-1" data-of="appr" data-id="${o.id}" ${s.approved[o.id] ? 'checked' : ''}><div class="text-sm"><div class="text-amber-500 font-bold">${'★'.repeat(o.rv.r)}${'☆'.repeat(5 - o.rv.r)} <span class="text-slate-700 font-semibold">${esc(o.name)}</span> <span class="text-[11px] text-slate-400">${fmtCode(o.id)}</span></div><p>${esc(o.rv.x || '(মন্তব্য নেই)')}</p>${o.rv.im ? `<img src="${esc(o.rv.im)}" class="h-24 rounded-lg mt-1 border">` : ''}</div></div>`).join('')}</div>`;
 }
 
 /* ---------- UI: settings / links / QR ---------- */
@@ -7575,7 +7611,7 @@ document.addEventListener('change', e => {
   else if (f === 'img') { if (t.files && t.files.length) addPhotos(t.dataset.pid, t.dataset.k, t.files); }
   else if (f === 'appr') { if (t.checked) s.approved[t.dataset.id] = true; else delete s.approved[t.dataset.id]; saveState(); publishSoon(); }
   else if (f === 'cfg') { s.cfg[t.dataset.k] = t.value.trim(); saveState(); publishSoon(); }
-  else if (f === 'cfgc') { s.cfg[t.dataset.k] = t.checked; saveState(); publishSoon(); if (t.dataset.k === 'enabled' && t.checked) publish(true); }
+  else if (f === 'cfgc') { s.cfg[t.dataset.k] = t.checked; if (t.dataset.k === 'autoRev' && t.checked) s.cfg.autoFrom = Date.now(); saveState(); publishSoon(); if (t.dataset.k === 'enabled' && t.checked) publish(true); }
 });
 document.addEventListener('input', e => {
   if (e.target && e.target.id === 'onl-catq') { catQ = e.target.value; catLimit = 40; const pos = e.target.selectionStart; renderOnline(); const n = $('onl-catq'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } }
