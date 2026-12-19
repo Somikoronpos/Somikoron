@@ -134,6 +134,17 @@ footer{margin-top:24px;padding:18px 12px;text-align:center;color:var(--mut);font
 .ln .ck{width:22px;height:22px;flex:none;accent-color:#4f46e5}
 .ln .del{width:34px;height:34px;border-radius:10px;background:#fee2e2;font-size:16px;flex:none}
 .ln.offl{opacity:.5}
+.ln.oosl{position:relative;border:2px solid #e11d48;background:#fff1f2;border-radius:12px;padding:10px;margin:6px 0}
+.ln.oosl>*:not(.del):not(.oosb){filter:blur(2px);opacity:.5;pointer-events:none;user-select:none}
+.oosb{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#e11d48;color:#fff;font-weight:800;font-size:12px;padding:5px 12px;border-radius:999px;z-index:2;white-space:nowrap;box-shadow:0 2px 8px rgba(225,29,72,.4)}
+.tip.bad{background:#fff1f2;border-color:#fecdd3;color:#9f1239}
+#cnudge{position:fixed;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom,0px));max-width:520px;margin:0 auto;background:#fff;border:2px solid #f59e0b;border-radius:14px;padding:10px 12px;box-shadow:0 8px 24px rgba(15,23,42,.25);z-index:80;display:flex;align-items:center;gap:10px;font-size:13px;font-weight:700;color:#0f172a}
+#cnudge button{border:0;border-radius:10px;padding:8px 12px;font-weight:800;font-size:13px}
+.nmrow{display:flex;align-items:center;gap:8px;margin:-2px 0 8px;padding:8px 10px;border:2px solid #e11d48;border-top:0;border-radius:0 0 12px 12px;background:#fff;font-size:13px;font-weight:700;color:#9f1239}
+.nmrow input{width:20px;height:20px;flex:none;accent-color:#e11d48}
+.nmrow label{display:flex;align-items:center;gap:8px;flex:1;cursor:pointer}
+.nmrow.done{color:#047857;border-color:#a7f3d0;background:#ecfdf5}
+.ln.oosl.hasnm{margin-bottom:0;border-radius:12px 12px 0 0}
 .selall{display:flex;align-items:center;gap:8px;padding:6px 0 4px;font-size:14px;font-weight:700}
 .selall input{width:20px;height:20px;accent-color:#4f46e5}
 
@@ -318,7 +329,7 @@ var szl = function (s) { return s === 'No Size' ? 'সাইজ নেই' : s; 
 var rid = function (n) { var a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', b = crypto.getRandomValues(new Uint8Array(n)), s = ''; for (var i = 0; i < n; i++) s += a[b[i] % 32]; return s; };
 var fmtCode = function (id) { return String(id).replace(/(.{4})(?=.)/g, '$1-'); };
 var normCode = function (s) { return String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); };
-var dt = function (t) { try { return new Date(t).toLocaleString(window.somiLang==='en'?'en-GB':'bn-BD', {day:'numeric', month:'short', hour:'numeric', minute:'2-digit'}); } catch (e) { return ''; } };
+var dt = function (t) { try { return new Date(t).toLocaleString(window.somiLang==='en'?'en-GB':'bn-BD', {day:'2-digit', month:'2-digit', year:'numeric', hour:'numeric', minute:'2-digit'}); } catch (e) { return ''; } };
 var ls = {
   get: function (k, d) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
   set: function (k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
@@ -386,7 +397,7 @@ window.somiDeal = function (k, v) {
       h += ks.map(function (pid, i) { var p = pname(pid); return p ? '<button type="button" class="card" data-act="open" data-p="' + esc(p.k) + '" style="display:flex;justify-content:space-between;width:100%;padding:10px;margin:6px 0;text-align:left"><b style="font-size:13px">' + esc(p.n) + '</b><b>× ' + bn(Math.max(1, qs[i] | 0)) + ' ' + LL('পিস', 'pcs') + '</b></button>' : ''; }).join('');
       h += '<div class="tip" style="margin-top:8px">🎉 ' + LL('সবগুলো নিলে আপনি পাবেন: ', 'You get: ') + '<b>' + disc + '</b>' + LL(' (যত সেট নেবেন তত বার)', ' (for every full set)') + '</div>';
     } else {
-      h += '<div class="tip">🎉 ' + LL('মোট ' + bn(r.m) + ' পিস বা তার বেশি নিলে: ', 'Buy ' + r.m + ' or more pieces: ') + '<b>' + disc + '</b>' + (r.r ? '<br>' + LL('প্রতি ' + bn(r.m) + ' পিসে আলাদা ছাড় পাবেন', 'Discount applies for every ' + r.m + ' pcs') : '') + '</div>';
+      h += '<div class="tip">🎉 ' + (r.md === 'same' ? LL('একই পণ্যের ' + bn(r.m) + ' পিস বা তার বেশি নিলে: ', 'Buy ' + r.m + ' or more pieces of the same product: ') : r.md === 'distinct' ? LL(bn(r.m) + 'টা আলাদা পণ্য (১ পিস করে) নিলে: ', 'Buy ' + r.m + ' different products (1 pc each): ') : LL('মোট ' + bn(r.m) + ' পিস বা তার বেশি নিলে: ', 'Buy ' + r.m + ' or more pieces: ')) + '<b>' + disc + '</b>' + (r.r ? '<br>' + LL('প্রতি ' + bn(r.m) + ' পিসে আলাদা ছাড় পাবেন', 'Discount applies for every ' + r.m + ' pcs') : '') + '</div>';
       if (ks.length) { h += '<div class="lbl" style="margin-top:8px">' + LL('যে পণ্যগুলোতে প্রযোজ্য:', 'Applies to:') + '</div>' + ks.map(function (pid) { var p = pname(pid); return p ? '<button type="button" class="card" data-act="open" data-p="' + esc(p.k) + '" style="display:flex;justify-content:space-between;width:100%;padding:10px;margin:6px 0;text-align:left"><b style="font-size:13px">' + esc(p.n) + '</b></button>' : ''; }).join(''); }
       else h += '<div class="mini" style="margin-top:6px">' + LL('শপের যেকোনো পণ্যে প্রযোজ্য', 'Applies to any product in the shop') + '</div>';
     }
@@ -467,6 +478,13 @@ function comboCalcS(r, lines) {
     var tm = Math.min.apply(null, per.map(function (p) { return Math.floor(p.q / p.need); })); if (!tm) return 0;
     return r.d === 'pct' ? Math.round(per.reduce(function (a, p) { return a + p.avg * p.need; }, 0) * tm * r.v / 100) : r.v * tm;
   }
+  if (r.md === 'same' || r.md === 'distinct') {
+    var by = {}, ks2 = []; L.forEach(function (l) { if (!(r.k && r.k.length) || r.k.indexOf(l.k) >= 0) { if (!by[l.k]) { by[l.k] = {q: 0, v: 0}; ks2.push(l.k); } by[l.k].q += l.q; by[l.k].v += l.v; } });
+    var tm2 = 0, val2 = 0;
+    if (r.md === 'same') ks2.forEach(function (k) { if (by[k].q >= r.m) { tm2 += r.r ? Math.floor(by[k].q / r.m) : 1; val2 += by[k].v; } });
+    else if (ks2.length >= r.m) { tm2 = r.r ? Math.floor(ks2.length / r.m) : 1; ks2.forEach(function (k) { val2 += by[k].v; }); }
+    if (!tm2) return 0; return r.d === 'pct' ? Math.round(val2 * r.v / 100) : r.v * tm2;
+  }
   var q2 = 0, v2 = 0; L.forEach(function (l) { if (!(r.k && r.k.length) || r.k.indexOf(l.k) >= 0) { q2 += l.q; v2 += l.v; } });
   if (q2 < r.m) return 0; var times = r.r ? Math.floor(q2 / r.m) : 1;
   return r.d === 'pct' ? Math.round(v2 * r.v / 100) : r.v * times;
@@ -511,6 +529,63 @@ function cartAll() {
   return out;
 }
 function cartLines() { return cartAll().filter(function (x) { return !x.off; }); }
+function cartAllX() {
+  var out = [];
+  cart = cart.filter(function (c) { return V[c.id]; });
+  cart.forEach(function (c) {
+    var x = V[c.id], st = stockOf(c.id), q = st > 0 ? Math.min(c.qty, st) : c.qty;
+    out.push({id: c.id, qty: q, price: priceOf(x.p, x.v), p: x.p, v: x.v, off: !!c.off, oos: st <= 0});
+  });
+  return out;
+}
+function cartOosKey() { return cart.filter(function (c) { return V[c.id] && stockOf(c.id) <= 0; }).map(function (c) { return c.id; }).join(','); }
+var __oosKey = null;
+function cartWatch() {
+  var k = cartOosKey(), prev = __oosKey; __oosKey = k;
+  if (prev !== null && prev !== k) { if ($('placebtn')) openCart(); else if (k) toast(LL('কার্টের কিছু পণ্যের স্টক শেষ হয়ে গেছে', 'Some items in your cart are now out of stock')); }
+}
+
+/* ---------- স্টক আউট আইটেমে "স্টকে এলে জানান" টিক ---------- */
+function nmDone(id) { return lsg('somi_nmreq').indexOf(id) >= 0; }
+function nmRow(id) {
+  if (nmDone(id)) return '<div class="nmrow done">✅ ' + LL('অনুরোধ পাঠানো হয়েছে — স্টকে এলে আমরা জানাবো। চাইলে 🗑 দিয়ে কার্ট থেকে সরিয়ে দিন।', 'Request sent — we will tell you when it is back. You can remove it from the cart with 🗑.') + '</div>';
+  return '<div class="nmrow"><label><input type="checkbox" data-act="nmcart" data-i="' + esc(id) + '"> 🔔 ' + LL('এই কালার/সাইজ স্টকে এলে আমাকে জানান', 'Tell me when this colour/size is back in stock') + '</label></div>';
+}
+function nmSend(id, n, ph) {
+  var x = V[id]; if (!x) return;
+  var lab = (x.v.c || 'ডিফল্ট') + (x.v.s && x.v.s !== 'No Size' ? ' • ' + x.v.s : '') + (x.v.m ? ' × ' + x.v.m : '');
+  var doc = {k: x.p.k, pn: x.p.n, v: id, vl: lab, n: n.slice(0, 60), ph: ph, t: Date.now(), done: false};
+  var ok = function () { var a = lsg('somi_nmreq'); if (a.indexOf(id) < 0) a.push(id); lss('somi_nmreq', a); toast(LL('ধন্যবাদ! স্টকে এলে আপনাকে জানানো হবে', 'Thank you! We will notify you when it is in stock')); if ($('placebtn')) openCart(); };
+  var fb = function () { if (shop().wa) window.open('https://wa.me/' + waNum(shop().wa) + '?text=' + encodeURIComponent('আসসালামু আলাইকুম, "' + x.p.n + '" (' + lab + ') স্টকে এলে ' + ph + ' নম্বরে জানাবেন। — ' + n), '_blank'); toast(LL('অনুরোধ WhatsApp-এ পাঠানোর জন্য খোলা হয়েছে', 'Request opened in WhatsApp')); if ($('placebtn')) openCart(); };
+  try { db.collection('notify').add(doc).then(ok, fb); } catch (e) { fb(); }
+}
+function nmAsk(id, box) {
+  var o = document.createElement('div'); o.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,.6);display:flex;align-items:center;justify-content:center;padding:16px';
+  o.innerHTML = '<div style="background:#fff;border-radius:16px;padding:16px;max-width:380px;width:100%"><b>🔔 ' + LL('স্টকে এলে জানান', 'Notify me') + '</b><p class="mini" style="margin:4px 0 10px">' + LL('আপনার নাম আর নম্বর দিন, স্টকে এলে আমরা জানাবো।', 'Enter your name and number; we will tell you when it is back.') + '</p><div class="f"><label>' + LL('আপনার নাম', 'Your name') + '</label><input id="nc-n" value="' + esc(form.name || '') + '"></div><div class="f"><label>' + LL('WhatsApp/মোবাইল নম্বর', 'WhatsApp/mobile number') + '</label><input id="nc-p" inputmode="tel" value="' + esc(form.phone || '') + '" placeholder="01XXXXXXXXX"></div><button class="btn" id="nc-ok">' + LL('জমা দিন', 'Submit') + '</button><button class="btn alt" id="nc-x" style="margin-top:6px">' + LL('বাতিল', 'Cancel') + '</button></div>';
+  document.body.appendChild(o);
+  o.querySelector('#nc-x').onclick = function () { o.remove(); if (box) box.checked = false; };
+  o.querySelector('#nc-ok').onclick = function () {
+    var n = o.querySelector('#nc-n').value.trim(), ph = o.querySelector('#nc-p').value;
+    if (!n || !phoneOk(ph)) return toast(LL('নাম আর সঠিক মোবাইল নম্বর দিন', 'Enter your name and a valid mobile number'));
+    if (!form.name) form.name = n; if (!form.phone) form.phone = ph; try { ls.set('somi_form', form); } catch (e) {}
+    o.remove(); nmSend(id, n, normPhone(ph));
+  };
+}
+var __hid = 0;
+document.addEventListener('visibilitychange', function () {
+  if (document.hidden) { __hid = Date.now(); return; }
+  if (__hid && Date.now() - __hid > 15000 && cart.length && !$('placebtn')) { try { cartNudge(); } catch (e) {} }
+  __hid = 0;
+});
+function cartNudge() {
+  if (!cart.length || $('cnudge')) return;
+  var oos = cartOosKey() ? 1 : 0, n = cart.length;
+  var d = document.createElement('div'); d.id = 'cnudge';
+  d.innerHTML = '<span style="flex:1">🛒 ' + LL('আপনার কার্টে ' + bn(n) + 'টি পণ্য এখনো পড়ে আছে! কিছু ভাবছেন কি? অর্ডারটা কনফার্ম করে ফেলুন, নইলে স্টক শেষ হয়ে যেতে পারে।', 'You still have ' + n + ' item(s) in your cart! Still thinking it over? Confirm your order before the stock runs out.') + (oos ? '<br><span style="color:#be123c;font-weight:600">' + LL('কিছু পণ্যের স্টক শেষ হয়ে গেছে', 'Some items are now out of stock') + '</span>' : '') + '</span><button type="button" data-act="cart" style="background:#4f46e5;color:#fff">' + LL('কার্ট দেখুন', 'View cart') + '</button><button type="button" id="cnx" style="background:#f1f5f9;color:#475569">✕</button>';
+  document.body.appendChild(d);
+  $('cnx').onclick = function () { d.remove(); };
+  d.addEventListener('click', function (e) { if (e.target.closest('[data-act="cart"]')) d.remove(); });
+}
 
 /* ---------- images ---------- */
 var thumbMem = {};
@@ -662,7 +737,7 @@ window.somiPackAdd = function (id) { if (pk.picks.length < pk.n && left(id) > 0)
 window.somiPackDel = function (i) { pk.picks.splice(i, 1); drawPack(); };
 window.somiPackBuy = function () {
   pk.picks.forEach(function (id) { var c = cart.filter(function (x) { return x.id === id; })[0]; if (c) c.qty++; else cart.push({ id: id, qty: 1 }); });
-  saveCart(); closeSheet(); render(); toast(LL('প্যাক কার্টে যোগ হয়েছে ✓', 'Pack added to cart ✓'));
+  saveCart(); cartBar(); pk.picks = []; drawPack(); toast(LL('প্যাক কার্টে যোগ হয়েছে ✓', 'Pack added to cart ✓'));
 };
 function colorBar() {
   var seen = {}, l = [];
@@ -690,7 +765,7 @@ function boot() {
     db.doc('catalog/meta').onSnapshot(function (sn) {
       if (!sn.exists) { meta = null; $('app').innerHTML = '<div class="empty"><div style="font-size:44px">🛍️</div><p style="margin-top:8px">দোকান শীঘ্রই খুলছে। একটু পরে আবার দেখুন।</p></div>'; route(); return; }
       var f = first; first = false;
-      applyMeta(sn.data(), f).then(route);
+      applyMeta(sn.data(), f).then(function () { route(); try { if (f) { __oosKey = cartOosKey(); setTimeout(cartNudge, 600); } else cartWatch(); } catch (e) {} });
     }, function () { $('app').innerHTML = '<div class="empty">ডেটা পড়া যায়নি। ইন্টারনেট দেখে রিফ্রেশ করুন।</div>'; });
   });
 }
@@ -1141,6 +1216,8 @@ function drawProduct() {
   }
   h += '<div class="lbl">' + (st <= 0 ? '<span style="color:var(--bad)">স্টক আউট</span>' : '<span style="color:' + (st <= 3 ? '#b45309' : 'var(--ok)') + '">স্টকে আছে: ' + bn(st) + ' পিস</span>') + '</div>';
   h += '<div class="row" style="margin:6px 0 14px"><div class="qty"><button data-act="pq" data-d="-1">−</button><span>' + bn(sel.qty) + '</span><button data-act="pq" data-d="1">+</button></div><div style="flex:1"><button class="btn" data-act="addcart" ' + (st <= 0 ? 'disabled' : '') + '>কার্টে যোগ করুন</button></div></div>';
+  var inC = cart.filter(function (c) { return c.id === sel.vid; })[0];
+  if (inC) h += '<div class="tip g" style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin:-6px 0 12px"><span>🛒 ' + LL('কার্টে আছে: ', 'In cart: ') + bn(inC.qty) + LL(' পিস', ' pcs') + '</span><button type="button" class="chip" data-act="cart">' + LL('কার্ট দেখুন', 'View cart') + '</button></div>';
   h += delivAll(); if (st <= 0) h += notifyBtn(p);
   h += relHtml(p);
   var old = $('sb'), y = old && old.dataset.pid === p.k ? old.scrollTop : 0;
@@ -1150,18 +1227,21 @@ function drawProduct() {
 
 /* ---------- cart / checkout ---------- */
 function openCart() {
-  var all = cartAll(), l = all.filter(function (x) { return !x.off; });
+  var nd = $('cnudge'); if (nd) nd.remove();
+  var cl = 0; cart.forEach(function (c) { var st = stockOf(c.id); if (st > 0 && c.qty > st) { c.qty = st; cl = 1; } }); if (cl) saveCart();
+  var all = cartAllX(), l = all.filter(function (x) { return !x.off && !x.oos; }), okAll = all.filter(function (x) { return !x.oos; }), nOos = all.length - okAll.length;
   var sb0 = $('sb'), st0 = (sb0 && sb0.querySelector('#placebtn')) ? sb0.scrollTop : 0;
   if (!all.length) { closeSheet(); render(); return; }
+  __oosKey = cartOosKey();
   var c = calc(l, form.loc), d = ds(), s = shop();
   var h = '<div class="sh"><b>🛒 আপনার কার্ট</b><button class="x" data-act="closeSheet">✕</button></div>';
-  h += '<label class="selall"><input type="checkbox" data-act="csall"' + (l.length === all.length ? ' checked' : '') + '> ' + LL('সব সিলেক্ট', 'Select all') + ' (' + bn(l.length) + '/' + bn(all.length) + ')</label>';
+  h += '<label class="selall"><input type="checkbox" data-act="csall"' + (l.length === okAll.length && okAll.length ? ' checked' : '') + (okAll.length ? '' : ' disabled') + '> ' + LL('সব সিলেক্ট', 'Select all') + ' (' + bn(l.length) + '/' + bn(okAll.length) + ')</label>' + (nOos ? '<div class="tip bad">⚠ ' + LL('কিছু পণ্যের স্টক শেষ হয়ে গেছে (লাল চিহ্নিত) — ওগুলো আর অর্ডার করা যাবে না, মুছে দিন। বাকিগুলো অর্ডার করতে পারবেন।', 'Some items are out of stock (marked red) and cannot be ordered — remove them. You can still order the rest.') + '</div>' : '') + (cl ? '<div class="tip">ℹ️ ' + LL('কিছু পণ্যের স্টক কমে যাওয়ায় পিস কমিয়ে দেওয়া হয়েছে', 'Some quantities were reduced to match the available stock') + '</div>' : '');
   h += all.map(function (x) {
-    return '<div class="ln' + (x.off ? ' offl' : '') + '"><input class="ck" type="checkbox" data-act="csel" data-i="' + esc(x.id) + '"' + (x.off ? '' : ' checked') + ' aria-label="' + LL('সিলেক্ট', 'Select') + '"><div class="ph" data-pid="' + esc(x.p.k) + '" data-iv="' + (x.p.iv | 0) + '">🛍️</div><div class="t"><b>' + esc(x.p.n) + '</b>' + esc(x.v.c) + (x.v.s !== 'No Size' ? ' • ' + esc(x.v.s) : '') + (x.v.m ? ' × ' + esc(x.v.m) : '') + '<br>' + money(x.price) + '</div>' +
-      '<div class="qty"><button data-act="cq" data-i="' + esc(x.id) + '" data-d="-1">−</button><span>' + bn(x.qty) + '</span><button data-act="cq" data-i="' + esc(x.id) + '" data-d="1">+</button></div><button class="del" type="button" data-act="cdel" data-i="' + esc(x.id) + '" aria-label="' + LL('মুছুন', 'Delete') + '">🗑</button></div>';
+    return '<div class="ln' + (x.off ? ' offl' : '') + (x.oos ? ' oosl hasnm' : '') + '">' + (x.oos ? '<span class="oosb">❌ ' + LL('স্টক আউট', 'Out of stock') + '</span>' : '') + '<input class="ck" type="checkbox" data-act="csel" data-i="' + esc(x.id) + '"' + (x.off || x.oos ? '' : ' checked') + (x.oos ? ' disabled' : '') + ' aria-label="' + LL('সিলেক্ট', 'Select') + '"><div class="ph" data-pid="' + esc(x.p.k) + '" data-iv="' + (x.p.iv | 0) + '">🛍️</div><div class="t"><b>' + esc(x.p.n) + '</b>' + esc(x.v.c) + (x.v.s !== 'No Size' ? ' • ' + esc(x.v.s) : '') + (x.v.m ? ' × ' + esc(x.v.m) : '') + '<br>' + money(x.price) + '</div>' +
+      '<div class="qty"><button data-act="cq" data-i="' + esc(x.id) + '" data-d="-1">−</button><span>' + bn(x.qty) + '</span><button data-act="cq" data-i="' + esc(x.id) + '" data-d="1">+</button></div><button class="del" type="button" data-act="cdel" data-i="' + esc(x.id) + '" aria-label="' + LL('মুছুন', 'Delete') + '">🗑</button></div>' + (x.oos ? nmRow(x.id) : '');
   }).join('');
   form.loc = geoLoc();
-  h += sugCartHtml(all);
+  h += sugCartHtml(okAll);
   h += geoHtml();
   h += '<div id="cr-box" style="display:none"></div>';
   h += '<div class="tip" id="pk-box"' + (form.loc === 'shop_pickup' ? '' : ' style="display:none"') + '>🏬 দোকান থেকে নিজে সংগ্রহ করলে কুরিয়ার/ডেলিভারি চার্জ লাগবে না।' + (shop().addr ? '<br>📍 ' + esc(shop().addr) : '') + '</div>';
@@ -1207,7 +1287,7 @@ function placeOrder() {
   if (!f.name.trim()) return toast('আপনার নাম লিখুন');
   if (!phoneOk(f.phone)) return toast('সঠিক মোবাইল নম্বর দিন (01XXXXXXXXX)');
   if (f.loc !== 'shop_pickup') { if (!f.div || !f.dist || !(f.thana || '').trim()) return toast(LL('বিভাগ, জেলা ও থানা/উপজেলা বাছুন', 'Select division, district and thana/upazila')); if ((f.address || '').trim().length < 4) return toast(LL('বাসার ঠিকানা লিখুন', 'Enter your address')); }
-  for (var i = 0; i < cart.length; i++) { if (!cart[i].off && V[cart[i].id] && cart[i].qty > stockOf(cart[i].id)) return toast('"' + V[cart[i].id].p.n + '" এর এত পিস স্টকে নেই'); }
+  for (var i = 0; i < cart.length; i++) { if (!cart[i].off && V[cart[i].id] && stockOf(cart[i].id) > 0 && cart[i].qty > stockOf(cart[i].id)) return toast('"' + V[cart[i].id].p.n + '" এর এত পিস স্টকে নেই'); }
   var log = ls.get('somi_ordlog', []).filter(function (t) { return Date.now() - t < 3600000; });
   if (log.length >= 5) return toast('অনেক অর্ডার করা হয়েছে। কিছুক্ষণ পরে চেষ্টা করুন।');
   if (Date.now() - t0 < 4000) return toast('একটু অপেক্ষা করে আবার চাপুন');
@@ -1326,7 +1406,7 @@ var A = {
     var tot = (ex ? ex.qty : 0) + sel.qty;
     if (tot > mx) { toast('সর্বোচ্চ ' + bn(mx) + ' পিস স্টকে আছে'); tot = mx; }
     if (ex) ex.qty = tot; else cart.push({id: id, qty: tot});
-    saveCart(); closeSheet(); render(); toast('কার্টে যোগ হয়েছে ✓');
+    saveCart(); cartBar(); sel.qty = 1; drawProduct(); toast('কার্টে যোগ হয়েছে ✓');
   },
   cart: function () { openCart(); },
   sg: function () { if (sel) { sel.sg = !sel.sg; drawProduct(); } },
@@ -1334,6 +1414,10 @@ var A = {
   fapply: function () { var a = fnum(($('fmin') || {}).value), b = fnum(($('fmax') || {}).value); fSizes = fTmp.sz.slice(); fMin = a === null ? '' : String(a); fMax = b === null ? '' : String(b); closeSheet(); render(); },
   freset: function () { fSizes = []; fMin = ''; fMax = ''; closeSheet(); render(); },
   csel: function (t) { var c = cart.filter(function (x) { return x.id === t.dataset.i; })[0]; if (!c) return; c.off = !t.checked; saveCart(); openCart(); },
+  nmcart: function (t) {
+    if (!t.checked) return; var id = t.dataset.i;
+    if (form.name && form.name.trim() && phoneOk(form.phone)) { t.disabled = true; nmSend(id, form.name.trim(), normPhone(form.phone)); } else nmAsk(id, t);
+  },
   csall: function (t) { var on = t.checked; cart.forEach(function (c) { c.off = !on; }); saveCart(); openCart(); },
   cdel: function (t) { cart = cart.filter(function (x) { return x.id !== t.dataset.i; }); saveCart(); toast(LL('কার্ট থেকে সরানো হয়েছে', 'Removed from cart')); openCart(); cartBar(); },
   cq: function (t) {
