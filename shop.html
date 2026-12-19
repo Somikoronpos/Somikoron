@@ -406,6 +406,45 @@ header .cartb i{box-shadow:0 0 0 2px #fdebd0 !important}
 .dl-s{font-size:11px;margin-top:1px}
 @media(max-width:520px){.dl-card h3{font-size:15px}.dl-n{font-size:11px}.dl-p{font-size:13px}.dl-pill{font-size:11px}}
 </style>
+<style id="somi-r3">
+@media(min-width:900px){.dl-box{max-width:880px;margin-left:auto;margin-right:auto}.dl-g{grid-template-columns:repeat(3,minmax(0,84px))}}
+.dl-card{padding:7px 10px 9px;border-radius:10px}
+.dl-card h3{font-size:14px}
+.dl-pill{margin:4px auto 6px;padding:3px 12px;font-size:11px}
+.dl-g{gap:6px}
+.dl-n{font-size:11px;margin-top:4px;min-height:26px}
+.dl-p{font-size:13px}
+.dl-s{font-size:10px}
+.dl-b{font-size:10px}
+.dl-w{font-size:10px}
+@media(max-width:520px){.dl-card h3{font-size:13px}.dl-n{font-size:10px}.dl-p{font-size:12px}}
+</style>
+<style id="somi-r4">
+.dl-top{text-align:center;font-size:18px;font-weight:800;margin:12px 0 2px}
+@media(min-width:900px){.dl-top{max-width:880px;margin:16px auto 4px;font-size:24px}}
+.shcard{background:#cfe2ff;color:#1e293b}
+.shcard:nth-child(2){background:#ffe7cc;color:#7c2d12}
+.shcard:nth-child(3){background:#d6f2df;color:#14532d}
+.shcard .t{display:flex;flex-direction:column;gap:4px}
+.pcb{align-self:flex-start;background:#e11d48;color:#fff;font-weight:800;font-size:12px;border-radius:3px;padding:0 6px}
+.pw{font-size:11px;color:#64748b}
+.sha{font-style:normal;display:inline-flex;width:26px;height:26px;border-radius:50%;background:#fde047;color:#2563eb;font:900 19px/1 sans-serif;align-items:center;justify-content:center;flex:none}
+.sht{display:flex !important;align-items:center;gap:10px}
+@media(min-width:701px){
+.shero{max-width:1080px;margin:0 auto;padding:18px 28px;min-height:250px}
+.shcd{font-size:22px;font-weight:800}
+.hcd i{font-size:20px;padding:2px 8px;border-radius:3px}
+.sht{font:italic 900 40px/1.1 'Noto Serif Bengali',sans-serif;margin:10px 0 0}
+.shc{gap:14px;margin-top:16px;max-width:none}
+.shcard{padding:6px;border-radius:6px;gap:10px;align-items:stretch}
+.shcard .ph{width:96px;height:96px;border-radius:4px}
+.shcard .t{font-size:15px;justify-content:space-between}
+.shcard .pr{background:#3f3f46;border-radius:4px;padding:3px 10px;font-size:15px;align-self:flex-start;margin-top:0}
+.shr{width:230px}
+.shb{width:180px;height:180px;border-radius:0;background:#f59e0b;box-shadow:none;transform:rotate(-6deg)}
+.shb b{font-size:46px}
+}
+</style>
 </head>
 <body>
 <noscript><p style="padding:30px;text-align:center">অর্ডার করতে JavaScript চালু করুন।</p></noscript>
@@ -534,23 +573,24 @@ var THEMES = [
   [/ব্ল্যাক|black|ফ্ল্যাশ|flash|ক্লিয়ারেন্স|clearance/i, 'linear-gradient(135deg,#0f172a,#7c2d12 70%,#f59e0b)', '⚡'],
   [/বিজয়|victory/i, 'linear-gradient(135deg,#047857,#dc2626)', '🇧🇩']
 ];
+var STAR = (function () { var pts = [], n = 22, i, an, r; for (i = 0; i < n * 2; i++) { an = Math.PI * i / n - Math.PI / 2; r = (i % 2 ? 42 : 50); pts.push((50 + r * Math.cos(an)).toFixed(1) + '% ' + (50 + r * Math.sin(an)).toFixed(1) + '%'); } return 'polygon(' + pts.join(',') + ')'; })();
 function seasonHtml(logo) {
   if (dep || sub || query || cat || colF || wlOnly) return '';
   var it = offerItems(); if (!it.length) return '';
   var cnt = {}, best = ''; it.forEach(function (x) { cnt[x.n] = (cnt[x.n] || 0) + 1; if (!best || cnt[x.n] > cnt[best]) best = x.n; });
   var o0 = it.filter(function (x) { return x.n === best; })[0].o, nm = oname(o0), ne = '';
   it.forEach(function (x) { if (x.o.e && (!ne || x.o.e < ne)) ne = x.o.e; });
-  var th = THEMES.filter(function (t) { return t[0].test(best) || t[0].test(nm); })[0] || [0, 'linear-gradient(135deg,#312e81,#7c3aed 60%,#f59e0b)', '🛍️'];
+  var th = THEMES.filter(function (t) { return t[0].test(best) || t[0].test(nm); })[0] || [0, 'linear-gradient(135deg,#3b8def,#4f9ff2)', '🛍️'];
   var mx = it[0].pc, top = it.slice(0, 3);
   var cards = top.map(function (x) {
-    return '<button type="button" class="shcard" data-act="open" data-p="' + esc(x.p.k) + '"><div class="ph" data-pid="' + esc(x.p.k) + '" data-iv="' + (x.p.iv | 0) + '">🛍️</div><div class="t"><span class="n">' + esc(x.p.n) + '</span><span class="pr">' + money(x.mp) + '</span></div></button>';
+    return '<button type="button" class="shcard" data-act="open" data-p="' + esc(x.p.k) + '"><div class="ph" data-pid="' + esc(x.p.k) + '" data-iv="' + (x.p.iv | 0) + '">🛍️</div><div class="t"><span class="n">' + esc(x.p.n) + '</span>' + (x.pc > 0 ? '<span class="pcb">-' + bn(x.pc) + '%</span>' : '') + '<span class="pr">' + money(x.mp) + '</span>' + (x.mp < x.base ? '<s class="pw">' + money(x.base) + '</s>' : '') + '</div></button>';
   }).join('');
-  return '<div class="shero" data-noi18n style="background:' + th[1] + '">' + (logo ? '<img class="shlg" alt="" src="' + esc(logo) + '">' : '') + '<div class="shl">' +
-    (ne && cdBoxes(ne) ? '<div class="shcd">⏰ ' + LL('অফার শেষ হতে বাকি:', 'Sale ends in:') + ' <span class="hcd" data-e="' + esc(ne) + '">' + cdBoxes(ne) + '</span></div>' : '') +
-    '<button type="button" class="sht" data-act="deal" data-dk="o" data-dv="' + esc(best) + '">' + th[2] + ' ' + esc(nm) + ' ›</button>' +
+  return '<div class="shero" data-noi18n style="background:' + th[1] + '"><div class="shl">' +
+    (ne && cdBoxes(ne) ? '<div class="shcd">' + LL('অফার শেষ হতে বাকি:', 'Sale ends in:') + ' <span class="hcd" data-e="' + esc(ne) + '">' + cdBoxes(ne) + '</span></div>' : '') +
+    '<button type="button" class="sht" data-act="deal" data-dk="o" data-dv="' + esc(best) + '">' + esc(nm) + ' <i class="sha">›</i></button>' +
     '<div class="shs">' + LL('স্টক থাকতে থাকতে নিয়ে নিন — ছাড়ের দাম অটো দেখানো হচ্ছে', 'Grab them while stock lasts — discounted prices shown automatically') + '</div>' +
     '<div class="shc">' + cards + '</div></div>' +
-    (mx > 0 ? '<div class="shr" data-act="deal" data-dk="o" data-dv="' + esc(best) + '"><div class="shb"><small>' + LL('সর্বোচ্চ', 'UPTO') + '</small><b>' + bn(mx) + '%</b><small>' + LL('ছাড়', 'OFF') + '</small></div></div>' : '<div class="shr" style="font-size:80px">' + th[2] + '</div>') + '</div>';
+    (mx > 0 ? '<div class="shr" data-act="deal" data-dk="o" data-dv="' + esc(best) + '"><div class="shb" style="clip-path:' + STAR + '"><small>' + LL('সর্বোচ্চ', 'UPTO') + '</small><b>' + bn(mx) + '%</b><small>' + LL('ছাড়', 'OFF') + '</small></div></div>' : '<div class="shr" style="font-size:80px">' + th[2] + '</div>') + '</div>';
 }
 function comboCard(r) {
   var ks = r.k || [], qs = r.q || [], pr = function (id) { return P.filter(function (p) { return p.k === id; })[0]; };
@@ -606,14 +646,14 @@ function dealsHtml() {
   var it = offerItems(), cb = ((meta && meta.cb) || []).filter(comboOn).slice(0, 3);
   var cbHtml = cb.map(comboCard).filter(Boolean);
   if (!it.length && !cbHtml.length) return '';
-  var h = '<div class="dl-box' + (it.length && cbHtml.length ? ' two' : '') + '" data-noi18n>';
+  var h = '<h2 class="dl-top" data-noi18n>' + LL('আজকের ডিল', "Today's deals") + '</h2><div class="dl-box' + (it.length && cbHtml.length ? ' two' : '') + '" data-noi18n>';
   if (cbHtml.length) {
     var nAll = ((meta && meta.cb) || []).filter(comboOn).length;
-    h += '<section class="dl-card"><h3>🎁 ' + LL('কম্বো ডিল', 'Bundle deals') + '</h3><button type="button" class="dl-pill" data-act="deal" data-dk="c" data-dv="' + esc(cb[0].id) + '">' + LL(bn(nAll) + 'টি কম্বো অফার চলছে', nAll + ' combo offer' + (nAll > 1 ? 's' : '') + ' running') + ' ›</button><div class="dl-g">' + cbHtml.join('') + '</div></section>';
+    h += '<section class="dl-card"><h3>🎁 ' + LL('কম্বো ডিল', 'Bundle deals') + '</h3><button type="button" class="dl-pill" data-act="deal" data-dk="ca" data-dv="all">' + LL(bn(nAll) + 'টি কম্বো অফার চলছে', nAll + ' combo offer' + (nAll > 1 ? 's' : '') + ' running') + ' ›</button><div class="dl-g">' + cbHtml.join('') + '</div></section>';
   }
   if (it.length) {
     var best = it[0].n, mx = it[0].pc;
-    h += '<section class="dl-card"><h3>⚡ ' + LL('সুপার ডিল', 'SuperDeals') + '</h3><button type="button" class="dl-pill red" data-act="deal" data-dk="o" data-dv="' + esc(best) + '">' + (mx > 0 ? LL('সর্বোচ্চ ' + bn(mx) + '% ছাড়', 'Up to ' + mx + '% off') : LL('বিশেষ দামে', 'Special prices')) + ' ›</button><div class="dl-g">' + it.slice(0, 3).map(function (x) {
+    h += '<section class="dl-card"><h3>⚡ ' + LL('সুপার ডিল', 'SuperDeals') + '</h3><button type="button" class="dl-pill red" data-act="deal" data-dk="oa" data-dv="all">' + (mx > 0 ? LL('সর্বোচ্চ ' + bn(mx) + '% ছাড়', 'Up to ' + mx + '% off') : LL('বিশেষ দামে', 'Special prices')) + ' ›</button><div class="dl-g">' + it.slice(0, 3).map(function (x) {
       return '<button type="button" class="dl-i" data-act="open" data-p="' + esc(x.p.k) + '"><div class="ph" data-pid="' + esc(x.p.k) + '" data-iv="' + (x.p.iv | 0) + '">🛍️</div><div class="dl-n">' + esc(x.p.n) + '</div><div class="dl-p">' + money(x.mp) + '</div>' + (x.mp < x.base ? '<span class="dl-w">' + money(x.base) + '</span>' : '') + (x.pc > 0 ? '<span class="dl-b">-' + bn(x.pc) + '%</span>' : '') + '</button>';
     }).join('') + '</div></section>';
   }
@@ -670,6 +710,21 @@ window.somiDeal = function (k, v) {
     }
     if (r.e) h += '<div class="mini" style="margin-top:8px">⏳ ' + LL('অফার চলবে: ', 'Valid until: ') + fdate(r.e) + cdown(r.e) + '</div>';
     h += '</div>';
+  } else if (k === 'ca') {
+    var allc = ((meta && meta.cb) || []).filter(comboOn); if (!allc.length) return;
+    h = '<div class="sh" data-noi18n><b>🎁 ' + LL('সব কম্বো অফার', 'All bundle deals') + ' (' + bn(allc.length) + ')</b><button class="x" data-act="closeSheet">✕</button></div><div data-noi18n>' + allc.map(function (r) {
+      var dsc = r.d === 'pct' ? LL(bn(r.v) + '% ছাড়', r.v + '% off') : LL(money(r.v) + ' ছাড়', money(r.v) + ' off'), n = 0;
+      (r.q || []).forEach(function (q) { n += Math.max(1, q | 0); });
+      var ln = r.t === 'bundle' ? LL('এই ' + bn(n) + 'টি পণ্য একসাথে নিলে', 'Buy these ' + n + ' items together') : r.md === 'same' ? LL('একই পণ্য ' + bn(r.m) + ' পিস নিলে', 'Buy ' + r.m + ' pcs of the same item') : r.md === 'distinct' ? LL(bn(r.m) + 'টি আলাদা পণ্য নিলে', 'Buy ' + r.m + ' different items') : LL('মোট ' + bn(r.m) + ' পিস নিলে', 'Buy ' + r.m + ' pcs');
+      return '<button type="button" class="card" data-act="deal" data-dk="c" data-dv="' + esc(r.id) + '" style="display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;padding:10px;margin:6px 0;text-align:left"><span><b style="font-size:13px">🎁 ' + esc(cname(r)) + '</b><span class="mini" style="display:block">' + ln + '</span></span><b style="color:#059669;white-space:nowrap">' + dsc + ' ›</b></button>';
+    }).join('') + '</div>';
+  } else if (k === 'oa') {
+    var its = offerItems(); if (!its.length) return;
+    var grp = {}, ord = []; its.forEach(function (x) { if (!grp[x.n]) { grp[x.n] = {n: x.n, o: x.o, c: 0, mx: 0}; ord.push(x.n); } grp[x.n].c++; grp[x.n].mx = Math.max(grp[x.n].mx, x.pc); });
+    h = '<div class="sh" data-noi18n><b>⚡ ' + LL('সব সুপার ডিল', 'All SuperDeals') + '</b><button class="x" data-act="closeSheet">✕</button></div><div data-noi18n>' + ord.map(function (n) {
+      var g = grp[n];
+      return '<button type="button" class="card" data-act="deal" data-dk="o" data-dv="' + esc(n) + '" style="display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;padding:10px;margin:6px 0;text-align:left"><span><b style="font-size:13px">🏷 ' + esc(oname(g.o)) + '</b><span class="mini" style="display:block">' + LL(bn(g.c) + 'টি পণ্য', g.c + ' product' + (g.c > 1 ? 's' : '')) + '</span></span><b style="color:#e11d48;white-space:nowrap">' + (g.mx > 0 ? LL('সর্বোচ্চ ' + bn(g.mx) + '% ছাড়', 'Up to ' + g.mx + '% off') : LL('বিশেষ দামে', 'Special price')) + ' ›</b></button>';
+    }).join('') + '</div>';
   } else return;
   sheet(h);
 };
@@ -949,15 +1004,15 @@ function occ() {
   var im = new Image(); im.alt = ''; im.src = o.img; im.style.cssText = 'display:block;border-radius:12px;' + (o.fill ? 'width:100%;aspect-ratio:720/' + hh + ';object-fit:fill' : 'max-width:100%;max-height:' + hh + 'px;object-fit:contain');
   wrap.appendChild(im);
   (function () {
-    var BMAX = 960; /* ডেস্কটপে ব্যানারের সর্বোচ্চ প্রস্থ (px) */
+    var BMAX = 1080, BH = Math.min(240, Math.max(64, +o.h || 128)); /* ডেস্কটপে ব্যানারের ফিক্সড মাপ (px): প্রস্থ ১০৮০, উচ্চতা ১২৮ */
     wrap.dataset.w0 = wrap.style.width; wrap.dataset.m0 = wrap.style.maxWidth;
     im.dataset.w0 = im.style.width; im.dataset.h0 = im.style.height; im.dataset.mh0 = im.style.maxHeight; im.dataset.of0 = im.style.objectFit; im.dataset.ar0 = im.style.aspectRatio;
     function fit() {
       var wide = window.innerWidth >= 900, nh = im.naturalHeight || 0, nw = im.naturalWidth || 0;
       if (!wide || !nh || !nw) { wrap.style.width = wrap.dataset.w0; wrap.style.maxWidth = wrap.dataset.m0; im.style.width = im.dataset.w0; im.style.height = im.dataset.h0; im.style.maxHeight = im.dataset.mh0; im.style.objectFit = im.dataset.of0; im.style.aspectRatio = im.dataset.ar0; return; }
-      var H = o.fill ? hh : Math.min(nh, hh);
+      var H = BH;
       wrap.style.width = '100%'; wrap.style.maxWidth = BMAX + 'px';
-      im.style.width = '100%'; im.style.height = H + 'px'; im.style.maxHeight = 'none'; im.style.aspectRatio = 'auto'; im.style.objectFit = 'fill';
+      im.style.width = '100%'; im.style.height = H + 'px'; im.style.maxHeight = 'none'; im.style.aspectRatio = 'auto'; im.style.objectFit = 'fill'; im.decoding = 'async';
     }
     if (im.complete && im.naturalWidth) fit(); else im.addEventListener('load', fit);
     if (!window.__somiBnR) { window.__somiBnR = 1; var t, w0 = window.innerWidth >= 900; window.addEventListener('resize', function () { var w1 = window.innerWidth >= 900; if (w1 === w0) return; w0 = w1; clearTimeout(t); t = setTimeout(function () { try { occ(); } catch (e) {} }, 150); }); }
