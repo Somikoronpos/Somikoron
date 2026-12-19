@@ -6842,6 +6842,26 @@ function soldToday() {
   });
   return out;
 }
+function soldAllOut() {
+  const idMap = {}; groups().forEach(g => g.v.forEach(i => { idMap[i.id] = g.pid; }));
+  const out = {};
+  (appState.sales || []).forEach(x => {
+    if ((x.orderStatus || 'Active') === 'Cancelled') return;
+    (x.items || []).forEach(it => { const pid = idMap[it.id]; if (pid) out[pid] = (out[pid] || 0) + (+it.qty || 0); });
+  });
+  Object.keys(out).forEach(k => { if (out[k] <= 0) delete out[k]; });
+  return out;
+}
+function ratingsOut() {
+  const s = S(), idMap = {}; groups().forEach(g => g.v.forEach(i => { idMap[i.id] = g.pid; }));
+  const acc = {};
+  ORD.filter(o => o.rv && s.approved[o.id]).forEach(o => {
+    const seen = new Set();
+    (o.items || []).forEach(it => { const pid = idMap[it.id]; if (pid && !seen.has(pid)) { seen.add(pid); const a = acc[pid] || (acc[pid] = [0, 0]); a[0] += +o.rv.r || 0; a[1]++; } });
+  });
+  const out = {}; Object.keys(acc).forEach(k => { out[k] = [Math.round(acc[k][0] / acc[k][1] * 10) / 10, acc[k][1]]; });
+  return out;
+}
 function reviewsOut() {
   const s = S(); let pc = 0;
   return ORD.filter(o => o.rv && s.approved[o.id]).slice(0, 20).map(o => ({n: String(o.name || '').split(' ')[0].slice(0, 20), r: o.rv.r, x: String(o.rv.x || '').slice(0, 160), ...(o.rv.im && pc++ < 6 ? {im: o.rv.im} : {})}));
@@ -6882,7 +6902,7 @@ async function publish(manual) {
     prods.forEach(p => { const L = JSON.stringify(p).length * 3; if (cur.length && size + L > 600000) { chunks.push(cur); cur = []; size = 0; } cur.push(p); size += L; });
     if (cur.length || !chunks.length) chunks.push(cur);
     const c = s.cfg, logo = await logoSmall();
-    const core = {v, chunks: chunks.length, shop: {name: c.name || 'সমীকরণ', phone: c.phone || '', wa: c.wa || '', fb: c.fb || '', note: c.note || '', open: c.open !== false, hideOos: !!c.hideOos, fd: !!c.fdAll, fdp: c.fdp !== false, sp: !!c.sp, fs: !!c.fs, fsA: c.fsA || '', fsB: c.fsB || '', logo}, sold: soldToday(), ds: getDS(), stock, rev: reviewsOut(), cb: comboOut(), cp: await couponOut(), fo: foOut(), bn: (appState.banners || []).slice(0, 3)};
+    const core = {v, chunks: chunks.length, shop: {name: c.name || 'সমীকরণ', phone: c.phone || '', wa: c.wa || '', fb: c.fb || '', note: c.note || '', open: c.open !== false, hideOos: !!c.hideOos, fd: !!c.fdAll, fdp: c.fdp !== false, sp: !!c.sp, fs: !!c.fs, fsA: c.fsA || '', fsB: c.fsB || '', logo}, sold: soldToday(), sa: soldAllOut(), rt: ratingsOut(), ds: getDS(), stock, rev: reviewsOut(), cb: comboOut(), cp: await couponOut(), fo: foOut(), bn: (appState.banners || []).slice(0, 3)};
     const mj = JSON.stringify(core), mh = hsh(mj) + mj.length.toString(36);
     if (v === lastV && mh === lastMh && !manual) { pubBusy = false; return; }
     if (v !== lastV || manual) {
