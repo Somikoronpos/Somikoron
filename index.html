@@ -178,6 +178,7 @@
 #user-chip .bg-white\/10{background:rgba(31,42,68,.09) !important}
 #user-chip .text-slate-100{color:#1e293b !important}
 #user-chip button.bg-white\/10:hover{background:rgba(31,42,68,.16) !important}
+#user-chip>span:first-child{font-weight:600 !important;color:#0f172a !important;background:rgba(255,255,255,.85) !important}
 </style>
 </head>
 <body class="text-slate-800 antialiased min-h-screen flex flex-col">
@@ -5032,8 +5033,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
 <style>
 .somi-sub-hide{display:none!important}
-@keyframes somiPulse{0%,100%{box-shadow:0 0 0 0 rgba(52,211,153,.7)}50%{box-shadow:0 0 0 5px rgba(52,211,153,0)}}
-.somi-dot{display:inline-block;width:9px;height:9px;border-radius:9999px;background:#34d399;margin-right:6px;animation:somiPulse 1.8s infinite;vertical-align:middle}
+@keyframes somiPulse{0%,100%{box-shadow:0 0 0 0 rgba(21,128,61,.75)}50%{box-shadow:0 0 0 5px rgba(21,128,61,0)}}
+.somi-dot{display:inline-block;width:10px;height:10px;border-radius:9999px;background:#15803d;margin-right:6px;animation:somiPulse 1.8s infinite;vertical-align:middle}
 </style>
 <script>
 /* ===== Somikoron: ডেলিভারি ম্যান লক, সাব-পারমিশন, গ্রিন মার্ক ===== */
@@ -6902,7 +6903,7 @@ async function publish(manual) {
     prods.forEach(p => { const L = JSON.stringify(p).length * 3; if (cur.length && size + L > 600000) { chunks.push(cur); cur = []; size = 0; } cur.push(p); size += L; });
     if (cur.length || !chunks.length) chunks.push(cur);
     const c = s.cfg, logo = await logoSmall();
-    const core = {v, chunks: chunks.length, shop: {name: c.name || 'সমীকরণ', phone: c.phone || '', wa: c.wa || '', fb: c.fb || '', note: c.note || '', open: c.open !== false, hideOos: !!c.hideOos, fd: !!c.fdAll, fdp: c.fdp !== false, sp: !!c.sp, fs: !!c.fs, fsA: c.fsA || '', fsB: c.fsB || '', logo}, sold: soldToday(), sa: soldAllOut(), rt: ratingsOut(), ds: getDS(), stock, rev: reviewsOut(), cb: comboOut(), cp: await couponOut(), fo: foOut(), bn: (appState.banners || []).slice(0, 3)};
+    const core = {v, chunks: chunks.length, shop: {name: c.name || 'সমীকরণ', phone: c.phone || '', wa: c.wa || '', fb: c.fb || '', note: '', open: c.open !== false, hideOos: !!c.hideOos, fd: !!c.fdAll, fdp: c.fdp !== false, sp: !!c.sp, fs: !!c.fs, fsA: c.fsA || '', fsB: c.fsB || '', logo}, sold: soldToday(), sa: soldAllOut(), rt: ratingsOut(), ds: getDS(), stock, rev: reviewsOut(), cb: comboOut(), cp: await couponOut(), fo: foOut(), bn: (appState.banners || []).slice(0, 3)};
     const mj = JSON.stringify(core), mh = hsh(mj) + mj.length.toString(36);
     if (v === lastV && mh === lastMh && !manual) { pubBusy = false; return; }
     if (v !== lastV || manual) {
@@ -7136,6 +7137,7 @@ function catalogHTML() {
       <div class="flex-1 min-w-0 space-y-1.5">
         <div class="flex flex-wrap items-center gap-x-3 gap-y-1"><label class="flex items-center gap-1.5 font-bold text-sm cursor-pointer"><input type="checkbox" data-of="on" data-pid="${g.pid}" data-k="${esc(g.k)}" ${it.on ? 'checked' : ''}> অনলাইনে দেখাও</label><span class="font-bold text-sm truncate">${esc(g.name)}${g.brand ? ' • ' + esc(g.brand) : ''}</span></div>
         <p class="text-xs text-slate-500">স্টক ${g.qty} পিস • দাম ${lo === hi ? money(lo) : money(lo) + ' – ' + money(hi)} • ${g.v.length} টি ভ্যারিয়েন্ট (রং/সাইজ)</p>
+        <div class="flex items-center gap-2 mb-1"><button type="button" onclick="somiBold(this)" class="px-2.5 py-0.5 rounded border border-slate-300 bg-white text-xs font-black" title="লেখা সিলেক্ট করে চাপুন">B বোল্ড</button><span class="text-[10px] text-slate-500">হেডিং/মূল লাইন সিলেক্ট করে B চাপুন → শপে বোল্ড দেখাবে, বাকি লেখা সাধারণ থাকবে</span></div>
         <textarea data-of="d" data-pid="${g.pid}" data-k="${esc(g.k)}" rows="6" maxlength="10000" placeholder="বিবরণ (ঐচ্ছিক) — কাপড়, ফিটিং, ইত্যাদি" class="${INP}">${esc(it.d || '')}</textarea>
       </div></div>`;
   }).join('');
@@ -7310,7 +7312,7 @@ function settingsHTML() {
     <div class="space-y-3">
       <div class="rounded-xl border border-slate-200 p-3 space-y-2">${chk('enabled', '<b>অনলাইন শপ চালু</b> (ক্যাটালগ পাবলিক করবে)')}${chk('open', 'অর্ডার নেওয়া চালু (বন্ধ করলে কাস্টমার দেখবে "এখন অর্ডার বন্ধ")')}${chk('hideOos', 'স্টক শেষ পণ্য শপে লুকিয়ে রাখুন')}</div>
       <div class="rounded-xl border border-amber-300 bg-amber-50/40 p-3 space-y-2"><p class="text-xs font-bold text-slate-700">🛍️ শপের বিশেষ অপশন (টিক দিলে অনলাইন শপে আসবে)</p>${chk('fdAll', '🚚 চট্টগ্রাম সিটির ভিতরে <b>সব পণ্যে ফ্রি ডেলিভারি</b> (টিক দিলে শপে ডেলিভারি চার্জ ৳০ হবে + ব্যানার আসবে)')}${chk('fdp', '📊 কার্টে ফ্রি ডেলিভারি প্রগ্রেস বার (যেমন: আরও ২ পিস নিলে ফ্রি)')}${chk('sp', '🔥 পণ্যের কার্ডে &quot;আজ X জন কিনেছে&quot; দেখান (আজ কমপক্ষে ২ জন কিনলে)')}${chk('fs', '⚡ ফ্ল্যাশ সেল টাইমার (প্রতিদিন নিচের সময়ে শপের উপরে কাউন্টডাউন আসবে)')}<div class="grid grid-cols-2 gap-2"><div><label class="block text-[11px] font-bold text-slate-600 mb-1">ফ্ল্যাশ সেল শুরু</label><input type="time" data-of="cfg" data-k="fsA" value="${esc(c.fsA || '')}" class="${INP}"></div><div><label class="block text-[11px] font-bold text-slate-600 mb-1">ফ্ল্যাশ সেল শেষ</label><input type="time" data-of="cfg" data-k="fsB" value="${esc(c.fsB || '')}" class="${INP}"></div></div><p class="text-[11px] text-slate-500">ফ্ল্যাশ সেল টাইমার শুধু প্রচারের জন্য — ছাড়ের দাম আগের মতো &quot;অফার&quot; থেকেই আসে। টিক বদলালে ৩ সেকেন্ডে অটো পাবলিশ হয়।</p></div>
-      <div class="rounded-xl border border-slate-200 p-3 grid grid-cols-2 gap-2">${f('name', 'শপের নাম', 'সমীকরণ')}${f('phone', 'ফোন নম্বর', '01XXXXXXXXX')}${f('wa', 'WhatsApp নম্বর', '01XXXXXXXXX')}${f('fb', 'Facebook পেজ লিংক', 'https://facebook.com/...')}<div class="col-span-2">${f('note', 'ঘোষণা (শপের উপরে দেখাবে, ঐচ্ছিক)', 'যেমন: ঈদ অফার চলছে!')}</div></div>
+      <div class="rounded-xl border border-slate-200 p-3 grid grid-cols-2 gap-2">${f('name', 'শপের নাম', 'সমীকরণ')}${f('phone', 'ফোন নম্বর', '01XXXXXXXXX')}${f('wa', 'WhatsApp নম্বর', '01XXXXXXXXX')}${f('fb', 'Facebook পেজ লিংক', 'https://facebook.com/...')}</div>
       <div class="flex flex-wrap items-center gap-2"><button data-oa="pub" class="${BTN} bg-indigo-600 text-white">এখনই পাবলিশ করুন</button><a href="${esc(shopUrl('staff'))}" target="_blank" rel="noopener" class="${BTN} bg-emerald-600 text-white">🛍️ শপ পেজ খুলুন (দোকানে নিজে অর্ডার নিতে)</a></div>
       <p id="onl-pubmsg" class="text-xs text-slate-600">${esc(pubMsg)}</p>
       <p class="text-[11px] text-slate-500">ডেলিভারি চার্জ ও কম্বো অফার POS ট্যাবের আগের সেটিং থেকেই অটো আসে।</p>
@@ -7958,5 +7960,14 @@ setInterval(()=>{const a=window.CUR_USER&&window.CUR_USER.role==='admin';let b=$
 })();
 </script>
 
+<script>
+window.somiBold = function (b) {
+  var ta = b.parentElement.nextElementSibling; if (!ta || ta.tagName !== 'TEXTAREA') return;
+  var st = ta.selectionStart, en = ta.selectionEnd, v = ta.value; if (st === en) { ta.focus(); return; }
+  var sel = v.slice(st, en), bold = /^\*\*[\s\S]*\*\*$/.test(sel), nv = bold ? sel.slice(2, -2) : '**' + sel + '**';
+  ta.value = v.slice(0, st) + nv + v.slice(en); ta.setSelectionRange(st, st + nv.length);
+  ta.dispatchEvent(new Event('input', {bubbles: true})); ta.dispatchEvent(new Event('change', {bubbles: true})); ta.focus();
+};
+</script>
 </body>
 </html>
