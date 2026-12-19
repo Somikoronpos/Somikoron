@@ -4699,6 +4699,11 @@ const _rd = renderDashboard;
 renderDashboard = function () { _rd.apply(this, arguments); try { renderBalance(); lockedNote(); } catch (e) { console.error(e); } };
 const _sp = saveFullPurchaseBatch;
 saveFullPurchaseBatch = function () {
+    try {
+        const nm = (($('purchase-item-name') || {}).value || '').trim().toLowerCase(), pd = ($('purchase-date') || {}).value || new Date().toISOString().slice(0, 10), bp = Number(($('cost-buy-price') || {}).value) || 0, tp = getTotalStagedPieces();
+        const dup = nm && tp > 0 ? (appState.purchases || []).find(p => String(p.name || '').toLowerCase() === nm && p.date === pd && Number(p.pcs) === tp && Number(p.buyPrice) === bp) : null;
+        if (dup && !confirm('⚠ একই তারিখে (' + pd + ') একই আইটেম "' + dup.name + '" ' + tp + ' পিস, একই দামে আগেই সেভ করা আছে।\n\nআবার সেভ করলে ক্রয় তালিকা, স্টক আর ফান্ডের খরচ দ্বিগুণ হবে।\n\nতবু সেভ করবেন?')) return;
+    } catch (e) { console.error(e); }
     const tr = Number(($('cost-transport') || {}).value) || 0, n0 = (appState.purchases || []).length;
     const r = _sp.apply(this, arguments);
     if ((appState.purchases || []).length > n0) {
@@ -6316,6 +6321,13 @@ window.svEdit = function (id) {
     $('sv-card').scrollIntoView({ behavior: 'smooth', block: 'start' });
 };
 window.svDel = function (id) { if (!confirm('এই ইনভয়েস রেকর্ড মুছবেন?')) return; RC().invoices = RC().invoices.filter(x => x.id !== id); if (svEditId === id) svReset(); saveState(); svParts(); };
+window.svPuDel = function (id) {
+    const p = (appState.purchases || []).find(x => x.id === id); if (!p) return;
+    if (!confirm('ক্রয় এন্ট্রি মুছবেন?\n' + p.name + ' ×' + p.pcs + ' পিস (' + p.date + ')\n\nশুধু এই ক্রয়ের তালিকা থেকে মুছবে — স্টকের পিস বদলাবে না। ফান্ড থেকে এই ক্রয়ে যে টাকা কাটা হয়েছিল সেটাও ফেরত যাবে।')) return;
+    appState.purchases = appState.purchases.filter(x => x.id !== id);
+    if (Array.isArray(appState.fundUse)) appState.fundUse = appState.fundUse.filter(f => !(f.auto && f.ref === id));
+    saveState(); svParts(); try { renderDashboard(); } catch (e) {}
+};
 window.svPay = function () {
     const sid = $('sp-sup').value, a = num($('sp-amt').value), d = $('sp-date').value;
     if (!sid || !d || a <= 0) { toast('সাপ্লায়ার, তারিখ ও টাকা দিন', 'warning'); return; }
@@ -6351,9 +6363,9 @@ function svList() {
     inv.forEach(x => { const k = String(x.date || '').slice(0, 7); if (!k) return; (mt[k] = mt[k] || { p: 0, a: 0 }); mt[k].p += num(x.pcs); mt[k].a += num(x.amount); });
     const MN = ['জানুয়ারি', 'ফেব্রুয়ারি', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টেম্বর', 'অক্টোবর', 'নভেম্বর', 'ডিসেম্বর'];
     const rows = inv.map(x => {
-        const sp = pu.filter(p => p.date === x.date).reduce((s, p) => s + (p.pcs || 0), 0), due = Math.max(0, num(x.amount) - num(x.paid)), pt = PTB[x.payType] || PTB.cash;
+        const spList = pu.filter(p => p.date === x.date), sp = spList.reduce((s, p) => s + (p.pcs || 0), 0), dayInv = RC().invoices.filter(v => v.date === x.date).reduce((s, v) => s + num(v.pcs), 0), spDiff = sp - dayInv, due = Math.max(0, num(x.amount) - num(x.paid)), pt = PTB[x.payType] || PTB.cash;
         const prods = (x.items || []).length ? (x.items || []).map(i => `${esc(i.name)} <b>×${toBn(i.pcs)}</b>`).join('<br>') : '<span class="text-slate-400">—</span>';
-        return `<tr class="border-t align-top"><td class="${TD} whitespace-nowrap">${dt(x.date)}</td><td class="${TD} font-bold">${esc(x.shop || '—')}</td><td class="${TD} font-bold">${esc(x.no || '—')}</td><td class="${TD}">${esc(x.challan || '—')}</td><td class="${TD}">${prods}</td><td class="${TD}">${x.pcs ? toBn(x.pcs) : '—'}</td><td class="${TD} font-bold">${M(x.amount)}</td><td class="${TD}">${M(x.paid)}${x.payMethod ? '<span class="block text-[10px] text-slate-400">' + esc(x.payMethod) + '</span>' : ''}</td><td class="${TD} font-bold ${due > 0 ? 'text-rose-600' : 'text-slate-400'}">${due ? M(due) : '—'}</td><td class="${TD}"><span class="px-2 py-0.5 rounded-full font-bold text-[10px] ${pt[1]}">${pt[0]}</span></td><td class="${TD} text-slate-500">${esc(x.note || '')}</td><td class="${TD} text-slate-500">${sp ? toBn(sp) + ' পিস' : '—'}</td><td class="${TD} whitespace-nowrap"><button onclick="svEdit('${x.id}')" title="এডিট" class="text-slate-400 hover:text-indigo-600 mr-1"><i class="fa-solid fa-pen"></i></button><button onclick="svDel('${x.id}')" class="text-slate-400 hover:text-rose-600"><i class="fa-solid fa-trash"></i></button></td></tr>`;
+        return `<tr class="border-t align-top"><td class="${TD} whitespace-nowrap">${dt(x.date)}</td><td class="${TD} font-bold">${esc(x.shop || '—')}</td><td class="${TD} font-bold">${esc(x.no || '—')}</td><td class="${TD}">${esc(x.challan || '—')}</td><td class="${TD}">${prods}</td><td class="${TD}">${x.pcs ? toBn(x.pcs) : '—'}</td><td class="${TD} font-bold">${M(x.amount)}</td><td class="${TD}">${M(x.paid)}${x.payMethod ? '<span class="block text-[10px] text-slate-400">' + esc(x.payMethod) + '</span>' : ''}</td><td class="${TD} font-bold ${due > 0 ? 'text-rose-600' : 'text-slate-400'}">${due ? M(due) : '—'}</td><td class="${TD}"><span class="px-2 py-0.5 rounded-full font-bold text-[10px] ${pt[1]}">${pt[0]}</span></td><td class="${TD} text-slate-500">${esc(x.note || '')}</td><td class="${TD} text-slate-500">${sp ? toBn(sp) + ' পিস' : '—'}${sp && spDiff !== 0 ? `<span class=\"block text-[10px] font-bold text-amber-600\">⚠ ইনভয়েসের চেয়ে ${toBn(Math.abs(spDiff))} পিস ${spDiff > 0 ? 'বেশি' : 'কম'}</span>` : ''}${spList.length ? `<span class=\"block text-[10px] text-slate-400 leading-tight\">${spList.map(p => esc(p.name) + ' ×' + toBn(p.pcs || 0) + ' <button onclick=\"svPuDel(\'' + p.id + '\')\" title=\"এই ক্রয় এন্ট্রি মুছুন (স্টক বদলাবে না)\" class=\"text-rose-400 hover:text-rose-600\"><i class=\"fa-solid fa-xmark\"></i></button>').join('<br>')}</span>` : ''}</td><td class="${TD} whitespace-nowrap"><button onclick="svEdit('${x.id}')" title="এডিট" class="text-slate-400 hover:text-indigo-600 mr-1"><i class="fa-solid fa-pen"></i></button><button onclick="svDel('${x.id}')" class="text-slate-400 hover:text-rose-600"><i class="fa-solid fa-trash"></i></button></td></tr>`;
     }).join('');
     $('sv-list').innerHTML = (inv.length ? `<p class="text-xs font-bold text-slate-700">${svF.sup || q ? 'এই তালিকায়' : 'সর্বমোট'}: ${toBn(tp)} পিস · ${M(ta)} · ইনভয়েসে বাকি ${M(td)} &nbsp;<span class="font-normal text-slate-500">(${Object.keys(mt).sort().reverse().map(k => MN[+k.slice(5, 7) - 1] + ' ' + toBn(k.slice(0, 4)) + ': ' + toBn(mt[k].p) + ' পিস, ' + M(mt[k].a)).join(' | ')})</span></p>` : '')
         + (rows ? `<div class="overflow-x-auto"><table class="w-full text-xs"><tr class="bg-slate-50 font-bold text-slate-600"><th class="${TH}">তারিখ</th><th class="${TH}">সাপ্লায়ার</th><th class="${TH}">ইনভয়েস নং</th><th class="${TH}">চালান নং</th><th class="${TH}">প্রোডাক্ট ও পিস</th><th class="${TH}">মোট পিস</th><th class="${TH}">মোট টাকা</th><th class="${TH}">দিয়েছি</th><th class="${TH}">বাকি</th><th class="${TH}">ধরন</th><th class="${TH}">নোট</th><th class="${TH}">ওই তারিখে সফটওয়্যারে এন্ট্রি</th><th class="${TH}"></th></tr>${rows}</table></div>` : '<p class="text-sm text-slate-400">কোনো ইনভয়েস রেকর্ড নেই</p>');
@@ -7959,7 +7971,7 @@ const RS=[['sales','🧾 ইনভয়েস / বিক্রি (সবগ�
 ['cancel','🚫 শুধু বাতিল ইনভয়েস',S=>{S.sales=(S.sales||[]).filter(x=>!/cancel/i.test(x.orderStatus||''))}],
 ['orders','🛒 অনলাইন শপের অর্ডার (সব)','orders'],['notify','🔔 স্টকে-এলে-জানান অনুরোধ','notify'],
 ['delivery','🚚 ডেলিভারি হিসাব (ক্যাশ জমার চিহ্ন, কুরিয়ার, ট্র্যাকিং নম্বর)',S=>{(S.sales||[]).forEach(x=>{delete x.dmCashBack;delete x.trackingNo;delete x.courierName})}],
-['purchases','📥 ক্রয় (কেনার তালিকা)',S=>{S.purchases=[]}],['stock','📦 স্টক ও পণ্যের ছোট ছবি',S=>{S.inventory=[];S.itemPhotos={}}],
+['purchases','📥 ক্রয় (কেনার তালিকা)',S=>{S.purchases=[]}],['stock','📦 স্টক ও পণ্যের ছোট ছবি (ক্রয় তালিকাসহ — দুটো একসাথে মুছবে, যাতে পুরনো ক্রয় এন্ট্রি পড়ে না থাকে)',S=>{S.inventory=[];S.itemPhotos={};S.purchases=[]}],
 ['fund','💰 ফান্ড ও খরচের খাতা',S=>{S.fund={log:[]};S.fundUse=[];S.exp={log:[],base:0,includeStaff:true}}],
 ['offers','🏷 অফার, কম্বো ও কুপন',S=>{S.offers=[];S.comboRules=[];S.coupons=[]}],
 ['smart','📊 স্মার্ট: বাকি খাতা, সাপ্লায়ার, খরচ, জন্মদিন, ক্যাশ লগ',S=>{S.smDues=[];S.smSuppliers=[];S.smExpenses=[];S.birthdays=[];S.cashLog={}}],
