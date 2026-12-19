@@ -1615,8 +1615,15 @@ function relHtml(p) {
     return '<button type="button" class="card rl" data-act="open" data-p="' + esc(x.k) + '">' + (o ? '<span class="ofb">🏷 ' + esc(oname(o)) + '</span>' : '') + '<div class="ph" data-pid="' + esc(x.k) + '" data-iv="' + (x.iv | 0) + '">🛍️</div><div class="ci"><div class="cn">' + esc(x.n) + '</div><div class="cp">' + money(lo) + '</div></div></button>';
   }).join('') + '</div></div>';
 }
+function ldProd(p) {
+  var old = document.getElementById('ld-prod'); if (old) old.remove();
+  var lo = p.v.reduce(function (a, v) { return Math.min(a, priceOf(p, v)); }, 1e12);
+  var j = {'@context': 'https://schema.org', '@type': 'Product', name: p.n, brand: p.b ? {'@type': 'Brand', name: p.b} : undefined, offers: {'@type': 'Offer', priceCurrency: 'BDT', price: String(lo), availability: pStock(p) > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock', url: location.href}};
+  var e = document.createElement('script'); e.type = 'application/ld+json'; e.id = 'ld-prod'; e.textContent = JSON.stringify(j).replace(/</g, '\\u003c'); document.head.appendChild(e);
+}
 function drawProduct() {
   var p = sel.p, colors = [];
+  try { ldProd(p); } catch (e) {}
   p.v.forEach(function (v) { if (colors.indexOf(v.c) < 0) colors.push(v.c); });
   var vs = p.v.filter(function (v) { return v.c === sel.color; }).sort(bySize);
   var cur = V[sel.vid] ? V[sel.vid].v : null, st = cur ? stockOf(cur.i) : 0;
@@ -1691,6 +1698,8 @@ function openCart() {
   h += giftHtml();
   h += '<div class="f"><label>বিশেষ নির্দেশনা (ঐচ্ছিক)</label><input data-f="note" value="' + esc(form.note) + '" placeholder="যেমন: কল দিয়ে আসবেন"></div>';
   h += '<input class="hp" tabindex="-1" autocomplete="off" id="hp" aria-hidden="true">';
+  h += '<div class="f"><label>পেমেন্ট পদ্ধতি</label><select data-f="pay" oninput="document.getElementById(\'pay-box\').style.display=this.value===\'cod\'?\'none\':\'\'"><option value="cod"' + ((form.pay || 'cod') === 'cod' ? ' selected' : '') + '>💵 ক্যাশ অন ডেলিভারি</option><option value="bkash"' + (form.pay === 'bkash' ? ' selected' : '') + '>📱 বিকাশ (অগ্রিম)</option><option value="nagad"' + (form.pay === 'nagad' ? ' selected' : '') + '>📱 নগদ (অগ্রিম)</option></select></div>';
+  h += '<div id="pay-box" class="tip" style="' + ((form.pay || 'cod') === 'cod' ? 'display:none' : '') + '">অগ্রিম দিলে ডেলিভারি চার্জে ' + bn(ADV_OFF) + ' টাকা ছাড়। ' + esc(s.phone || s.wa || '') + ' নম্বরে <b>Send Money</b> করে নিচে TrxID লিখুন। (বিকাশ: ' + esc(s.bkash || s.phone || s.wa || '') + ' • নগদ: ' + esc(s.nagad || s.phone || s.wa || '') + ')<div class="f"><input data-f="trx" value="' + esc(form.trx || '') + '" placeholder="TrxID (যেমন 9AB3C4D5E6)" style="text-transform:uppercase"></div></div>';
   h += '<div class="cod">💵 ক্যাশ অন ডেলিভারি — পণ্য হাতে পেয়ে টাকা দেবেন। আগে কোনো পেমেন্ট লাগবে না।</div>';
   h += '<button class="btn" style="margin-top:12px" id="placebtn" data-act="place" ' + (s.open === false || !l.length ? 'disabled' : '') + '>' + (s.open === false ? 'এখন অর্ডার বন্ধ' : (!l.length ? 'অন্তত একটি পণ্য সিলেক্ট করুন' : 'অর্ডার কনফার্ম করুন (' + bn(l.length) + ')')) + '</button>';
   h += '</div></div>';
@@ -1725,6 +1734,7 @@ function sumHtml(c) {
 function phoneOk(p) { return /^(?:\+?88)?01[3-9]\d{8}$/.test(String(p).replace(/[\s-]/g, '')); }
 function normPhone(p) { p = String(p).replace(/[\s-]/g, '').replace(/^\+?88/, ''); return p; }
 
+var ADV_OFF = 20; /* অগ্রিম পেমেন্টে ডেলিভারি চার্জ ছাড় (টাকা) */
 function placeOrder() {
   var s = shop(); if (s.open === false) return toast('এখন অর্ডার নেওয়া বন্ধ');
   if ($('hp') && $('hp').value) return;
@@ -1734,6 +1744,7 @@ function placeOrder() {
   if (!phoneOk(f.phone)) return toast('সঠিক মোবাইল নম্বর দিন (01XXXXXXXXX)');
   if (f.loc !== 'shop_pickup') { if (!f.div || !f.dist || !(f.thana || '').trim()) return toast(LL('বিভাগ, জেলা ও থানা/উপজেলা বাছুন', 'Select division, district and thana/upazila')); if ((f.address || '').trim().length < 4) return toast(LL('বাসার ঠিকানা লিখুন', 'Enter your address')); }
   for (var i = 0; i < cart.length; i++) { if (!cart[i].off && V[cart[i].id] && stockOf(cart[i].id) > 0 && cart[i].qty > stockOf(cart[i].id)) return toast('"' + V[cart[i].id].p.n + '" এর এত পিস স্টকে নেই'); }
+  if ((f.pay || 'cod') !== 'cod' && !/^[A-Z0-9]{6,14}$/i.test((f.trx || '').trim())) return toast('পেমেন্টের TrxID দিন (৬-১৪ অক্ষর/সংখ্যা)');
   var log = ls.get('somi_ordlog', []).filter(function (t) { return Date.now() - t < 3600000; });
   if (log.length >= 5) return toast('অনেক অর্ডার করা হয়েছে। কিছুক্ষণ পরে চেষ্টা করুন।');
   if (Date.now() - t0 < 4000) return toast('একটু অপেক্ষা করে আবার চাপুন');
@@ -1743,12 +1754,13 @@ function placeOrder() {
     loc: f.loc, items: l.map(function (x) { return {id: x.id, name: x.p.n, brand: x.p.b || '', color: x.v.c, size: x.v.s, measure: x.v.m || '', qty: x.qty, price: x.price}; }),
     pieces: c.pcs, subtotal: c.sub, combo: c.combo + c.xd, ship: c.ship, total: c.total, note: ((c.xk === 'fo' ? '🆕প্রথম ' : '') + (c.xk === 'cp' ? '🎟কুপন:' + cpn.code + ' ' : '') + ((f.loc === 'ctg_outside' || f.loc === 'other_district') && f.courier ? '🚚কুরিয়ার:' + f.courier + '| ' : '') + (gift.on ? '🎁গিফট(দাম লিখবেন না): ' + gift.msg.trim() + ' | ' : '') + (f.note || '').trim()).slice(0, 200), src: SRC, pay: 'COD', hist: [{s: 'new', t: now}]
   };
+  var pm = f.pay || 'cod'; if (pm !== 'cod') { var trx = (f.trx || '').trim().toUpperCase(), off = Math.min(ADV_OFF, o.ship || 0); o.pay = {m: pm, trx: trx}; if (off) { o.ship -= off; o.total -= off; } o.note = (pm === 'bkash' ? '💳বিকাশ' : '💳নগদ') + ' TrxID:' + trx + (off ? ' (অগ্রিম ছাড় −' + off + ')' : '') + ' | ' + o.note; }
   var b = $('placebtn'); if (b) { b.disabled = true; b.textContent = 'পাঠানো হচ্ছে...'; }
   db.doc('orders/' + id).set(o).then(function () {
     log.push(now); ls.set('somi_ordlog', log);
-    var my = ls.get('somi_my', []); my.unshift({id: id, t: now, total: c.total, n: o.name}); ls.set('somi_my', my.slice(0, 30));
+    var my = ls.get('somi_my', []); my.unshift({id: id, t: now, total: o.total, n: o.name}); ls.set('somi_my', my.slice(0, 30));
     ls.set('somi_form', {name: f.name, phone: f.phone, address: f.address, loc: f.loc, note: ''}); gift = { on: false, msg: '' };
-    cart = cart.filter(function (c) { return c.off; }); cpn = null; lss('somi_ord', [1]); saveCart(); success(id, c.total);
+    cart = cart.filter(function (c) { return c.off; }); cpn = null; lss('somi_ord', [1]); saveCart(); try { window.fbq && fbq('track', 'Purchase', {value: o.total, currency: 'BDT'}); } catch (e) {} success(id, o.total);
   }).catch(function (e) {
     if (b) { b.disabled = false; b.textContent = 'অর্ডার কনফার্ম করুন'; }
     toast('অর্ডার পাঠানো যায়নি। ইন্টারনেট দেখে আবার চেষ্টা করুন।');
@@ -1804,10 +1816,13 @@ function drawTrack(id, o) {
   h += '<div class="sum"><div><span>পণ্যের দাম</span><span>' + money(o.subtotal) + '</span></div>' + (o.combo ? '<div><span>কম্বো ছাড়</span><span>− ' + money(o.combo) + '</span></div>' : '') + '<div><span>ডেলিভারি চার্জ</span><span>' + (o.ship ? money(o.ship) : 'ফ্রি') + '</span></div><div class="tot"><span>মোট (ক্যাশ অন ডেলিভারি)</span><span>' + money(o.total) + '</span></div></div>';
   h += '<div class="mini">📍 ' + esc(o.address) + '<br>📞 ' + esc(o.phone) + '</div>';
   if (o.status === 'new') h += '<button class="btn bad" style="margin-top:14px" data-act="cancelOrder" data-id="' + esc(id) + '">অর্ডার বাতিল করুন</button>';
+  if (o.ret) h += '<div class="ban in">↩️ ' + (o.ret.ty === 'exchange' ? 'এক্সচেঞ্জ' : 'রিটার্ন') + ' রিকোয়েস্ট পাঠানো হয়েছে — আমরা যোগাযোগ করব। কারণ: ' + esc(o.ret.x) + '</div>';
+  else if (o.status === 'delivered' && Date.now() - (times.delivered || o.t) < 7 * 864e5) h += '<button class="btn alt" style="margin-top:14px" data-act="retReq" data-id="' + esc(id) + '">↩️ রিটার্ন / এক্সচেঞ্জ রিকোয়েস্ট (৭ দিনের মধ্যে)</button>';
   if (o.status === 'delivered') {
-    if (o.rv) h += '<div class="h2">আপনার রিভিউ</div><div class="rev" style="width:auto"><div class="star">' + '★'.repeat(o.rv.r) + '☆'.repeat(5 - o.rv.r) + '</div><div style="margin-top:4px">' + esc(o.rv.x || '') + '</div></div>';
+    if (o.rv) h += '<div class="h2">আপনার রিভিউ <span class="mini" style="color:#059669">✔ ভেরিফায়েড ক্রেতা</span></div><div class="rev" style="width:auto"><div class="star">' + '★'.repeat(o.rv.r) + '☆'.repeat(5 - o.rv.r) + '</div><div style="margin-top:4px">' + esc(o.rv.x || '') + '</div></div>';
     else h += '<div class="h2">আপনার অভিজ্ঞতা জানান</div><div class="stars" id="stars">' + [1, 2, 3, 4, 5].map(function (n) { return '<button data-act="star" data-n="' + n + '">★</button>'; }).join('') + '</div><div class="f"><textarea id="rvx" rows="3" maxlength="400" placeholder="পণ্য ও সার্ভিস কেমন লেগেছে? (ঐচ্ছিক)"></textarea></div><div class="f"><label>পণ্যের ছবি (ঐচ্ছিক)</label><input type="file" accept="image/*" id="rvim" onchange="rvPhoto(this)"></div><button class="btn" style="margin-top:8px" data-act="sendrv" data-id="' + esc(id) + '">রিভিউ পাঠান</button>';
   }
+  if (!cancelled) h += '<button class="btn alt" style="margin-top:14px" data-act="rebuy" data-id="' + esc(id) + '">🔁 আবার কিনুন (এই অর্ডারের পণ্য কার্টে)</button>';
   if (s.phone || s.wa) h += '<div class="row" style="margin-top:14px">' + (s.phone ? '<a class="btn alt" style="text-decoration:none" href="tel:' + esc(s.phone) + '">📞 কল করুন</a>' : '') + (s.wa ? '<a class="btn alt" style="text-decoration:none;margin-top:0" target="_blank" rel="noopener" href="https://wa.me/' + waNum(s.wa) + '?text=' + encodeURIComponent('অর্ডার ' + fmtCode(id) + ' সম্পর্কে জানতে চাই') + '">WhatsApp</a>' : '') + '</div>';
   $('app').innerHTML = h + '</div>';
   window.__rv = window.__rv || 0;
@@ -1910,6 +1925,22 @@ var A = {
     var id = t.dataset.id;
     db.doc('orders/' + id).update({status: 'cancelled', cx: 'ক্রেতা নিজে বাতিল করেছেন', hist: firebase.firestore.FieldValue.arrayUnion({s: 'cancelled', t: Date.now(), by: 'customer'})}).then(function () { toast('অর্ডার বাতিল হয়েছে'); }, function () { toast('বাতিল করা যায়নি — দোকানে কল করুন'); });
   },
+  rebuy: function (t) {
+    db.doc('orders/' + t.dataset.id).get().then(function (sn) {
+      var o = sn.data() || {}, n = 0, miss = 0;
+      (o.items || []).forEach(function (it) {
+        if (V[it.id] && stockOf(it.id) > 0) { var q = Math.min(it.qty, stockOf(it.id)), c = cart.filter(function (x) { return x.id === it.id; })[0]; if (c) c.qty = Math.min(c.qty + q, stockOf(it.id)); else cart.push({id: it.id, qty: q}); n++; } else miss++;
+      });
+      saveCart(); try { cartBar(); } catch (e) {}
+      toast(n ? n + 'টি পণ্য কার্টে যোগ হয়েছে' + (miss ? ' • ' + miss + 'টি এখন স্টকে নেই' : '') : 'এই পণ্যগুলো এখন স্টকে নেই');
+      if (n) openCart();
+    }, function () { toast('অর্ডার পড়া যায়নি'); });
+  },
+  retReq: function (t) {
+    var ty = prompt('রিটার্ন নাকি এক্সচেঞ্জ? লিখুন: ১ = রিটার্ন, ২ = এক্সচেঞ্জ'); if (ty === null) return;
+    var r = prompt('কারণ লিখুন (যেমন: সাইজ হয়নি, পণ্যে ত্রুটি আছে)'); if (!r || r.trim().length < 3) return toast('কারণ লিখুন');
+    db.doc('orders/' + t.dataset.id).update({ret: {t: Date.now(), ty: (ty.trim() === '২' || ty.trim() === '2') ? 'exchange' : 'return', x: r.trim().slice(0, 300), st: 'new'}}).then(function () { toast('রিকোয়েস্ট পাঠানো হয়েছে'); }, function () { toast('পাঠানো যায়নি — দোকানে কল করুন'); });
+  },
   star: function (t) { window.__rv = +t.dataset.n; document.querySelectorAll('#stars button').forEach(function (b, i) { b.classList.toggle('on', i < window.__rv); }); },
   sendrv: function (t) {
     if (!window.__rv) return toast('স্টার দিন');
@@ -1931,6 +1962,8 @@ document.addEventListener('input', function (e) {
 });
 document.addEventListener('change', function (e) { if (e.target.id === 'f-loc') e.target.dispatchEvent(new Event('input', {bubbles: true})); });
 
+var FB_PIXEL_ID = ''; /* ফেসবুক Pixel ID এখানে বসান */
+if (FB_PIXEL_ID) { !function (f, b, e, v, n, t, s) { if (f.fbq) return; n = f.fbq = function () { n.callMethod ? n.callMethod.apply(n, arguments) : n.queue.push(arguments); }; if (!f._fbq) f._fbq = n; n.push = n; n.loaded = !0; n.version = '2.0'; n.queue = []; t = b.createElement(e); t.async = !0; t.src = v; s = b.getElementsByTagName(e)[0]; s.parentNode.insertBefore(t, s); }(window, document, 'script', 'https://connect.facebook.net/en_US/fbevents.js'); fbq('init', FB_PIXEL_ID); fbq('track', 'PageView'); }
 if ('serviceWorker' in navigator && location.protocol === 'https:') { navigator.serviceWorker.register('sw.js').catch(function () {}); }
 (function () { var b = document.getElementById('thm'); if (b) b.innerHTML = thmIcon(document.documentElement.classList.contains('dark')); })();
 boot();

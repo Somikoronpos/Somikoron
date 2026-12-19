@@ -3367,7 +3367,7 @@ window.somiChangePw=function(forced){
       await u.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(u.email,a));
       await u.updatePassword(n);
       try{localStorage.setItem('somi_pwdone_'+me.id,'1')}catch(e){}
-      if(me.mustChange){try{await db.doc('users/'+me.id).update({mustChange:false})}catch(e){console.warn('mustChange flag not cleared (check Rules)',e)}me.mustChange=false}
+      window.somiLog&&somiLog({action:'edit',ref:me.name,changes:[{f:'পাসওয়ার্ড',a:'',b:'বদলানো হয়েছে'}]});if(me.mustChange){try{await db.doc('users/'+me.id).update({mustChange:false})}catch(e){console.warn('mustChange flag not cleared (check Rules)',e)}me.mustChange=false}
       o.remove();pwBanner();showToast('পাসওয়ার্ড আপডেট হয়েছে ✅','success');
     }catch(e){
       g('pw-go').disabled=false;
@@ -3380,12 +3380,12 @@ window.somiLogout=out;
 
 /* ---- admin: users via Firebase ---- */
 const U=i=>appState.users[i];
-window.admSet=(i,k,x)=>{const u=U(i);if(k==='role'&&u.id===me.id){showToast('নিজের রোল নিজে বদলানো যাবে না','warning');renderAdmin();return}return db.doc('users/'+u.id).update({[k]:x}).catch(e=>showToast('সেভ হয়নি: '+e.message,'error'))};
-window.admPage=(i,k,on)=>{const p=(U(i).pages||[]).filter(x=>x!==k);if(on)p.push(k);db.doc('users/'+U(i).id).update({pages:p}).catch(e=>showToast('সেভ হয়নি: '+e.message,'error'))};
+window.admSet=(i,k,x)=>{const u=U(i);if(k==='role'&&u.id===me.id){showToast('নিজের রোল নিজে বদলানো যাবে না','warning');renderAdmin();return}return db.doc('users/'+u.id).update({[k]:x}).then(()=>{window.somiLog&&somiLog({action:'edit',ref:u.name,changes:[{f:k,a:'',b:String(x)}]})}).catch(e=>showToast('সেভ হয়নি: '+e.message,'error'))};
+window.admPage=(i,k,on)=>{const p=(U(i).pages||[]).filter(x=>x!==k);if(on)p.push(k);db.doc('users/'+U(i).id).update({pages:p}).then(()=>{window.somiLog&&somiLog({action:'edit',ref:U(i).name,changes:[{f:'pages',a:'',b:'['+p.length+' টি]'}]})}).catch(e=>showToast('সেভ হয়নি: '+e.message,'error'))};
 window.admPin=i=>{if(U(i).id!==me.id){showToast('অন্যের পাসওয়ার্ড এখান থেকে বদলানো যায় না। ইউজারটি মুছে নতুন ইউজার নেমে খুলুন, বা সে নিজে লগইন করে নিজেরটা বদলাবে।','warning');return}const p=prompt('নতুন পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)');if(!p)return;if(p.length<6){showToast('কমপক্ষে ৬ অক্ষর','warning');return}auth.currentUser.updatePassword(p).then(()=>showToast('পাসওয়ার্ড বদলানো হয়েছে','success')).catch(e=>showToast(e.code==='auth/requires-recent-login'?'নিরাপত্তার জন্য লগআউট করে আবার লগইন করে চেষ্টা করুন':'হয়নি: '+e.code,'error'))};
 window.somiDropUser=u=>{(appState.partners||[]).forEach(p=>{if(p.userId===u.id)p.userId=''});return db.doc('users/'+u.id).delete().then(()=>{if(u.email)dirKey(u.loginId||u.name).then(k=>db.doc('loginDir/'+k).set({emails:firebase.firestore.FieldValue.arrayRemove(u.email)},{merge:true})).catch(()=>{})})};
 window.somiCascade=code=>{code=String(code||'').toUpperCase();if(!code||!window.FB_MODE)return;const us=(appState.users||[]).filter(u=>u.role!=='admin'&&String(u.memberId||'').toUpperCase()===code);us.forEach(u=>somiDropUser(u));if(us.length)showToast('এই মেম্বারের '+us.length+'টি লগইন আইডিও মুছে গেছে','info');saveState()};
-window.admDel=i=>{const u=U(i);if(u.id===me.id){showToast('নিজেকে মোছা যাবে না','warning');return}if(!confirm(u.name+' কে মুছবেন? (লগইন বন্ধ হবে। একই নামে পরে নতুন আইডি আবার খোলা যাবে)'))return;somiDropUser(u).then(()=>saveState())};
+window.admDel=i=>{const u=U(i);if(u.id===me.id){showToast('নিজেকে মোছা যাবে না','warning');return}if(!confirm(u.name+' কে মুছবেন? (লগইন বন্ধ হবে। একই নামে পরে নতুন আইডি আবার খোলা যাবে)'))return;somiDropUser(u).then(()=>{window.somiLog&&somiLog({action:'del',ref:u.name,snap:''})})};
 window.admMember=(i,x)=>{const u=U(i),mid=String(x||'').trim().toUpperCase();
   if(!mid){db.doc('users/'+u.id).update({memberId:''});(appState.partners||[]).forEach(p=>{if(p.userId===u.id)p.userId=''});saveState();return}
   if(!window.somiFindMember(mid)){showToast('এই মেম্বার আইডি মেম্বার লিস্টে নেই','warning');renderAdmin();return}
@@ -3406,7 +3406,7 @@ window.admAdd=async()=>{
     try{await db.doc('loginDir/'+dk).set({emails:firebase.firestore.FieldValue.arrayUnion(em)},{merge:true})}catch(e){showToast('Firebase Rules-এ loginDir যোগ করা হয়নি — আগে Rules আপডেট করুন','error');return}
     try{c=await sec.auth().createUserWithEmailAndPassword(em,pw)}catch(e){await db.doc('loginDir/'+dk).set({emails:firebase.firestore.FieldValue.arrayRemove(em)},{merge:true}).catch(()=>{});throw e}
     await sec.auth().signOut();
-    await db.doc('users/'+c.user.uid).set({name:n.trim(),loginId:lid,email:em,role,pages:['pos','history'],memberId:mid||'',mustChange:true,ct:Date.now()});
+    await db.doc('users/'+c.user.uid).set({name:n.trim(),loginId:lid,email:em,role,pages:['pos','history'],memberId:mid||'',mustChange:true,ct:Date.now()});window.somiLog&&somiLog({action:'add',ref:n.trim()+' ('+role+')',snap:''});
     if(mid){window.somiLinkUser({id:c.user.uid,name:n},mid);saveState()}
     alert('ইউজার তৈরি হয়েছে ✅\n\nনাম: '+n+(mid?'\nমেম্বার আইডি: '+mid:'')+'\nলগইন নাম: '+n.trim()+'\nপাসওয়ার্ড: '+pw+'\n\nএই নাম ও পাসওয়ার্ড দিয়েই সে লগইন করবে (বড়/ছোট হাতের অক্ষর কোনো ব্যাপার না)।');
   }catch(e){showToast('ইউজার তৈরি হয়নি: '+(e.code||e.message),'error')}};
@@ -3414,11 +3414,11 @@ window.admAdd=async()=>{
 /* ---- presence + chat ---- */
 function social(){
   const E=t=>String(t==null?'':t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-  const hb=()=>db.doc('presence/'+me.id).set({name:me.name,uid:me.id,t:Date.now()}).catch(()=>{});hb();setInterval(hb,30000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)hb()});
+  const hb=()=>db.doc('presence/'+me.id).set({name:me.name,uid:me.id,t:Date.now(),seen:(window.__chx||{}).seen||{},ty:(window.__chx||{}).ty||null}).catch(()=>{});hb();setInterval(hb,30000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)hb()});
   const SK='somi_chseen_'+me.id,startT=Date.now();
   let seen={};try{seen=JSON.parse(localStorage.getItem(SK)||'{}')}catch(e){}
-  if(!seen.g)seen.g=startT;
-  const saveSeen=()=>{try{localStorage.setItem(SK,JSON.stringify(seen))}catch(e){}};
+  if(!seen.g)seen.g=startT;(window.__chx=window.__chx||{}).seen=seen;hb();let lastSent='',lastTy=0;
+  const saveSeen=()=>{try{localStorage.setItem(SK,JSON.stringify(seen))}catch(e){}const j=JSON.stringify(seen);if(j!==lastSent){lastSent=j;hb()}};
   let ps={},grp=[],dm={},view='list',peer=null,open=false,q='',warned=false;
   const isOn=id=>!!ps[id]&&ps[id].t>Date.now()-120000;
   const users=()=>(appState.users||[]).filter(u=>u.id!==me.id);
@@ -3436,11 +3436,13 @@ function social(){
   const dayLabel=t=>{const n=Date.now();if(dayKey(t)===dayKey(n))return 'আজ';if(dayKey(t)===dayKey(n-864e5))return 'গতকাল';return new Date(t).toLocaleDateString('bn-BD',{weekday:'long',day:'numeric',month:'long',year:'numeric'})};
   const withDays=(msgs,fn)=>{let last='';return msgs.map(m=>{const k=dayKey(m.t);let h='';if(k!==last){last=k;h=`<div class="text-center my-2"><span class="inline-block bg-slate-200 text-slate-600 text-[10px] font-bold px-3 py-0.5 rounded-full">${E(dayLabel(m.t))}</span></div>`}return h+fn(m)}).join('')};
   const d=document.createElement('div');d.className='fixed right-4 z-50';d.style.cssText='bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:2147483000';
-  d.innerHTML=`<div id="ch-box" class="hidden w-80 max-w-[92vw] bg-white rounded-2xl border shadow-2xl mb-2 overflow-hidden flex flex-col" style="height:27rem"><div id="ch-head" class="px-3 py-2 bg-indigo-600 text-white text-xs font-bold flex items-center gap-2"></div><div id="ch-sub" class="p-2 border-b"><input id="ch-q" oninput="chQ(this.value)" placeholder="🔎 নাম দিয়ে খুঁজুন" class="w-full border rounded-lg px-2 py-1 text-xs"></div><div id="ch-body" class="flex-1 overflow-y-auto p-2 text-xs"></div><div id="ch-foot" class="hidden flex border-t"><input id="ch-in" maxlength="500" class="flex-1 px-2 py-2 text-xs outline-none" placeholder="মেসেজ লিখুন..." onkeydown="if(event.key==='Enter')chSend()"><button onclick="chSend()" class="px-3 text-indigo-600 font-bold text-xs">পাঠান</button></div></div><button onclick="chToggle()" id="ch-btn" class="ml-auto block bg-indigo-600 text-white rounded-full px-4 py-2 text-xs font-bold shadow-lg relative">💬 চ্যাট</button>`;
+  d.innerHTML=`<div id="ch-box" class="hidden w-80 max-w-[92vw] bg-white rounded-2xl border shadow-2xl mb-2 overflow-hidden flex flex-col" style="height:27rem"><div id="ch-head" class="px-3 py-2 bg-indigo-600 text-white text-xs font-bold flex items-center gap-2"></div><div id="ch-sub" class="p-2 border-b"><input id="ch-q" oninput="chQ(this.value)" placeholder="🔎 নাম দিয়ে খুঁজুন" class="w-full border rounded-lg px-2 py-1 text-xs"></div><div id="ch-body" class="flex-1 overflow-y-auto p-2 text-xs"></div><div id="ch-foot" class="hidden flex border-t"><input id="ch-in" oninput="chTyping()" maxlength="500" class="flex-1 px-2 py-2 text-xs outline-none" placeholder="মেসেজ লিখুন..." onkeydown="if(event.key==='Enter')chSend()"><button onclick="chSend()" class="px-3 text-indigo-600 font-bold text-xs">পাঠান</button></div></div><button onclick="chToggle()" id="ch-btn" class="ml-auto block bg-indigo-600 text-white rounded-full px-4 py-2 text-xs font-bold shadow-lg relative">💬 চ্যাট</button>`;
   document.body.appendChild(d);
   const $c=id=>document.getElementById(id);
   const row=(id,label,sub,on,un,click)=>`<div onclick="${click}" class="flex items-center gap-2 px-2 py-2 rounded-xl hover:bg-slate-100 cursor-pointer"><span class="w-2.5 h-2.5 rounded-full ${on?'bg-emerald-500':'bg-slate-300'}"></span><span class="flex-1 min-w-0"><b class="block truncate">${E(label)}</b>${sub?`<span class="block text-[10px] text-slate-400 truncate">${E(sub)}</span>`:''}</span>${un?`<span class="bg-rose-500 text-white rounded-full px-1.5 text-[10px] font-bold">${un}</span>`:''}</div>`;
-  const bubble=(m,mine,showName)=>`<div class="${mine?'text-right':''} mb-1"><span class="inline-block max-w-[85%] text-left px-2 py-1 rounded-xl ${mine?'bg-indigo-100':'bg-slate-100'}">${showName&&!mine?`<b class="block text-[10px] text-slate-500">${E(m.name||m.fromName)}</b>`:''}${E(m.text)}<span class="block text-[9px] text-slate-400 text-right">${tm(m.t)}</span></span></div>`;
+  const typing=id=>{const p=ps[id];return !!(p&&p.ty&&p.ty.to===me.id&&Date.now()-p.ty.t<5000)};
+  const tick=m=>{const s=ps[peer]&&ps[peer].seen&&ps[peer].seen[me.id];return s&&s>=m.t?' <span style="color:#2563eb">✓✓</span>':' ✓'};
+  const bubble=(m,mine,showName,tk)=>`<div class="${mine?'text-right':''} mb-1"><span class="inline-block max-w-[85%] text-left px-2 py-1 rounded-xl ${mine?'bg-indigo-100':'bg-slate-100'}">${showName&&!mine?`<b class="block text-[10px] text-slate-500">${E(m.name||m.fromName)}</b>`:''}${E(m.text)}<span class="block text-[9px] text-slate-400 text-right">${tm(m.t)}${tk||''}</span></span></div>`;
   const btn=()=>{const un=unAll(),onN=users().filter(u=>isOn(u.id)).length;
     $c('ch-btn').innerHTML='💬 চ্যাট · '+onN+' অনলাইন'+(un?`<span class="absolute -top-1 -right-1 bg-rose-500 text-white rounded-full min-w-[18px] h-[18px] text-[10px] flex items-center justify-center px-1">${un}</span>`:'')};
   const render=()=>{
@@ -3461,11 +3463,11 @@ function social(){
     sub.style.display='none';foot.classList.remove('hidden');
     const msgs=view==='group'?grp:dmWith(peer);
     if(view==='group'){head.innerHTML=B+'<span class="flex-1">👥 সবাই (গ্রুপ চ্যাট)</span>'+X;seen.g=Math.max(seen.g||0,...grp.map(m=>m.t),0)}
-    else{head.innerHTML=B+`<span class="w-2.5 h-2.5 rounded-full ${isOn(peer)?'bg-emerald-300':'bg-slate-400'}"></span><span class="flex-1 min-w-0"><span class="block truncate">${E(nameOf(peer))}</span><span class="block font-normal text-[10px] opacity-80 truncate">${isOn(peer)?'অনলাইন':'অফলাইন · '+lastSeen(peer)}</span></span>`+X;seen[peer]=Math.max(seen[peer]||0,...msgs.map(m=>m.t),0)}
+    else{head.innerHTML=B+`<span class="w-2.5 h-2.5 rounded-full ${isOn(peer)?'bg-emerald-300':'bg-slate-400'}"></span><span class="flex-1 min-w-0"><span class="block truncate">${E(nameOf(peer))}</span><span class="block font-normal text-[10px] opacity-80 truncate">${typing(peer)?'✍️ টাইপ করছে...':(isOn(peer)?'অনলাইন':'অফলাইন · '+lastSeen(peer))}</span></span>`+X;seen[peer]=Math.max(seen[peer]||0,...msgs.map(m=>m.t),0)}
     saveSeen();
     const atEnd=body.scrollHeight-body.scrollTop-body.clientHeight<60||body.dataset.v!==view+peer;
     body.dataset.v=view+peer;
-    body.innerHTML=msgs.length?withDays(msgs,m=>bubble(m,view==='group'?mineG(m):m.from===me.id,view==='group')):'<p class="text-center text-slate-400 mt-8">এখনো কোনো মেসেজ নেই — প্রথম মেসেজ পাঠান 👋</p>';
+    body.innerHTML=msgs.length?withDays(msgs,m=>bubble(m,view==='group'?mineG(m):m.from===me.id,view==='group',view==='dm'&&m.from===me.id?tick(m):'')):'<p class="text-center text-slate-400 mt-8">এখনো কোনো মেসেজ নেই — প্রথম মেসেজ পাঠান 👋</p>';
     if(atEnd)body.scrollTop=body.scrollHeight;
     btn();
   };
@@ -3473,12 +3475,13 @@ function social(){
   window.chClose=()=>{open=false;$c('ch-box').classList.add('hidden');render()};
   window.chBack=()=>{view='list';peer=null;render()};
   window.chQ=v=>{q=v;render()};
+  window.chTyping=()=>{if(view!=='dm'||!peer)return;const n=Date.now();window.__chx.ty={to:peer,t:n};if(n-lastTy>2500){lastTy=n;hb()}};
   window.chOpen=id=>{if(id==='g'){view='group';peer=null}else{view='dm';peer=id}render();setTimeout(()=>{const i=$c('ch-in');if(i)i.focus()},50)};
   window.chSend=()=>{const i=$c('ch-in'),t=i.value.trim();if(!t)return;
     if(view==='group')db.collection('chat').add({name:me.name,uid:me.id,text:t,t:Date.now()}).catch(e=>showToast('পাঠানো যায়নি: '+e.message,'error'));
     else if(view==='dm'&&peer)db.collection('dm').add({from:me.id,to:peer,fromName:me.name,text:t,t:Date.now()}).catch(e=>showToast('পাঠানো যায়নি — Firestore Rules এ dm যোগ করুন ('+e.code+')','error'));
     i.value=''};
-  db.collection('presence').onSnapshot(s=>{ps={};s.docs.forEach(x=>{ps[x.id]=x.data()});render()});setInterval(render,20000);
+  db.collection('presence').onSnapshot(s=>{ps={};s.docs.forEach(x=>{ps[x.id]=x.data()});render();setTimeout(render,5500)});setInterval(render,20000);
   db.collection('chat').orderBy('t','desc').limit(50).onSnapshot(s=>{grp=s.docs.map(x=>x.data()).reverse();render()});
   const onDm=s=>{s.docChanges().forEach(c=>{if(c.type!=='added')return;const m=c.doc.data();dm[c.doc.id]=m;if(m.to===me.id&&m.t>startT&&!(open&&view==='dm'&&peer===m.from))showToast('💬 '+m.fromName+': '+String(m.text).slice(0,60),'info')});render()};
   const dmErr=e=>{if(!warned){warned=true;showToast('পার্সোনাল চ্যাটের জন্য Firestore Rules এ dm যোগ করুন ('+e.code+')','warning')}};
@@ -4422,6 +4425,7 @@ function track() {
     if (!snap || lastState !== appState || (appState.entryLog || []).length !== lastLen) { resync(); return; }
     const ev = postProcess(compute()); if (!ev.length || ev.length > 600) return; pushEv(ev);
 }
+window.somiLog = function (x) { try { pushEv([Object.assign({ coll: 'users', label: 'ইউজার', manual: true }, x)]); saveState(); } catch (e) { console.error(e); } };
 const _ss = saveState;
 saveState = function () { try { track(); } catch (e) { console.error(e); } return _ss.apply(this, arguments); };
 document.addEventListener('DOMContentLoaded', () => setTimeout(() => { try { resync(); } catch (e) {} }, 400));
@@ -4430,7 +4434,7 @@ const elf = { user: '', action: '', coll: '', from: '', to: '', q: '', n: 100 };
 const AL = { add: ['যোগ', 'bg-emerald-100 text-emerald-700'], edit: ['এডিট', 'bg-amber-100 text-amber-700'], del: ['মুছে ফেলা', 'bg-rose-100 text-rose-700'] };
 const tm = ts => { const d = new Date(ts); return dt(ts.slice(0, 10)) + ' ' + toBn(String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0')); };
 function logFiltered() {
-    if (window.FB_MODE && Array.isArray(appState.entryLog) && appState.entryLog.some(e => e.coll === 'users')) { appState.entryLog = appState.entryLog.filter(e => e.coll !== 'users'); lastLen = appState.entryLog.length; }
+    if (window.FB_MODE && Array.isArray(appState.entryLog) && appState.entryLog.some(e => e.coll === 'users' && !e.manual)) { appState.entryLog = appState.entryLog.filter(e => e.coll !== 'users' || e.manual); lastLen = appState.entryLog.length; }
     const q = elf.q.trim().toLowerCase();
     return (appState.entryLog || []).slice().reverse().filter(e => (!elf.user || e.user === elf.user) && (!elf.action || e.action === elf.action) && (!elf.coll || e.coll === elf.coll) && (!elf.from || e.ts.slice(0, 10) >= elf.from) && (!elf.to || e.ts.slice(0, 10) <= elf.to) &&
         (!q || (e.ref + ' ' + e.label + ' ' + e.user + ' ' + (e.changes || []).map(c => c.f + c.a + c.b).join(' ')).toLowerCase().includes(q)));
@@ -7136,9 +7140,9 @@ function card(o) {
   const rvTxt = o.rv ? `<p class="text-xs mt-1 text-amber-700">⭐ ${'★'.repeat(o.rv.r)}${'☆'.repeat(5 - o.rv.r)} ${esc(o.rv.x || '')}</p>` : '';
   return `<div class="border border-slate-200 rounded-xl p-3 space-y-2 ${o.status === 'new' ? 'bg-amber-50/50 border-amber-300' : ''}">
     <div class="flex flex-wrap items-center gap-2 justify-between"><div class="flex items-center gap-2"><span class="font-extrabold text-sm tracking-wide">${fmtCode(o.id)}</span><span class="text-[11px] px-2 py-0.5 rounded-full font-bold ${st[1]}">${st[0]}</span>${o.invoiceId ? `<span class="text-[11px] text-slate-500">${esc(o.invoiceId)}</span>` : ''}</div><span class="text-[11px] text-slate-500">${dtf(o.t)}${o.src ? ' • ' + esc(o.src) : ''}</span></div>
-    <div class="text-sm"><b>${esc(o.name)}</b> • <a class="text-indigo-600 font-semibold" href="tel:${esc(o.phone)}">${esc(o.phone)}</a><br><span class="text-slate-600 text-xs">${esc(LOCL[o.loc] || '')} — ${esc(o.address)}</span>${o.note ? `<br><span class="text-xs text-amber-700">📝 ${esc(o.note)}</span>` : ''}${o.cour ? `<br><span class="text-xs text-indigo-700">🚚 ${esc(o.cour)}</span>` : ''}${o.reason ? `<br><span class="text-xs text-rose-600">বাতিলের কারণ: ${esc(o.reason)}</span>` : ''}</div>
+    <div class="text-sm"><b>${esc(o.name)}</b> • <a class="text-indigo-600 font-semibold" href="tel:${esc(o.phone)}">${esc(o.phone)}</a><br><span class="text-slate-600 text-xs">${esc(LOCL[o.loc] || '')} — ${esc(o.address)}</span>${o.note ? `<br><span class="text-xs text-amber-700">📝 ${esc(o.note)}</span>` : ''}${o.cour ? `<br><span class="text-xs text-indigo-700">🚚 ${esc(o.cour)}</span>` : ''}${o.reason ? `<br><span class="text-xs text-rose-600">বাতিলের কারণ: ${esc(o.reason)}</span>` : ''}${o.pay ? `<br><span class="text-xs text-emerald-700">💳 ${o.pay.m === 'bkash' ? 'বিকাশ' : 'নগদ'} অগ্রিম • TrxID: <b>${esc(o.pay.trx)}</b> (পেমেন্ট এসেছে কিনা যাচাই করুন)</span>` : ''}${o.ret ? `<br><span class="text-xs text-rose-700 font-bold">↩️ ${o.ret.ty === 'exchange' ? 'এক্সচেঞ্জ' : 'রিটার্ন'} রিকোয়েস্ট: ${esc(o.ret.x)}</span>` : ''}</div>
     <ul class="text-xs text-slate-700 list-disc pl-5 space-y-0.5">${items}</ul>${wsHint}
-    <div class="text-xs text-slate-600">${o.pieces || 0} পিস • পণ্য ${money(o.subtotal)}${o.combo ? ' • ছাড় −' + money(o.combo) : ''} • ডেলিভারি ${o.ship ? money(o.ship) : 'ফ্রি'} • <b class="text-slate-900 text-sm">মোট ${money(o.total)} (COD)</b></div>${rvTxt}
+    <div class="text-xs text-slate-600">${o.pieces || 0} পিস • পণ্য ${money(o.subtotal)}${o.combo ? ' • ছাড় −' + money(o.combo) : ''} • ডেলিভারি ${o.ship ? money(o.ship) : 'ফ্রি'} • <b class="text-slate-900 text-sm">মোট ${money(o.total)} (${o.pay ? 'অগ্রিম' : 'COD'})</b></div>${rvTxt}
     <div class="flex flex-wrap gap-1.5 pt-1">${acts}<a href="tel:${esc(o.phone)}" class="${BTN} bg-slate-100 text-slate-700">📞 কল</a><a target="_blank" rel="noopener" href="${waLink(o)}" class="${BTN} bg-green-100 text-green-800">💬 WhatsApp</a>${b('copylink', '🔗 ট্র্যাক লিংক', 'bg-slate-100 text-slate-700')}</div></div>`;
 }
 
