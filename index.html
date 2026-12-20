@@ -6746,7 +6746,7 @@ const INP = 'w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 te
 
 let db = null, started = false, ORD = [], ordMap = {}, ordFirst = true;
 let sub = 'orders', filt = 'new', catQ = '', catLimit = 40;
-let lastRvh = null, lastV = null, lastMh = null, lastChunks = 0, pubBusy = false, pubMsg = '';
+let lastTg = 0, lastTgs = null, lastRvh = null, lastV = null, lastMh = null, lastChunks = 0, pubBusy = false, pubMsg = '';
 const thumbCache = {};
 
 /* ---------- helpers ---------- */
@@ -7005,6 +7005,25 @@ async function legacyPhotoSync() {
   }
   if (ch) saveState();
 }
+const tgHash = x => { let h = 0; x = String(x); for (let i = 0; i < x.length; i++) h = (h * 31 + x.charCodeAt(i)) >>> 0; return h; };
+/* শপের পেজ রিড কমাতে: ~১২টা থাম্বনেইল একটা ডকুমেন্টে (pimg/g0, g1...) — ছবির মাপ/কোয়ালিটি একই থাকে */
+async function publishThumbGroups(prods, n) {
+  const imgs = prods.filter(p => p.iv); let groups;
+  for (let t = 0; t < 6; t++) {
+    groups = Array.from({length: n}, () => ({}));
+    for (const p of imgs) {
+      let c = thumbCache[p.k];
+      if (!c || c.iv !== p.iv) { const d = await db.doc('pimg/' + p.k).get(); c = {iv: p.iv, th: d.exists ? d.data().th : ''}; thumbCache[p.k] = c; }
+      if (c.th) groups[tgHash(p.k) % n][p.k] = [p.iv, c.th];
+    }
+    if (groups.every(g => JSON.stringify(g).length < 800000)) break;
+    n *= 2;
+  }
+  const b = db.batch();
+  groups.forEach((g, i) => b.set(db.doc('pimg/g' + i), {t: g}));
+  for (let i = n; i < lastTg; i++) b.delete(db.doc('pimg/g' + i));
+  await b.commit(); return n;
+}
 async function publish(manual) {
   if (pubBusy || !db) return;
   const s = S(); if (!s.cfg.enabled && !manual) return;
@@ -7021,7 +7040,8 @@ async function publish(manual) {
     const rvd = reviewsDoc(), rvj = JSON.stringify(rvd), rvh = hsh(rvj) + rvj.length.toString(36), pr = pairsOut();
     const core = {v, rvh, chunks: chunks.length, shop: {name: c.name || 'সমীকরণ', phone: c.phone || '', wa: c.wa || '', fb: c.fb || '', note: '', open: c.open !== false, hideOos: !!c.hideOos, fd: !!c.fdAll, fdp: c.fdp !== false, sp: !!c.sp, fs: !!c.fs, fsA: c.fsA || '', fsB: c.fsB || '', logo}, sold: soldToday(), sa: soldAllOut(), rt: ratingsOut(), ds: getDS(), stock, rev: reviewsOut(), ab: pr.ab, sb: pr.sb, cc: collectOut(), cn: coinOut(), cb: comboOut(), cp: await couponOut(), fo: foOut(), bn: (appState.banners || []).slice(0, 3)};
     const mj = JSON.stringify(core), mh = hsh(mj) + mj.length.toString(36);
-    if (v === lastV && mh === lastMh && !manual) { pubBusy = false; return; }
+    const tgN = Math.max(1, Math.ceil(prods.filter(p => p.iv).length / 12)), tgSig = hsh(prods.filter(p => p.iv).map(p => p.k + ':' + p.iv).join('|')) + ':' + tgN, tgNeed = tgSig !== lastTgs;
+    if (v === lastV && mh === lastMh && !manual && !tgNeed) { pubBusy = false; return; }
     if (v !== lastV || manual) {
       const b = db.batch();
       chunks.forEach((arr, i) => b.set(db.doc('catalog/c' + i), {p: arr}));
@@ -7029,8 +7049,10 @@ async function publish(manual) {
       await b.commit();
     }
     if (rvh !== lastRvh || manual) { await db.doc('catalog/rv').set(rvd); lastRvh = rvh; }
-    await db.doc('catalog/meta').set(Object.assign({}, core, {mh, t: Date.now()}));
-    lastV = v; lastMh = mh; lastChunks = chunks.length;
+    let tgOut = lastTg;
+    if (tgNeed || manual) { try { tgOut = await publishThumbGroups(prods, tgN); } catch (e) { tgOut = 0; console.error(e); } }
+    await db.doc('catalog/meta').set(Object.assign({}, core, {mh, t: Date.now(), tg: tgOut, tgs: tgOut ? tgSig : ''}));
+    lastV = v; lastMh = mh; lastChunks = chunks.length; lastTg = tgOut; lastTgs = tgOut ? tgSig : null;
     if (coinOn()) setTimeout(() => walletSync(false), 500);
     pubMsg = '✅ সর্বশেষ পাবলিশ: ' + new Date().toLocaleTimeString('bn-BD') + ' (' + prods.length + ' টি পণ্য অনলাইনে)';
   } catch (e) { pubMsg = '❌ পাবলিশ হয়নি: ' + (e.code || e.message) + ' — Firestore Rules এ catalog যোগ করেছেন?'; console.error(e); }
@@ -7776,7 +7798,7 @@ window.switchTab = function (n) { _sw(n); if (n === 'online') { try { renderOnli
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountUI); else mountUI();
 
 async function init() {
-  try { const m = await db.doc('catalog/meta').get(); if (m.exists) { lastV = m.data().v; lastMh = m.data().mh; lastChunks = m.data().chunks || 0; lastRvh = m.data().rvh || null; } } catch (e) {}
+  try { const m = await db.doc('catalog/meta').get(); if (m.exists) { lastV = m.data().v; lastMh = m.data().mh; lastChunks = m.data().chunks || 0; lastRvh = m.data().rvh || null; lastTg = m.data().tg || 0; lastTgs = m.data().tgs || null; } } catch (e) {}
   startOrders();
   setTimeout(() => publish(false), 6000);
   setInterval(() => publish(false), 20000);

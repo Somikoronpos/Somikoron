@@ -1003,14 +1003,28 @@ function cartNudge() {
 
 /* ---------- images ---------- */
 var thumbMem = {};
+var tgP = {};
+function tgHash(x) { var h = 0; x = String(x); for (var i = 0; i < x.length; i++) h = (h * 31 + x.charCodeAt(i)) >>> 0; return h; }
+function tgLoad(pid) {
+  var n = (meta && meta.tg) | 0; if (!n) return Promise.resolve();
+  var g = tgHash(pid) % n, k = n + ':' + g;
+  if (!tgP[k]) tgP[k] = db.doc('pimg/g' + g).get().then(function (d) {
+    if (!d.exists) return; var t = d.data().t || {};
+    Object.keys(t).forEach(function (id) { var o = {iv: t[id][0], th: t[id][1]}; thumbMem['th:' + id] = o; store.set('th:' + id, o); });
+  }).catch(function () { delete tgP[k]; });
+  return tgP[k];
+}
 function thumb(pid, iv) {
   var key = 'th:' + pid;
   if (thumbMem[key] && thumbMem[key].iv === iv) return Promise.resolve(thumbMem[key].th);
   return store.get(key).then(function (c) {
     if (c && c.iv === iv) { thumbMem[key] = c; return c.th; }
-    return db.doc('pimg/' + pid).get().then(function (d) {
-      if (d.exists) { var o = {iv: d.data().v, th: d.data().th}; thumbMem[key] = o; store.set(key, o); return o.th; }
-      return '';
+    return tgLoad(pid).then(function () {
+      var m = thumbMem[key]; if (m && m.iv === iv) return m.th;
+      return db.doc('pimg/' + pid).get().then(function (d) {
+        if (d.exists) { var o = {iv: d.data().v, th: d.data().th}; thumbMem[key] = o; store.set(key, o); return o.th; }
+        return '';
+      });
     });
   }).catch(function () { return ''; });
 }
@@ -1045,16 +1059,22 @@ function indexProducts() {
   P.forEach(function (p) { p.v.forEach(function (v) { V[v.i] = {p: p, v: v}; }); });
 }
 function applyMeta(m, first) {
-  var oldV = meta && meta.v;
+  var oldV = meta && meta.v, oldH = meta && meta.rvh;
   meta = m;
   var s = shop();
   $('brand').textContent = s.name || 'সমীকরণ';
   if (s.logo && /^data:image\/png/.test(s.logo)) { $('logo').src = s.logo; }
   document.title = (s.name || 'সমীকরণ') + ' — অনলাইন শপ';
   $('banner').innerHTML = (s.open === false ? '<div class="closed">⛔ এখন অর্ডার নেওয়া বন্ধ আছে। পরে আবার আসুন।</div>' : '') + (function () { var cbs = ((m && m.cb) || []).filter(comboOn).map(function (r) { return '<a href="javascript:void(0)" data-act="deal" data-dk="c" data-dv="' + esc(r.id) + '" style="font-weight:700;text-decoration:underline;color:inherit">🎁 ' + esc(cname(r)) + '</a>'; }); return ''; })();
-  if (first || oldV !== m.v) return loadChunks(m).then(function () { render(); });
-  render();
-  return Promise.resolve();
+  var rvp = (first || oldH !== m.rvh) ? loadRv(m) : Promise.resolve();
+  if (first || oldV !== m.v) return Promise.all([rvp, loadChunks(m)]).then(function () { render(); });
+  return rvp.then(function () { render(); });
+}
+function loadRv(m) {
+  return store.get('rv').then(function (c) {
+    if (m.rvh && c && c.h === m.rvh) { RVD = c.l; return; }
+    return db.doc('catalog/rv').get().then(function (sn) { RVD = sn.exists && sn.data().l ? sn.data().l : null; store.set('rv', {h: m.rvh, l: RVD}); });
+  }).catch(function () {});
 }
 function loadChunks(m) {
   return store.get('cat').then(function (c) {
@@ -1188,15 +1208,24 @@ function boot() {
   try { firebase.initializeApp(CFG); db = firebase.firestore(); } catch (e) { $('app').innerHTML = '<div class="empty">লোড করা যায়নি।</div>'; return; }
   store.init().then(function () {
     var first = true;
-    db.doc('catalog/banner').onSnapshot(function (sn) { OCC = sn.exists ? sn.data() : null; ntc(); occ(); }, function () {});
-    db.doc('catalog/tax').onSnapshot(function (sn) { TAX = sn.exists ? sn.data() : {}; if (meta) render(); }, function () {});
-    db.doc('catalog/catimg').onSnapshot(function (sn) { CIMG = sn.exists ? sn.data() : {}; if (meta) render(); }, function () {});
-    db.doc('catalog/rv').onSnapshot(function (sn) { RVD = sn.exists && sn.data().l ? sn.data().l : null; if (meta) render(); }, function () {});
-    db.doc('catalog/meta').onSnapshot(function (sn) {
+    function cget(path, apply) {
+      var k = 'dc:' + path;
+      store.get(k).then(function (c) {
+        if (c) { apply(c.d); if (Date.now() - c.t < 600000) return; }
+        db.doc(path).get().then(function (sn) { var d = sn.exists ? sn.data() : null; store.set(k, {t: Date.now(), d: d}); apply(d); }, function () {});
+      });
+    }
+    cget('catalog/banner', function (d) { OCC = d; ntc(); occ(); });
+    cget('catalog/tax', function (d) { TAX = d || {}; if (meta) render(); });
+    cget('catalog/catimg', function (d) { CIMG = d || {}; if (meta) render(); });
+    var mUn = null, mT = null;
+    function subMeta() { if (mUn) return; mUn = db.doc('catalog/meta').onSnapshot(function (sn) {
       if (!sn.exists) { meta = null; $('app').innerHTML = '<div class="empty"><div style="font-size:44px">🛍️</div><p style="margin-top:8px">দোকান শীঘ্রই খুলছে। একটু পরে আবার দেখুন।</p></div>'; route(); return; }
       var f = first; first = false;
       applyMeta(sn.data(), f).then(function () { route(); try { if (f) { __oosKey = cartOosKey(); setTimeout(cartNudge, 600); } else cartWatch(); } catch (e) {} });
-    }, function () { $('app').innerHTML = '<div class="empty">ডেটা পড়া যায়নি। ইন্টারনেট দেখে রিফ্রেশ করুন।</div>'; });
+    }, function () { $('app').innerHTML = '<div class="empty">ডেটা পড়া যায়নি। ইন্টারনেট দেখে রিফ্রেশ করুন।</div>'; }); }
+    subMeta();
+    document.addEventListener('visibilitychange', function () { if (document.hidden) { mT = setTimeout(function () { if (mUn) { mUn(); mUn = null; } }, 180000); } else { clearTimeout(mT); subMeta(); } });
   });
 }
 
