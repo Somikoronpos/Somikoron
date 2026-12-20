@@ -1937,7 +1937,7 @@ function placeOrder() {
 }
 
 /* ---------- কাস্টমার অ্যাকাউন্ট (মোবাইল নম্বর + পাসওয়ার্ড) ---------- */
-var cu = null, acctBack = '', acctBusy = false, authOk = false;
+var cu = null, acctBack = '', acctBusy = false, authOk = false, recErr = '';
 var accEmail = function (ph) { return 'c' + normPhone(ph) + '@somikoron.shop'; };
 function accInit() {
   try { if (!firebase.auth) return; } catch (e) { return; }
@@ -1980,22 +1980,28 @@ function acctSheet(mode, msg) {
 }
 function acctHome() {
   var ph = String(cu.email || '').replace(/^c/, '').replace(/@.*$/, '');
-  sheet(accHead() + '<div class="h2" style="margin:0">' + esc(cu.displayName || 'আমার অ্যাকাউন্ট') + '</div><div class="mini">📞 ' + esc(ph) + '</div><div class="h2">আমার অর্ডার</div><div id="ac-list"><div class="mini">লোড হচ্ছে...</div></div><button class="btn alt" style="margin-top:12px" data-act="acctOut">লগ আউট</button>');
+  sheet(accHead() + '<div class="h2" style="margin:0">' + esc(cu.displayName || 'আমার অ্যাকাউন্ট') + '</div><div class="mini">📞 ' + esc(ph) + '</div>' + (recErr ? '<div class="tip bad" style="margin:8px 0">⚠ পাসওয়ার্ড রিকভারি তথ্য সেভ হয়নি (' + esc(recErr) + ') — দোকানে জানান।</div>' : '') + '<div class="h2">আমার অর্ডার</div><div id="ac-list"><div class="mini">লোড হচ্ছে...</div></div><button class="btn alt" style="margin-top:12px" data-act="acctOut">লগ আউট</button>');
   acctOrders('ac-list');
+}
+function ordInfo(id, o) {
+  var cxh = (o.hist || []).filter(function (h) { return h.s === 'cancelled'; }).pop(), me = cxh ? cxh.by === 'customer' : /ক্রেতা/.test(o.cx || '');
+  return {id: id, t: o.t || 0, total: o.total || 0, st: o.status, cb: o.status === 'cancelled' ? (me ? 'আপনি নিজে বাতিল করেছেন' : 'দোকান থেকে বাতিল করা হয়েছে') : '', ct: cxh ? cxh.t : 0, rs: o.status === 'cancelled' && !me ? (o.reason || o.cx || '') : ''};
 }
 function acctOrders(boxId) {
   if (!cu || !db) return;
   var uid = cu.uid, box = $(boxId); if (!box) return;
   db.collection('orders').where('uid', '==', uid).get().then(function (sn) {
-    var l = sn.docs.map(function (d) {
-      var o = d.data(), cxh = (o.hist || []).filter(function (h) { return h.s === 'cancelled'; }).pop(), me = cxh ? cxh.by === 'customer' : /ক্রেতা/.test(o.cx || '');
-      return {id: d.id, t: o.t || 0, total: o.total || 0, st: o.status, cb: o.status === 'cancelled' ? (me ? 'আপনি নিজে বাতিল করেছেন' : 'দোকান থেকে বাতিল করা হয়েছে') : '', ct: cxh ? cxh.t : 0};
-    });
-    var loc = ls.get('somi_my', []); loc.forEach(function (m) { if (!l.some(function (x) { return x.id === m.id; })) l.push({id: m.id, t: m.t, total: m.total, st: ''}); });
+    var l = sn.docs.map(function (d) { return ordInfo(d.id, d.data()); });
+    /* এই ডিভাইসে আগে করা (অ্যাকাউন্ট ছাড়া/অন্য অ্যাকাউন্টের) অর্ডারগুলোর অবস্থাও আনা হয় */
+    var loc = ls.get('somi_my', []).filter(function (m) { return !l.some(function (x) { return x.id === m.id; }); });
+    return Promise.all(loc.map(function (m) {
+      return db.doc('orders/' + m.id).get().then(function (d) { return d.exists ? ordInfo(m.id, d.data()) : {id: m.id, t: m.t, total: m.total, st: '', cb: '', ct: 0}; }, function () { return {id: m.id, t: m.t, total: m.total, st: '', cb: '', ct: 0}; });
+    })).then(function (more) { return l.concat(more); });
+  }).then(function (l) {
     l.sort(function (a, b) { return b.t - a.t; });
     var ST = {new: '⏳ অপেক্ষমাণ', confirmed: '✅ কনফার্ম', shipped: '🚚 ডেলিভারির পথে', delivered: '📦 ডেলিভারি হয়েছে', cancelled: '❌ বাতিল'};
     box = $(boxId); if (!box) return;
-    box.innerHTML = l.length ? l.map(function (m) { return '<button class="ord" data-act="tr" data-id="' + esc(m.id) + '"><span><b>' + fmtCode(m.id) + '</b><br><span class="mini">' + dt(m.t) + (m.st ? ' • ' + (ST[m.st] || esc(m.st)) : '') + (m.cb ? '<br><span style="color:#dc2626">' + m.cb + (m.ct ? ' • ' + dt(m.ct) : '') + '</span>' : '') + '</span></span><b>' + money(m.total) + '</b></button>'; }).join('') : '<div class="mini">এখনো কোনো অর্ডার নেই।</div>';
+    box.innerHTML = l.length ? l.map(function (m) { return '<button class="ord" data-act="tr" data-id="' + esc(m.id) + '"><span><b>' + fmtCode(m.id) + '</b><br><span class="mini">' + dt(m.t) + (m.st ? ' • ' + (ST[m.st] || esc(m.st)) : '') + (m.cb ? '<br><span style="color:#dc2626">' + m.cb + (m.ct ? ' • ' + dt(m.ct) : '') + (m.rs ? '<br>কারণ: ' + esc(m.rs) : '') + '</span>' : '') + '</span></span><b>' + money(m.total) + '</b></button>'; }).join('') : '<div class="mini">এখনো কোনো অর্ডার নেই।</div>';
   }).catch(function () { var b = $(boxId); if (b) b.innerHTML = '<div class="mini">অর্ডার তালিকা লোড করা যায়নি।</div>'; });
 }
 function acctErr(e) {
@@ -2018,7 +2024,7 @@ function acctSubmit(mode) {
   acctBusy = true; var b = $('ac-go'); if (b) { b.disabled = true; b.textContent = 'অপেক্ষা করুন...'; }
   var a = firebase.auth(), em = accEmail(ph), rq = ($('ac-q') || {}).value || '', ra = ($('ac-a') || {}).value || '';
   var job = mode === 'signup'
-    ? a.createUserWithEmailAndPassword(em, pw).then(function (r) { return r.user.updateProfile({displayName: nm.slice(0, 60)}).then(function () { cu = r.user; form.name = nm; form.phone = normPhone(ph); ls.set('somi_form', form); return recSave(ph, pw, rq, ra).catch(function () { toast('রিকভারি তথ্য সেভ হয়নি — দোকানে জানান'); }); }); })
+    ? a.createUserWithEmailAndPassword(em, pw).then(function (r) { return r.user.updateProfile({displayName: nm.slice(0, 60)}).then(function () { cu = r.user; form.name = nm; form.phone = normPhone(ph); ls.set('somi_form', form); return recSave(ph, pw, rq, ra).then(function () { recErr = ''; }, function (e) { recErr = (e && (e.code || e.message)) || 'unknown'; console.error('recSave', e); }); }); })
     : a.signInWithEmailAndPassword(em, pw);
   job.then(function () {
     acctBusy = false; toast(mode === 'signup' ? 'অ্যাকাউন্ট তৈরি হয়েছে ✓' : 'লগইন হয়েছে ✓');
@@ -2067,7 +2073,7 @@ function forgot1() {
   db.doc('recov/' + ph).get().then(function (sn) {
     if (!sn.exists) return say('এই নম্বরের রিকভারি তথ্য পাওয়া যায়নি। (নতুন অ্যাকাউন্ট খুলুন, অথবা দোকানে জানান)');
     forgotSheet('', 2, ph, sn.data().q || '');
-  }).catch(function () { say('সমস্যা হয়েছে, আবার চেষ্টা করুন।'); });
+  }).catch(function (e) { say('সমস্যা হয়েছে (' + ((e && (e.code || e.message)) || '') + ')'); });
 }
 function forgot2(t) {
   var ph = t.dataset.p, q = t.dataset.q, ans = ($('fg-a') || {}).value || '', w = ($('fg-w') || {}).value || '', w2 = ($('fg-w2') || {}).value || '', say = function (m) { var x = $('fg-m'); if (x) x.textContent = m; };
@@ -2133,7 +2139,7 @@ function drawTrack(id, o) {
   var s = shop(), cancelled = o.status === 'cancelled', idx = STEPS.map(function (x) { return x[0]; }).indexOf(o.status);
   var times = {}; (o.hist || []).forEach(function (h) { times[h.s] = h.t; });
   var h = '<div style="padding:12px 0 20px"><button class="chip" data-act="home">← দোকানে ফিরুন</button><div class="h2" style="margin-bottom:2px">অর্ডার ' + fmtCode(id) + '</div><div class="mini">' + dt(o.t) + ' • ' + esc(o.name) + '</div>';
-  if (cancelled) h += '<div class="ban bad">❌ অর্ডার বাতিল হয়েছে' + (o.reason ? ' — ' + esc(o.reason) : (o.cx ? ' — ' + esc(o.cx) : '')) + '</div>';
+  if (cancelled) { var ci = ordInfo(id, o); h += '<div class="ban bad">❌ অর্ডার বাতিল হয়েছে — ' + ci.cb + (ci.ct ? '<br><span class="mini">🕒 ' + dt(ci.ct) + '</span>' : '') + (ci.rs ? '<br><span class="mini">কারণ: ' + esc(ci.rs) + '</span>' : (o.cx && ci.cb.indexOf('নিজে') < 0 ? '' : '')) + '</div>'; }
   else if (o.status === 'delivered') h += '<div class="ban ok">✅ ডেলিভারি সম্পন্ন হয়েছে। ধন্যবাদ!</div>';
   else h += '<div class="ban in">' + esc(STEPS[idx < 0 ? 0 : idx][1]) + '</div>';
   if (!cancelled) {
