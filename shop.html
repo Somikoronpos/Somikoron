@@ -1222,7 +1222,7 @@ function boot() {
     function subMeta() { if (mUn) return; mUn = db.doc('catalog/meta').onSnapshot(function (sn) {
       if (!sn.exists) { meta = null; $('app').innerHTML = '<div class="empty"><div style="font-size:44px">🛍️</div><p style="margin-top:8px">দোকান শীঘ্রই খুলছে। একটু পরে আবার দেখুন।</p></div>'; route(); return; }
       var f = first; first = false;
-      applyMeta(sn.data(), f).then(function () { route(); try { if (f) { __oosKey = cartOosKey(); setTimeout(cartNudge, 600); } else cartWatch(); } catch (e) {} });
+      applyMeta(sn.data(), f).then(function () { route(); try { if (f) { __oosKey = cartOosKey(); setTimeout(cartNudge, 600); myOrdBar(); } else cartWatch(); } catch (e) {} });
     }, function () { $('app').innerHTML = '<div class="empty">ডেটা পড়া যায়নি। ইন্টারনেট দেখে রিফ্রেশ করুন।</div>'; }); }
     subMeta();
     document.addEventListener('visibilitychange', function () { if (document.hidden) { mT = setTimeout(function () { if (mUn) { mUn(); mUn = null; } }, 180000); } else { clearTimeout(mT); subMeta(); } });
@@ -1921,6 +1921,18 @@ function success(id, total) {
 
 /* ---------- tracking ---------- */
 var STEPS = [['new', 'অর্ডার পাওয়া গেছে', 'আমরা আপনার অর্ডার পেয়েছি, শীঘ্রই কনফার্ম করব।'], ['confirmed', 'অর্ডার কনফার্ম হয়েছে', 'ইনভয়েস তৈরি হয়েছে, পণ্য প্যাক হচ্ছে।'], ['shipped', 'ডেলিভারির পথে', 'পণ্য ডেলিভারির জন্য পাঠানো হয়েছে।'], ['delivered', 'ডেলিভারি সম্পন্ন', 'পণ্য পেয়েছেন — ধন্যবাদ!']];
+/* হোমে ঢুকলেই ক্রেতার সর্বশেষ অর্ডারের অবস্থা (শুধু ১টা read, ডেলিভারি/বাতিল হলে আর দেখায় না) */
+function myOrdBar() {
+  var my = ls.get('somi_my', []), m = my[0], box = $('myord');
+  if (!box) { var n = $('ntc'); if (!n) return; box = document.createElement('div'); box.id = 'myord'; n.parentNode.insertBefore(box, n.nextSibling); }
+  if (!m || m.fin || Date.now() - m.t > 7 * 864e5) { box.innerHTML = ''; return; }
+  db.doc('orders/' + m.id).get().then(function (sn) {
+    if (!sn.exists) { box.innerHTML = ''; return; }
+    var o = sn.data(), L = {new: '⏳ অপেক্ষমাণ (Pending) — এডিট/বাতিল করা যাবে', confirmed: '✅ কনফার্ম হয়েছে', shipped: '🚚 ডেলিভারির পথে', delivered: '📦 ডেলিভারি হয়েছে', cancelled: '❌ বাতিল হয়েছে'};
+    if (o.status === 'delivered' || o.status === 'cancelled') { m.fin = 1; ls.set('somi_my', my); }
+    box.innerHTML = '<div class="ban in" style="cursor:pointer;margin:8px 12px" data-act="tr" data-id="' + esc(m.id) + '"><b>আপনার সর্বশেষ অর্ডার ' + fmtCode(m.id) + '</b><br>' + (L[o.status] || esc(o.status)) + ' — দেখতে ক্লিক করুন</div>';
+  }).catch(function () {});
+}
 function showTrackEntry() {
   if (trackUnsub) { trackUnsub(); trackUnsub = null; }
   $('searchbar').style.display = 'none'; $('cartbar').style.display = 'none';
@@ -1961,7 +1973,7 @@ function drawTrack(id, o) {
   }).join('');
   h += '<div class="sum"><div><span>পণ্যের দাম</span><span>' + money(o.subtotal) + '</span></div>' + (o.combo ? '<div><span>কম্বো ছাড়</span><span>− ' + money(o.combo) + '</span></div>' : '') + '<div><span>ডেলিভারি চার্জ</span><span>' + (o.ship ? money(o.ship) : 'ফ্রি') + '</span></div><div class="tot"><span>মোট (ক্যাশ অন ডেলিভারি)</span><span>' + money(o.total) + '</span></div></div>';
   h += '<div class="mini">📍 ' + esc(o.address) + '<br>📞 ' + esc(o.phone) + '</div>';
-  if (o.status === 'new') h += '<button class="btn bad" style="margin-top:14px" data-act="cancelOrder" data-id="' + esc(id) + '">অর্ডার বাতিল করুন</button>';
+  if (o.status === 'new') h += '<div class="ban in" style="margin-top:12px">⏳ অর্ডার এখনো অপেক্ষমাণ (Pending) — আমরা কনফার্ম করার আগে পর্যন্ত আপনি এডিট বা বাতিল করতে পারবেন।</div><button class="btn" style="margin-top:8px" data-act="editOrder" data-id="' + esc(id) + '">✏️ অর্ডার এডিট করুন</button><button class="btn bad" style="margin-top:8px" data-act="cancelOrder" data-id="' + esc(id) + '">অর্ডার বাতিল করুন</button>';
   if (o.ret) h += '<div class="ban in">↩️ ' + (o.ret.ty === 'exchange' ? 'এক্সচেঞ্জ' : 'রিটার্ন') + ' রিকোয়েস্ট পাঠানো হয়েছে — আমরা যোগাযোগ করব। কারণ: ' + esc(o.ret.x) + '</div>';
   else if (o.status === 'delivered' && Date.now() - (times.delivered || o.t) < 7 * 864e5) h += '<button class="btn alt" style="margin-top:14px" data-act="retReq" data-id="' + esc(id) + '">↩️ রিটার্ন / এক্সচেঞ্জ রিকোয়েস্ট (৭ দিনের মধ্যে)</button>';
   if (o.status === 'delivered') {
@@ -2065,6 +2077,38 @@ var A = {
   track: function () { location.hash = '#track'; },
   home: function () { history.replaceState(null, '', location.pathname + location.search); closeSheet(); route(); },
   gotrack: function () { var c = normCode($('tc').value); if (c.length < 8) return toast('সঠিক কোড লিখুন'); location.hash = '#track=' + c; },
+  editOrder: function (t) {
+    var id = t.dataset.id;
+    db.doc('orders/' + id).get().then(function (sn) {
+      var o = sn.data(); if (!o || o.status !== 'new') return toast('অর্ডার কনফার্ম হয়ে গেছে, আর এডিট করা যায় না');
+      var qe = !o.combo && !o.pay && !/কয়েন|কুপন|প্রথম/.test(o.note || '');
+      var h = '<div class="h2">✏️ অর্ডার এডিট</div><div class="f"><label>নাম</label><input id="ed_n" value="' + esc(o.name) + '"></div><div class="f"><label>মোবাইল</label><input id="ed_p" value="' + esc(o.phone) + '"></div><div class="f"><label>ঠিকানা</label><textarea id="ed_a" rows="3">' + esc(o.address) + '</textarea></div>';
+      if (qe) h += '<div class="h2">পরিমাণ (০ দিলে পণ্যটি বাদ যাবে)</div>' + o.items.map(function (x, i) { return '<div class="ln"><div class="t"><b>' + esc(x.name) + '</b> ' + esc(x.color || '') + ' ' + esc(x.size && x.size !== 'No Size' ? x.size : '') + '</div><input id="ed_q' + i + '" type="number" min="0" value="' + x.qty + '" style="width:70px"></div>'; }).join('');
+      else h += '<p class="mini">কুপন/কম্বো/অগ্রিম পেমেন্ট থাকায় পণ্যের পরিমাণ বদলানো যাবে না। বদলাতে চাইলে অর্ডার বাতিল করে নতুন করে দিন।</p>';
+      sheet(h + '<button class="btn" data-act="saveEdit" data-id="' + esc(id) + '">সেভ করুন</button><button class="btn alt" data-act="closeSheet">বন্ধ করুন</button>');
+    });
+  },
+  saveEdit: function (t) {
+    var id = t.dataset.id, nm = $('ed_n').value.trim(), ph = $('ed_p').value, ad = $('ed_a').value.trim();
+    if (!nm) return toast('নাম লিখুন'); if (!phoneOk(ph)) return toast('সঠিক মোবাইল নম্বর দিন (01XXXXXXXXX)'); if (ad.length < 4) return toast('ঠিকানা লিখুন');
+    db.doc('orders/' + id).get().then(function (sn) {
+      var o = sn.data(); if (!o || o.status !== 'new') return toast('অর্ডার কনফার্ম হয়ে গেছে, আর এডিট করা যায় না');
+      var u = {name: nm.slice(0, 80), phone: normPhone(ph), address: ad.slice(0, 300)};
+      if ($('ed_q0')) {
+        var its = [], sub = 0, pc = 0;
+        for (var i = 0; i < o.items.length; i++) {
+          var x = o.items[i], q = Math.max(0, Math.min(99, parseInt($('ed_q' + i).value, 10) || 0));
+          if (q > x.qty && stockOf(x.id) > 0 && q > stockOf(x.id)) return toast('"' + x.name + '" এর এত পিস স্টকে নেই');
+          if (q) { its.push(Object.assign({}, x, {qty: q})); sub += q * x.price; pc += q; }
+        }
+        if (!its.length) return toast('অন্তত একটা পণ্য রাখুন, নইলে অর্ডার বাতিল করুন');
+        u.items = its; u.pieces = pc; u.subtotal = sub; u.total = sub + (o.ship || 0);
+      }
+      u.note = (/^✏️এডিট/.test(o.note || '') ? '' : '✏️এডিট করা হয়েছে | ') + (o.note || '');
+      u.hist = firebase.firestore.FieldValue.arrayUnion({s: 'edited', t: Date.now(), by: 'customer'});
+      db.doc('orders/' + id).update(u).then(function () { $('sheet').innerHTML = ''; document.body.style.overflow = ''; toast('অর্ডার আপডেট হয়েছে'); }, function () { toast('এডিট করা যায়নি — দোকানে কল করুন'); });
+    });
+  },
   tr: function (t) { location.hash = '#track=' + t.dataset.id; },
   cancelOrder: function (t) {
     if (!confirm('অর্ডারটি বাতিল করবেন?')) return;
