@@ -2082,9 +2082,13 @@ var A = {
     db.doc('orders/' + id).get().then(function (sn) {
       var o = sn.data(); if (!o || o.status !== 'new') return toast('অর্ডার কনফার্ম হয়ে গেছে, আর এডিট করা যায় না');
       var qe = !o.combo && !o.pay && !/কয়েন|কুপন|প্রথম/.test(o.note || '');
-      var h = '<div class="h2">✏️ অর্ডার এডিট</div><div class="f"><label>নাম</label><input id="ed_n" value="' + esc(o.name) + '"></div><div class="f"><label>মোবাইল</label><input id="ed_p" value="' + esc(o.phone) + '"></div><div class="f"><label>ঠিকানা</label><textarea id="ed_a" rows="3">' + esc(o.address) + '</textarea></div>';
-      if (qe) h += '<div class="h2">পরিমাণ (০ দিলে পণ্যটি বাদ যাবে)</div>' + o.items.map(function (x, i) { return '<div class="ln"><div class="t"><b>' + esc(x.name) + '</b> ' + esc(x.color || '') + ' ' + esc(x.size && x.size !== 'No Size' ? x.size : '') + '</div><input id="ed_q' + i + '" type="number" min="0" value="' + x.qty + '" style="width:70px"></div>'; }).join('');
-      else h += '<p class="mini">কুপন/কম্বো/অগ্রিম পেমেন্ট থাকায় পণ্যের পরিমাণ বদলানো যাবে না। বদলাতে চাইলে অর্ডার বাতিল করে নতুন করে দিন।</p>';
+      var h = '<div class="h2">✏️ অর্ডার এডিট</div><div class="f"><label>নাম</label><input id="ed_n" value="' + esc(o.name) + '"></div><div class="f"><label>মোবাইল</label><input id="ed_p" value="' + esc(o.phone) + '"></div><div class="f"><label>ঠিকানা</label><textarea id="ed_a" rows="3">' + esc(o.address) + '</textarea></div><div class="h2">পণ্য' + (qe ? ' (পরিমাণ ০ দিলে বাদ যাবে)' : '') + '</div>';
+      h += o.items.map(function (x, i) {
+        var cur = V[x.id], sel = '';
+        if (cur) sel = '<select id="ed_v' + i + '" style="width:100%;margin-top:4px">' + cur.p.v.filter(function (v) { return v.i === x.id || (stockOf(v.i) > 0 && (qe || priceOf(cur.p, v) === x.price)); }).map(function (v) { return '<option value="' + esc(v.i) + '"' + (v.i === x.id ? ' selected' : '') + '>' + esc(v.c || '') + (v.s && v.s !== 'No Size' ? ' • ' + esc(v.s) : '') + (v.m ? ' × ' + esc(v.m) : '') + (qe ? ' — ' + money(priceOf(cur.p, v)) : '') + '</option>'; }).join('') + '</select>';
+        return '<div class="ln" style="display:block"><b>' + esc(x.name) + '</b>' + (sel || '<div class="mini">' + esc(x.color || '') + ' ' + esc(x.size || '') + '</div>') + (qe ? '<div style="margin-top:4px">পরিমাণ: <input id="ed_q' + i + '" type="number" min="0" value="' + x.qty + '" style="width:70px"></div>' : '<div class="mini">' + bn(x.qty) + ' পিস</div>') + '</div>';
+      }).join('');
+      if (!qe) h += '<p class="mini">কুপন/কম্বো/অগ্রিম পেমেন্ট থাকায় পরিমাণ বদলানো যাবে না, আর শুধু একই দামের কালার/সাইজ বাছা যাবে। অন্য কিছু চাইলে অর্ডার বাতিল করে নতুন করে দিন।</p>';
       sheet(h + '<button class="btn" data-act="saveEdit" data-id="' + esc(id) + '">সেভ করুন</button><button class="btn alt" data-act="closeSheet">বন্ধ করুন</button>');
     });
   },
@@ -2093,17 +2097,18 @@ var A = {
     if (!nm) return toast('নাম লিখুন'); if (!phoneOk(ph)) return toast('সঠিক মোবাইল নম্বর দিন (01XXXXXXXXX)'); if (ad.length < 4) return toast('ঠিকানা লিখুন');
     db.doc('orders/' + id).get().then(function (sn) {
       var o = sn.data(); if (!o || o.status !== 'new') return toast('অর্ডার কনফার্ম হয়ে গেছে, আর এডিট করা যায় না');
-      var u = {name: nm.slice(0, 80), phone: normPhone(ph), address: ad.slice(0, 300)};
-      if ($('ed_q0')) {
-        var its = [], sub = 0, pc = 0;
-        for (var i = 0; i < o.items.length; i++) {
-          var x = o.items[i], q = Math.max(0, Math.min(99, parseInt($('ed_q' + i).value, 10) || 0));
-          if (q > x.qty && stockOf(x.id) > 0 && q > stockOf(x.id)) return toast('"' + x.name + '" এর এত পিস স্টকে নেই');
-          if (q) { its.push(Object.assign({}, x, {qty: q})); sub += q * x.price; pc += q; }
+      var u = {name: nm.slice(0, 80), phone: normPhone(ph), address: ad.slice(0, 300)}, qe = !!$('ed_q0'), its = [], sub = 0, pc = 0;
+      for (var i = 0; i < o.items.length; i++) {
+        var x = o.items[i], q = qe ? Math.max(0, Math.min(99, parseInt($('ed_q' + i).value, 10) || 0)) : x.qty, se = $('ed_v' + i), vid = se ? se.value : x.id, it = x;
+        if (vid !== x.id && V[vid]) {
+          var nv = V[vid]; it = Object.assign({}, x, {id: vid, color: nv.v.c, size: nv.v.s, measure: nv.v.m || '', price: qe ? priceOf(nv.p, nv.v) : x.price});
         }
-        if (!its.length) return toast('অন্তত একটা পণ্য রাখুন, নইলে অর্ডার বাতিল করুন');
-        u.items = its; u.pieces = pc; u.subtotal = sub; u.total = sub + (o.ship || 0);
+        if (q && (q > x.qty || vid !== x.id) && stockOf(vid) > 0 && q > stockOf(vid)) return toast('"' + x.name + '" এর এত পিস স্টকে নেই');
+        if (q) { its.push(Object.assign({}, it, {qty: q})); sub += q * it.price; pc += q; }
       }
+      if (!its.length) return toast('অন্তত একটা পণ্য রাখুন, নইলে অর্ডার বাতিল করুন');
+      u.items = its; u.pieces = pc;
+      if (qe) { u.subtotal = sub; u.total = sub + (o.ship || 0); }
       u.note = (/^✏️এডিট/.test(o.note || '') ? '' : '✏️এডিট করা হয়েছে | ') + (o.note || '');
       u.hist = firebase.firestore.FieldValue.arrayUnion({s: 'edited', t: Date.now(), by: 'customer'});
       db.doc('orders/' + id).update(u).then(function () { $('sheet').innerHTML = ''; document.body.style.overflow = ''; toast('অর্ডার আপডেট হয়েছে'); }, function () { toast('এডিট করা যায়নি — দোকানে কল করুন'); });
