@@ -1208,6 +1208,9 @@
         const szDisp = sz => sz === 'No Size' ? 'সাইজ নেই' : sz;
         const encKey = k => encodeURIComponent(k).replace(/'/g, '%27');
         const itemKeyOf = i => i.brand ? `${i.name} • ${i.brand}` : i.name;
+        /* প্রতিটি ভ্যারিয়েন্টের আইডি অনন্য রাখে (আগে র‍্যান্ডম আইডি মিলে গেলে অনলাইন অর্ডারে ভুল রং আসতে পারত) */
+        const newVid = () => { const used = new Set(((typeof appState !== 'undefined' && appState.inventory) || []).map(i => i.id)); let id; do { id = 'P' + Math.random().toString(36).substring(2, 7).toUpperCase().padEnd(5, '0'); } while (used.has(id)); return id; };
+        const fixDupIds = () => { const seen = new Set(); let ch = false; ((typeof appState !== 'undefined' && appState.inventory) || []).forEach(i => { if (!i.id || seen.has(i.id)) { i.id = newVid(); ch = true; } seen.add(i.id); }); if (ch) { try { saveState(); } catch (e) {} } return ch; };
         const brandLabel = b => b ? b : 'ব্র্যান্ড নেই';
         function getDS() { return { ...DEFAULT_DELIVERY, ...((typeof appState !== 'undefined' && appState.deliverySettings) || {}) }; }
 
@@ -1881,7 +1884,7 @@
                         existing.landedCost = landedCost;
                     } else {
                         appState.inventory.unshift({
-                            id: 'P' + Math.random().toString(36).substring(2, 7).toUpperCase(),
+                            id: newVid(),
                             name: itemName,
                             color: batch.color,
                             size: szObj.size,
@@ -2795,7 +2798,7 @@
                         inv.qty += retQty;
                     } else {
                         appState.inventory.unshift({
-                            id: item.id || ('P' + Math.random().toString(36).substring(2, 7).toUpperCase()),
+                            id: item.id || newVid(),
                             name: item.name,
                             color: item.color,
                             size: item.size,
@@ -5516,7 +5519,7 @@ window.exchDo = function (id) {
     if (!nv) { toast('যে পণ্য দেওয়া হবে সেটা বাছুন', 'warning'); return; } if (q < 1 || q > max) { toast('পিস সংখ্যা ১ থেকে ' + max + ' এর মধ্যে দিন', 'warning'); return; }
     if ((Number(nv.qty) || 0) < q) { toast('নতুন পণ্যের স্টকে মাত্র ' + nv.qty + ' পিস', 'warning'); return; } if (!cat) { toast('কারণ বাছুন', 'warning'); return; }
     const oldInv = appState.inventory.find(v => v.id === it.id) || appState.inventory.find(v => v.name === it.name && v.color === it.color && v.size === it.size);
-    if (oldInv) oldInv.qty += q; else appState.inventory.unshift({ id: it.id || ('P' + Math.random().toString(36).substring(2, 7).toUpperCase()), name: it.name, color: it.color, size: it.size, brand: it.brand || '', measure: it.measure || '', qty: q, buyPrice: it.landedCost || it.sellPrice, landedCost: it.landedCost || it.sellPrice, sellPrice: it.sellPrice });
+    if (oldInv) oldInv.qty += q; else appState.inventory.unshift({ id: it.id || newVid(), name: it.name, color: it.color, size: it.size, brand: it.brand || '', measure: it.measure || '', qty: q, buyPrice: it.landedCost || it.sellPrice, landedCost: it.landedCost || it.sellPrice, sellPrice: it.sellPrice });
     nv.qty -= q;
     const oldCost = q * (it.landedCost || it.buyPrice || 0), newCost = q * (nv.landedCost || nv.buyPrice || 0), fromTxt = it.color + ' ' + szDisp(it.size);
     it.returnedQty = (it.returnedQty || 0) + q; sale.returnedPieces = (sale.returnedPieces || 0) + q; sale.returnDeductionAmount = (sale.returnDeductionAmount || 0) + q * it.sellPrice;
@@ -7031,6 +7034,7 @@ async function publish(manual) {
   try {
     autoApprove(); await archiveSync();
     await legacyPhotoSync();
+    try { fixDupIds(); } catch (e) {}
     const {prods, stock} = buildCatalog();
     const pj = JSON.stringify(prods), v = hsh(pj) + pj.length.toString(36);
     const chunks = []; let cur = [], size = 0;
@@ -7127,11 +7131,18 @@ async function specialOrder(id) {
   try { openMemoModal(sale); } catch (e) { console.error(e); }
 }
 
+const sameVar = (i, it) => (i.name || '') === (it.name || '') && (i.brand || '') === (it.brand || '') && String(i.color || '').trim().toLowerCase() === String(it.color || '').trim().toLowerCase() && (i.size || 'No Size') === (it.size || 'No Size') && (i.measure || '') === (it.measure || '');
+/* অনলাইন অর্ডারের আইটেম খোঁজা: আইডি + রং + সাইজ মিলিয়ে (আইডি মিললেও রং/সাইজ আলাদা হলে সঠিকটা খুঁজে নেয়) */
+function findInvForOrder(it) {
+  const all = appState.inventory || [], byId = all.filter(i => i.id === it.id);
+  const good = byId.find(i => sameVar(i, it)); if (good) return good;
+  return all.find(i => sameVar(i, it) && !i.closed && (i.qty || 0) > 0) || all.find(i => sameVar(i, it)) || byId[0];
+}
 async function confirmOrder(id) {
   const o = ordMap[id]; if (!o || o.status !== 'new') return;
   const lines = [], short = [];
   (o.items || []).forEach(it => {
-    const inv = (appState.inventory || []).find(i => i.id === it.id);
+    const inv = findInvForOrder(it);
     if (!inv) { short.push(it.name + ' (' + it.color + '/' + it.size + ') — স্টক তালিকায় নেই'); return; }
     const q = Math.min(it.qty, inv.qty || 0);
     if (q < it.qty) short.push(it.name + ' (' + it.color + '/' + it.size + ') — চেয়েছে ' + it.qty + ', আছে ' + (inv.qty || 0));
