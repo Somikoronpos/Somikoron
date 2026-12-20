@@ -1839,7 +1839,7 @@ function openCart() {
   __oosKey = cartOosKey();
   var c = calc(l, form.loc), d = ds(), s = shop();
   var h = '<div class="sh"><b class="ctt">' + LL('কার্ট (' + bn(all.length) + ')', 'Cart (' + all.length + ')') + '</b><button class="x" data-act="closeSheet">✕</button></div>';
-  if (!cu) h += '<div class="tip" style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px"><span>👤 লগইন করে অর্ডার করলে সব অর্ডার যেকোনো মোবাইলে দেখতে পারবেন</span><button type="button" class="chip" data-act="acct" data-b="cart">লগইন / সাইন আপ</button></div>';
+  if (!cu) h += '<div class="tip" style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px"><span>👤 অর্ডার করতে অ্যাকাউন্ট (মোবাইল নম্বর + পাসওয়ার্ড) লাগবে — এতে সব অর্ডার ট্র্যাক করা যাবে</span><button type="button" class="chip" data-act="acct" data-b="cart">লগইন / সাইন আপ</button></div>';
   h += '<div class="cgrid"><div class="cleft"><div class="selrow"><label class="selall"><input type="checkbox" data-act="csall"' + (l.length === okAll.length && okAll.length ? ' checked' : '') + (okAll.length ? '' : ' disabled') + '> ' + LL('সব সিলেক্ট', 'Select all') + ' (' + bn(l.length) + '/' + bn(okAll.length) + ')</label><button type="button" class="delsel" data-act="cdelsel">' + LL('সিলেক্ট করা মুছুন', 'Delete selected items') + '</button></div>' + cartOfferBar() + (nOos ? '<div class="tip bad">⚠ ' + LL('কিছু পণ্যের স্টক শেষ হয়ে গেছে (লাল চিহ্নিত) — ওগুলো আর অর্ডার করা যাবে না, মুছে দিন। বাকিগুলো অর্ডার করতে পারবেন।', 'Some items are out of stock (marked red) and cannot be ordered — remove them. You can still order the rest.') + '</div>' : '') + (cl ? '<div class="tip">ℹ️ ' + LL('কিছু পণ্যের স্টক কমে যাওয়ায় পিস কমিয়ে দেওয়া হয়েছে', 'Some quantities were reduced to match the available stock') + '</div>' : '');
   h += all.map(function (x) {
     var base = x.v.p, sale = x.price < base, pc = sale ? Math.round((1 - x.price / base) * 100) : 0, st = stockOf(x.id);
@@ -1904,6 +1904,7 @@ var ADV_OFF = 20; /* অগ্রিম পেমেন্টে ডেলিভ
 function placeOrder() {
   var s = shop(); if (s.open === false) return toast('এখন অর্ডার নেওয়া বন্ধ');
   if ($('hp') && $('hp').value) return;
+  if (!cu && authOk) { acctBack = 'cart'; acctSheet('signup', 'অর্ডার করতে আগে অ্যাকাউন্ট খুলুন বা লগইন করুন (মোবাইল নম্বর + পাসওয়ার্ড)'); toast('অর্ডার করতে লগইন লাগবে'); return; }
   var l = cartLines(); if (!l.length) return toast('কার্ট খালি');
   var f = form;
   if (!f.name.trim()) return toast('আপনার নাম লিখুন');
@@ -1935,10 +1936,11 @@ function placeOrder() {
 }
 
 /* ---------- কাস্টমার অ্যাকাউন্ট (মোবাইল নম্বর + পাসওয়ার্ড) ---------- */
-var cu = null, acctBack = '', acctBusy = false;
+var cu = null, acctBack = '', acctBusy = false, authOk = false;
 var accEmail = function (ph) { return 'c' + normPhone(ph) + '@somikoron.shop'; };
 function accInit() {
   try { if (!firebase.auth) return; } catch (e) { return; }
+  authOk = true;
   try {
     firebase.auth().onAuthStateChanged(function (u) {
       cu = u || null;
@@ -1956,8 +1958,7 @@ function accInit() {
 }
 function accHead() {
   var lg = ($('logo') || {}).src || '';
-  return '<div class="sh"><b></b><button class="x" data-act="closeSheet">✕</button></div>' +
-    '<div style="margin:-6px -16px 14px;padding:18px 20px;background:linear-gradient(135deg,#fffaf0,#fdebd0 60%,#fff6e6);border-bottom:3px solid #ea7a1a"><div style="display:flex;flex-direction:column;align-items:center;gap:6px;width:100%"><img src="' + esc(lg) + '" style="height:64px;width:auto;max-width:100%;display:block;object-fit:contain;filter:drop-shadow(0 1px 2px rgba(15,23,42,.28))" alt="সমীকরণ"><div style="font-size:9px;letter-spacing:.22em;color:#b45309;font-weight:700">THE EQUATION OF MODERN WEAR</div></div></div>';
+  return '<div style="position:relative;margin:-16px -16px 14px;padding:22px 20px 18px;border-radius:20px 20px 0 0;background:linear-gradient(135deg,#fffaf0,#fdebd0 60%,#fff6e6);border-bottom:3px solid #ea7a1a"><button class="x" type="button" data-act="closeSheet" aria-label="বন্ধ" style="position:absolute;top:10px;right:10px;background:rgba(255,255,255,.55)">✕</button><div style="display:flex;flex-direction:column;align-items:center;gap:6px;width:100%"><img src="' + esc(lg) + '" style="height:64px;width:auto;max-width:100%;display:block;object-fit:contain;filter:drop-shadow(0 1px 2px rgba(15,23,42,.28))" alt="সমীকরণ"><div style="font-size:9px;letter-spacing:.22em;color:#b45309;font-weight:700">THE EQUATION OF MODERN WEAR</div></div></div>';
 }
 function acctSheet(mode, msg) {
   if (typeof firebase === 'undefined' || !firebase.auth) { toast('অ্যাকাউন্ট সিস্টেম লোড হয়নি — পেজ রিফ্রেশ করুন'); return; }
@@ -1967,10 +1968,13 @@ function acctSheet(mode, msg) {
   if (mode === 'signup') h += '<div class="f"><label>আপনার নাম</label><input id="ac-n" autocomplete="name" value="' + esc(form.name || '') + '"></div>';
   h += '<div class="f"><label>মোবাইল নম্বর</label><input id="ac-p" type="tel" inputmode="numeric" autocomplete="username" placeholder="01XXXXXXXXX" value="' + esc(form.phone || '') + '"></div>' +
     '<div class="f"><label>পাসওয়ার্ড' + (mode === 'signup' ? ' (কমপক্ষে ৬ অক্ষর)' : '') + '</label><input id="ac-w" type="password" autocomplete="' + (mode === 'signup' ? 'new-password' : 'current-password') + '"></div>';
-  if (mode === 'signup') h += '<div class="f"><label>পাসওয়ার্ড আবার লিখুন</label><input id="ac-w2" type="password" autocomplete="new-password"></div>';
+  if (mode === 'signup') h += '<div class="f"><label>পাসওয়ার্ড আবার লিখুন</label><input id="ac-w2" type="password" autocomplete="new-password"></div>' +
+    '<div class="f"><label>🔐 নিরাপত্তা প্রশ্ন (পাসওয়ার্ড ভুলে গেলে লাগবে)</label><select id="ac-q">' + REC_Q.map(function (q) { return '<option>' + esc(q) + '</option>'; }).join('') + '</select></div>' +
+    '<div class="f"><label>প্রশ্নের উত্তর (মনে রাখবেন)</label><input id="ac-a" autocomplete="off"></div>';
   h += '<div id="ac-m" class="mini" style="color:#dc2626;min-height:18px;margin:6px 0">' + esc(msg || '') + '</div>' +
     '<button class="btn" id="ac-go" data-act="acctGo" data-m="' + mode + '">' + (mode === 'signup' ? 'অ্যাকাউন্ট খুলুন' : 'লগইন করুন') + '</button>' +
-    '<div class="mini" style="margin-top:10px;text-align:center">অ্যাকাউন্ট থাকলে যেকোনো মোবাইল থেকে লগইন করে আপনার সব অর্ডার (আগের ও বর্তমান) দেখতে পারবেন।<br>পাসওয়ার্ড ভুলে গেলে দোকানে কল/মেসেজ করুন।</div>';
+    (mode === 'login' ? '<button type="button" class="chip" style="margin:10px auto 0;display:block" data-act="acctForgot">🔑 পাসওয়ার্ড ভুলে গেছেন?</button>' : '') +
+    '<div class="mini" style="margin-top:10px;text-align:center">অ্যাকাউন্ট থাকলে যেকোনো মোবাইল থেকে লগইন করে আপনার সব অর্ডার (আগের ও বর্তমান) দেখতে পারবেন।</div>';
   sheet(h);
 }
 function acctHome() {
@@ -2006,17 +2010,77 @@ function acctSubmit(mode) {
   if (!phoneOk(ph)) return say('সঠিক মোবাইল নম্বর দিন (01XXXXXXXXX)');
   if (pw.length < 6) return say('পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের দিন');
   var nm = '';
-  if (mode === 'signup') { nm = (($('ac-n') || {}).value || '').trim(); if (!nm) return say('আপনার নাম লিখুন'); if (pw !== (($('ac-w2') || {}).value || '')) return say('দুটি পাসওয়ার্ড মিলছে না'); }
+  if (mode === 'signup') { nm = (($('ac-n') || {}).value || '').trim(); if (!nm) return say('আপনার নাম লিখুন'); if (pw !== (($('ac-w2') || {}).value || '')) return say('দুটি পাসওয়ার্ড মিলছে না'); var qa = recNorm(($('ac-a') || {}).value); if (qa.length < 2) return say('নিরাপত্তা প্রশ্নের উত্তর লিখুন'); }
   acctBusy = true; var b = $('ac-go'); if (b) { b.disabled = true; b.textContent = 'অপেক্ষা করুন...'; }
-  var a = firebase.auth(), em = accEmail(ph);
+  var a = firebase.auth(), em = accEmail(ph), rq = ($('ac-q') || {}).value || '', ra = ($('ac-a') || {}).value || '';
   var job = mode === 'signup'
-    ? a.createUserWithEmailAndPassword(em, pw).then(function (r) { return r.user.updateProfile({displayName: nm.slice(0, 60)}).then(function () { cu = r.user; form.name = nm; form.phone = normPhone(ph); ls.set('somi_form', form); }); })
+    ? a.createUserWithEmailAndPassword(em, pw).then(function (r) { return r.user.updateProfile({displayName: nm.slice(0, 60)}).then(function () { cu = r.user; form.name = nm; form.phone = normPhone(ph); ls.set('somi_form', form); return recSave(ph, pw, rq, ra).catch(function () {}); }); })
     : a.signInWithEmailAndPassword(em, pw);
   job.then(function () {
     acctBusy = false; toast(mode === 'signup' ? 'অ্যাকাউন্ট তৈরি হয়েছে ✓' : 'লগইন হয়েছে ✓');
     var bk = acctBack; acctBack = '';
     if (bk === 'cart' && cart.length) openCart(); else acctHome();
   }).catch(function (e) { acctBusy = false; acctSheet(mode, acctErr(e)); var x = $('ac-p'); if (x) x.value = ph; var y = $('ac-n'); if (y) y.value = nm; });
+}
+
+/* ---------- পাসওয়ার্ড রিকভারি (OTP ছাড়া): নিরাপত্তা প্রশ্ন ---------- */
+var REC_Q = ['আপনার মায়ের নাম কী?', 'আপনার প্রথম স্কুলের নাম কী?', 'আপনার জন্মস্থান (গ্রাম/শহর) কোনটা?', 'আপনার প্রিয় খেলোয়াড়ের নাম কী?', 'ছোটবেলার ডাকনাম কী?', 'আপনার প্রথম পোষা প্রাণীর নাম কী?'];
+var recNorm = function (a) { return String(a || '').normalize('NFC').trim().toLowerCase().replace(/\s+/g, ''); };
+var b64 = function (u) { var s = ''; u = new Uint8Array(u); for (var i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return btoa(s); };
+var unb64 = function (t) { var s = atob(t), u = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; };
+function recKey(ph, ans, salt) {
+  var enc = new TextEncoder();
+  return crypto.subtle.importKey('raw', enc.encode('somi-rec|' + normPhone(ph) + '|' + recNorm(ans)), 'PBKDF2', false, ['deriveKey']).then(function (km) {
+    return crypto.subtle.deriveKey({name: 'PBKDF2', salt: salt, iterations: 150000, hash: 'SHA-256'}, km, {name: 'AES-GCM', length: 256}, false, ['encrypt', 'decrypt']);
+  });
+}
+function recSave(ph, pw, q, ans) {
+  var salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12)), uid = firebase.auth().currentUser && firebase.auth().currentUser.uid;
+  if (!uid) return Promise.reject(new Error('no user'));
+  return recKey(ph, ans, salt).then(function (k) { return crypto.subtle.encrypt({name: 'AES-GCM', iv: iv}, k, new TextEncoder().encode(pw)); }).then(function (ct) {
+    return db.doc('recov/' + normPhone(ph)).set({uid: uid, q: q, s: b64(salt), iv: b64(iv), c: b64(ct), t: Date.now()});
+  });
+}
+function forgotSheet(msg, step, ph, q) {
+  var h = accHead() + '<div class="h2" style="margin:0 0 6px">🔑 পাসওয়ার্ড রিকভারি</div>';
+  if (step === 2) {
+    h += '<div class="mini" style="margin-bottom:6px">📞 ' + esc(ph) + '</div><div class="f"><label>🔐 ' + esc(q) + '</label><input id="fg-a" autocomplete="off"></div>' +
+      '<div class="f"><label>নতুন পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)</label><input id="fg-w" type="password" autocomplete="new-password"></div>' +
+      '<div class="f"><label>নতুন পাসওয়ার্ড আবার</label><input id="fg-w2" type="password" autocomplete="new-password"></div>' +
+      '<div id="fg-m" class="mini" style="color:#dc2626;min-height:18px;margin:6px 0">' + esc(msg || '') + '</div><button class="btn" id="fg-go" data-act="forgot2" data-p="' + esc(ph) + '" data-q="' + esc(q) + '">পাসওয়ার্ড বদলান ও লগইন করুন</button>';
+  } else {
+    h += '<div class="f"><label>আপনার মোবাইল নম্বর</label><input id="fg-p" type="tel" inputmode="numeric" placeholder="01XXXXXXXXX" value="' + esc(ph || form.phone || '') + '"></div>' +
+      '<div id="fg-m" class="mini" style="color:#dc2626;min-height:18px;margin:6px 0">' + esc(msg || '') + '</div><button class="btn" id="fg-go" data-act="forgot1">পরের ধাপ</button>';
+  }
+  h += '<button class="btn alt" style="margin-top:8px" data-act="acctMode" data-m="login">← লগইনে ফিরুন</button>';
+  sheet(h);
+}
+function forgot1() {
+  var ph = ($('fg-p') || {}).value || '', say = function (m) { var x = $('fg-m'); if (x) x.textContent = m; };
+  if (!phoneOk(ph)) return say('সঠিক মোবাইল নম্বর দিন (01XXXXXXXXX)');
+  ph = normPhone(ph); say('অপেক্ষা করুন...');
+  db.doc('recov/' + ph).get().then(function (sn) {
+    if (!sn.exists) return say('এই নম্বরের রিকভারি তথ্য পাওয়া যায়নি। (নতুন অ্যাকাউন্ট খুলুন, অথবা দোকানে জানান)');
+    forgotSheet('', 2, ph, sn.data().q || '');
+  }).catch(function () { say('সমস্যা হয়েছে, আবার চেষ্টা করুন।'); });
+}
+function forgot2(t) {
+  var ph = t.dataset.p, q = t.dataset.q, ans = ($('fg-a') || {}).value || '', w = ($('fg-w') || {}).value || '', w2 = ($('fg-w2') || {}).value || '', say = function (m) { var x = $('fg-m'); if (x) x.textContent = m; };
+  if (recNorm(ans).length < 2) return say('উত্তর লিখুন');
+  if (w.length < 6) return say('নতুন পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের দিন');
+  if (w !== w2) return say('দুটি পাসওয়ার্ড মিলছে না');
+  if (acctBusy) return; acctBusy = true; var b = $('fg-go'); if (b) { b.disabled = true; b.textContent = 'অপেক্ষা করুন...'; }
+  var fail = function (m) { acctBusy = false; forgotSheet(m, 2, ph, q); };
+  db.doc('recov/' + ph).get().then(function (sn) {
+    if (!sn.exists) return fail('রিকভারি তথ্য পাওয়া যায়নি।');
+    var d = sn.data();
+    return recKey(ph, ans, unb64(d.s)).then(function (k) { return crypto.subtle.decrypt({name: 'AES-GCM', iv: unb64(d.iv)}, k, unb64(d.c)); }).then(function (buf) {
+      var old = new TextDecoder().decode(buf), a = firebase.auth();
+      return a.signInWithEmailAndPassword(accEmail(ph), old).then(function (r) {
+        return r.user.updatePassword(w).then(function () { cu = r.user; return recSave(ph, w, q, ans).catch(function () {}); });
+      }).then(function () { acctBusy = false; toast('পাসওয়ার্ড বদলানো হয়েছে ✓'); var bk = acctBack; acctBack = ''; if (bk === 'cart' && cart.length) openCart(); else acctHome(); });
+    }, function () { fail('উত্তর মেলেনি। আবার চেষ্টা করুন।'); });
+  }).catch(function (e) { fail(e && e.code ? acctErr(e) : 'সমস্যা হয়েছে, আবার চেষ্টা করুন।'); });
 }
 function trackUrl(id) { return location.origin + location.pathname + '#track=' + id; }
 function success(id, total) {
@@ -2114,6 +2178,9 @@ var A = {
   acct: function (t) { acctBack = t.dataset.b || ''; acctSheet('login'); },
   acctMode: function (t) { acctSheet(t.dataset.m); },
   acctGo: function (t) { acctSubmit(t.dataset.m); },
+  acctForgot: function () { forgotSheet('', 1); },
+  forgot1: function () { forgot1(); },
+  forgot2: function (t) { forgot2(t); },
   acctOut: function () { try { firebase.auth().signOut(); } catch (e) {} cu = null; closeSheet(); toast('লগ আউট হয়েছে'); },
   closeSheet: function () { closeSheet(); },
   deal: function (t) { window.somiDeal(t.dataset.dk, t.dataset.dv); },
