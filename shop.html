@@ -513,6 +513,7 @@ header .cartb .cic{width:26px;height:26px;stroke-width:2.3}
 .tag::before,.tag::after{content:'';height:1px;width:18px;background:linear-gradient(90deg,transparent,#ea7a1a)}
 .tag::after{transform:scaleX(-1)}
 header .tag{color:#d97706 !important}
+@media(min-width:900px){header>.wrap:has(#searchbar[style*="none"]) .wmw{margin-right:auto}}
 </style>
 </head>
 <body>
@@ -1986,12 +1987,15 @@ function acctOrders(boxId) {
   if (!cu || !db) return;
   var uid = cu.uid, box = $(boxId); if (!box) return;
   db.collection('orders').where('uid', '==', uid).get().then(function (sn) {
-    var l = sn.docs.map(function (d) { var o = d.data(); return {id: d.id, t: o.t || 0, total: o.total || 0, st: o.status}; });
+    var l = sn.docs.map(function (d) {
+      var o = d.data(), cxh = (o.hist || []).filter(function (h) { return h.s === 'cancelled'; }).pop(), me = cxh ? cxh.by === 'customer' : /ক্রেতা/.test(o.cx || '');
+      return {id: d.id, t: o.t || 0, total: o.total || 0, st: o.status, cb: o.status === 'cancelled' ? (me ? 'আপনি নিজে বাতিল করেছেন' : 'দোকান থেকে বাতিল করা হয়েছে') : '', ct: cxh ? cxh.t : 0};
+    });
     var loc = ls.get('somi_my', []); loc.forEach(function (m) { if (!l.some(function (x) { return x.id === m.id; })) l.push({id: m.id, t: m.t, total: m.total, st: ''}); });
     l.sort(function (a, b) { return b.t - a.t; });
     var ST = {new: '⏳ অপেক্ষমাণ', confirmed: '✅ কনফার্ম', shipped: '🚚 ডেলিভারির পথে', delivered: '📦 ডেলিভারি হয়েছে', cancelled: '❌ বাতিল'};
     box = $(boxId); if (!box) return;
-    box.innerHTML = l.length ? l.map(function (m) { return '<button class="ord" data-act="tr" data-id="' + esc(m.id) + '"><span><b>' + fmtCode(m.id) + '</b><br><span class="mini">' + dt(m.t) + (m.st ? ' • ' + (ST[m.st] || esc(m.st)) : '') + '</span></span><b>' + money(m.total) + '</b></button>'; }).join('') : '<div class="mini">এখনো কোনো অর্ডার নেই।</div>';
+    box.innerHTML = l.length ? l.map(function (m) { return '<button class="ord" data-act="tr" data-id="' + esc(m.id) + '"><span><b>' + fmtCode(m.id) + '</b><br><span class="mini">' + dt(m.t) + (m.st ? ' • ' + (ST[m.st] || esc(m.st)) : '') + (m.cb ? '<br><span style="color:#dc2626">' + m.cb + (m.ct ? ' • ' + dt(m.ct) : '') + '</span>' : '') + '</span></span><b>' + money(m.total) + '</b></button>'; }).join('') : '<div class="mini">এখনো কোনো অর্ডার নেই।</div>';
   }).catch(function () { var b = $(boxId); if (b) b.innerHTML = '<div class="mini">অর্ডার তালিকা লোড করা যায়নি।</div>'; });
 }
 function acctErr(e) {
@@ -2014,7 +2018,7 @@ function acctSubmit(mode) {
   acctBusy = true; var b = $('ac-go'); if (b) { b.disabled = true; b.textContent = 'অপেক্ষা করুন...'; }
   var a = firebase.auth(), em = accEmail(ph), rq = ($('ac-q') || {}).value || '', ra = ($('ac-a') || {}).value || '';
   var job = mode === 'signup'
-    ? a.createUserWithEmailAndPassword(em, pw).then(function (r) { return r.user.updateProfile({displayName: nm.slice(0, 60)}).then(function () { cu = r.user; form.name = nm; form.phone = normPhone(ph); ls.set('somi_form', form); return recSave(ph, pw, rq, ra).catch(function () {}); }); })
+    ? a.createUserWithEmailAndPassword(em, pw).then(function (r) { return r.user.updateProfile({displayName: nm.slice(0, 60)}).then(function () { cu = r.user; form.name = nm; form.phone = normPhone(ph); ls.set('somi_form', form); return recSave(ph, pw, rq, ra).catch(function () { toast('রিকভারি তথ্য সেভ হয়নি — দোকানে জানান'); }); }); })
     : a.signInWithEmailAndPassword(em, pw);
   job.then(function () {
     acctBusy = false; toast(mode === 'signup' ? 'অ্যাকাউন্ট তৈরি হয়েছে ✓' : 'লগইন হয়েছে ✓');
@@ -2041,6 +2045,7 @@ function recSave(ph, pw, q, ans) {
     return db.doc('recov/' + normPhone(ph)).set({uid: uid, q: q, s: b64(salt), iv: b64(iv), c: b64(ct), t: Date.now()});
   });
 }
+
 function forgotSheet(msg, step, ph, q) {
   var h = accHead() + '<div class="h2" style="margin:0 0 6px">🔑 পাসওয়ার্ড রিকভারি</div>';
   if (step === 2) {
@@ -2109,7 +2114,7 @@ function showTrackEntry() {
   var my = ls.get('somi_my', []);
   var h = '<div style="padding:16px 0"><button class="chip" data-act="home">← দোকানে ফিরুন</button><div class="h2">📦 অর্ডার ট্র্যাক করুন</div><div class="f"><label>ট্র্যাকিং কোড</label><input id="tc" placeholder="XXXX-XXXX-XXXX" autocapitalize="characters" style="text-transform:uppercase"></div><button class="btn" style="margin-top:10px" data-act="gotrack">দেখুন</button>';
   if (cu) h += '<div class="h2">আমার অ্যাকাউন্টের অর্ডার</div><div id="ac-tl"><div class="mini">লোড হচ্ছে...</div></div>'; else h += '<button class="btn alt" data-act="acct" style="margin-top:10px">👤 লগইন / নতুন অ্যাকাউন্ট — সব অর্ডার যেকোনো মোবাইল থেকে দেখুন</button>';
-  if (my.length) h += '<div class="h2">এই ডিভাইসের অর্ডার</div>' + my.map(function (m) { return '<button class="ord" data-act="tr" data-id="' + esc(m.id) + '"><span><b>' + fmtCode(m.id) + '</b><br><span class="mini">' + dt(m.t) + '</span></span><b>' + money(m.total) + '</b></button>'; }).join('');
+  if (my.length && !cu) h += '<div class="h2">এই ডিভাইসের অর্ডার</div>' + my.map(function (m) { return '<button class="ord" data-act="tr" data-id="' + esc(m.id) + '"><span><b>' + fmtCode(m.id) + '</b><br><span class="mini">' + dt(m.t) + '</span></span><b>' + money(m.total) + '</b></button>'; }).join('');
   $('app').innerHTML = h + '</div>';
   if (cu) acctOrders('ac-tl');
 }
