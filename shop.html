@@ -319,14 +319,16 @@ header #accbtn .anm{max-width:70px;overflow:hidden;text-overflow:ellipsis}
  .hdr-act{order:1;gap:12px}
  header #accbtn.ico{width:42px;height:42px}
 }
-/* ===== দাম/ছাড়ের ফন্ট: 800-900 ওজন Hind Siliguri-তে নেই (ফেক-বোল্ড হয়ে বাংলা অঙ্ক বিশ্রী দেখাচ্ছিল) → Noto Sans Bengali ===== */
-.cp,.card .cp,.was,.pcb,.pcb2,.tg,.dl-p,.dl-b,.ln .lp,.sum .tot,.sum .sumt,.sum .sbt,#cb2,.cdn,.dtx,.hcd i,.hcd u,.fsb,.shcard .pr,.cq,.sq,.ctt,.cofr b,.shcd{
- font-family:'Noto Sans Bengali','Hind Siliguri',system-ui,sans-serif;
- font-variant-numeric:lining-nums tabular-nums;
+/* ===== একটাই বাংলা ফন্ট: Noto Sans Bengali (সব লেখা, দাম, রিভিউ, ব্যাজ) ===== */
+html,body,button,input,select,textarea,.hbtn,.chip,.btn,.opt,.lgbtn,.mini,.tip,.ban,.card,.cp,.was,.pcb,.pcb2,.tg,.dl-p,.dl-b,.ln,.sum,#cb2,.cdn,.dtx,.hcd i,.hcd u,.fsb,.shcard,.cq,.sq,.ctt,.cofr,.shcd,.h2{
+ font-family:'Noto Sans Bengali','Hind Siliguri',system-ui,sans-serif !important;
 }
-.card .cp{font-weight:800}
-.card .cp .was,.was{font-weight:500}
-.pcb2,.pcb{font-weight:700}
+.brand{font-family:'Noto Serif Bengali',serif !important}
+.code{font-family:ui-monospace,Menlo,monospace !important}
+body{font-variant-numeric:lining-nums;letter-spacing:0}
+/* ৮০০/৯০০ ওজনে বাংলা শূন্য (০) ভরাট হয়ে যায় — অঙ্ক পরিষ্কার রাখতে সর্বোচ্চ ৭০০ */
+.cp,.card .cp,.pcb,.pcb2,.tg,.dl-p,.dl-b,.ln .lp,.sum .tot,.sum .sumt,.sum .sbt,#cb2,.cdn,.dtx,.hcd i,.hcd u,.fsb,.shcard .pr,.cq,.sq,.ctt,.cofr b,.shcd,.shcard b{font-weight:700 !important}
+.card .cp .was,.was{font-weight:500 !important}
 </style>
 <style id="somi-desktop">
 /* ===== Desktop / laptop layout (AliExpress-style) ===== */
@@ -1261,7 +1263,7 @@ function giftHtml() {
 }
 function boot() {
   if (typeof firebase === 'undefined') { $('app').innerHTML = '<div class="empty">ইন্টারনেট সংযোগ দেখুন, তারপর পেজ রিফ্রেশ করুন।</div>'; return; }
-  try { firebase.initializeApp(CFG); db = firebase.firestore(); accInit(); } catch (e) { $('app').innerHTML = '<div class="empty">লোড করা যায়নি।</div>'; return; }
+  try { firebase.initializeApp(CFG, 'shop'); db = firebase.app('shop').firestore(); accInit(); } catch (e) { $('app').innerHTML = '<div class="empty">লোড করা যায়নি।</div>'; return; }
   store.init().then(function () {
     var first = true;
     function cget(path, apply) {
@@ -1977,15 +1979,17 @@ function placeOrder() {
 }
 
 /* ---------- কাস্টমার অ্যাকাউন্ট (মোবাইল নম্বর + পাসওয়ার্ড) ---------- */
+function AUTH() { return firebase.app('shop').auth(); }
 var cu = null, acctBack = '', acctBusy = false, authOk = false, recErr = '';
 var accEmail = function (ph) { return 'c' + normPhone(ph) + '@somikoron.shop'; };
 function accInit() {
   try { if (!firebase.auth) return; } catch (e) { return; }
   authOk = true;
   try {
-    firebase.auth().onAuthStateChanged(function (u) {
+    try { AUTH().setPersistence(firebase.auth.Auth.Persistence.LOCAL); } catch (e) {}
+    AUTH().onAuthStateChanged(function (u) {
       cu = u || null;
-      var b = $('accbtn'); if (b) { var nm0 = cu ? String(cu.displayName || 'আমার অ্যাকাউন্ট').split(' ')[0].slice(0, 12) : ''; b.classList.toggle('ico', !cu); b.setAttribute('aria-label', cu ? nm0 : 'লগইন'); b.setAttribute('title', cu ? nm0 : 'লগইন'); b.innerHTML = '<svg class="aic" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.2 3.6-7 8-7s8 2.8 8 7"/></svg>' + (cu ? '<span class="anm">' + esc(nm0) + '</span>' : ''); }
+      var b = $('accbtn'); if (b) { var nm0 = (cu && cu.displayName) ? String(cu.displayName).trim().split(' ')[0].slice(0, 12) : ''; b.classList.toggle('ico', !nm0); b.setAttribute('aria-label', nm0 || 'লগইন'); b.setAttribute('title', nm0 || 'লগইন'); b.innerHTML = '<svg class="aic" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.2 3.6-7 8-7s8 2.8 8 7"/></svg>' + (nm0 ? '<span class="anm">' + esc(nm0) + '</span>' : ''); }
       if (cu) {
         var ph = String(cu.email || '').replace(/^c/, '').replace(/@.*$/, '');
         if (!form.name || !String(form.name).trim()) form.name = cu.displayName || '';
@@ -2033,7 +2037,7 @@ function acctOrders(boxId) {
   db.collection('orders').where('uid', '==', uid).get().then(function (sn) {
     var l = sn.docs.map(function (d) { return ordInfo(d.id, d.data()); });
     /* এই ডিভাইসে আগে করা (অ্যাকাউন্ট ছাড়া/অন্য অ্যাকাউন্টের) অর্ডারগুলোর অবস্থাও আনা হয় */
-    var loc = ls.get('somi_my', []).filter(function (m) { return !l.some(function (x) { return x.id === m.id; }); });
+    var loc = [].filter(function (m) { return !l.some(function (x) { return x.id === m.id; }); });
     return Promise.all(loc.map(function (m) {
       return db.doc('orders/' + m.id).get().then(function (d) { return d.exists ? ordInfo(m.id, d.data()) : {id: m.id, t: m.t, total: m.total, st: '', cb: '', ct: 0}; }, function () { return {id: m.id, t: m.t, total: m.total, st: '', cb: '', ct: 0}; });
     })).then(function (more) { return l.concat(more); });
@@ -2062,7 +2066,7 @@ function acctSubmit(mode) {
   var nm = '';
   if (mode === 'signup') { nm = (($('ac-n') || {}).value || '').trim(); if (!nm) return say('আপনার নাম লিখুন'); if (pw !== (($('ac-w2') || {}).value || '')) return say('দুটি পাসওয়ার্ড মিলছে না'); var qa = recNorm(($('ac-a') || {}).value); if (qa.length < 2) return say('নিরাপত্তা প্রশ্নের উত্তর লিখুন'); }
   acctBusy = true; var b = $('ac-go'); if (b) { b.disabled = true; b.textContent = 'অপেক্ষা করুন...'; }
-  var a = firebase.auth(), em = accEmail(ph), rq = ($('ac-q') || {}).value || '', ra = ($('ac-a') || {}).value || '';
+  var a = AUTH(), em = accEmail(ph), rq = ($('ac-q') || {}).value || '', ra = ($('ac-a') || {}).value || '';
   var job = mode === 'signup'
     ? a.createUserWithEmailAndPassword(em, pw).then(function (r) { return r.user.updateProfile({displayName: nm.slice(0, 60)}).then(function () { cu = r.user; form.name = nm; form.phone = normPhone(ph); ls.set('somi_form', form); return recSave(ph, pw, rq, ra).then(function () { recErr = ''; }, function (e) { recErr = (e && (e.code || e.message)) || 'unknown'; console.error('recSave', e); }); }); })
     : a.signInWithEmailAndPassword(em, pw);
@@ -2085,7 +2089,7 @@ function recKey(ph, ans, salt) {
   });
 }
 function recSave(ph, pw, q, ans) {
-  var salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12)), uid = firebase.auth().currentUser && firebase.auth().currentUser.uid;
+  var salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12)), uid = AUTH().currentUser && AUTH().currentUser.uid;
   if (!uid) return Promise.reject(new Error('no user'));
   return recKey(ph, ans, salt).then(function (k) { return crypto.subtle.encrypt({name: 'AES-GCM', iv: iv}, k, new TextEncoder().encode(pw)); }).then(function (ct) {
     return db.doc('recov/' + normPhone(ph)).set({uid: uid, q: q, s: b64(salt), iv: b64(iv), c: b64(ct), t: Date.now()});
@@ -2126,7 +2130,7 @@ function forgot2(t) {
     if (!sn.exists) return fail('রিকভারি তথ্য পাওয়া যায়নি।');
     var d = sn.data();
     return recKey(ph, ans, unb64(d.s)).then(function (k) { return crypto.subtle.decrypt({name: 'AES-GCM', iv: unb64(d.iv)}, k, unb64(d.c)); }).then(function (buf) {
-      var old = new TextDecoder().decode(buf), a = firebase.auth();
+      var old = new TextDecoder().decode(buf), a = AUTH();
       return a.signInWithEmailAndPassword(accEmail(ph), old).then(function (r) {
         return r.user.updatePassword(w).then(function () { cu = r.user; return recSave(ph, w, q, ans).catch(function () {}); });
       }).then(function () { acctBusy = false; toast('পাসওয়ার্ড বদলানো হয়েছে ✓'); var bk = acctBack; acctBack = ''; if (bk === 'cart' && cart.length) openCart(); else acctHome(); });
@@ -2146,7 +2150,7 @@ var STEPS = [['new', 'অর্ডার পাওয়া গেছে', 'আ�
 function myOrdBar() {
   var my = ls.get('somi_my', []), m = my[0], box = $('myord');
   if (!box) { var n = $('ntc'); if (!n) return; box = document.createElement('div'); box.id = 'myord'; n.parentNode.insertBefore(box, n.nextSibling); }
-  if (!m || m.fin || Date.now() - m.t > 7 * 864e5) { box.innerHTML = ''; return; }
+  if (!cu || !m || m.fin || Date.now() - m.t > 7 * 864e5) { box.innerHTML = ''; return; }
   db.doc('orders/' + m.id).get().then(function (sn) {
     if (!sn.exists) { box.innerHTML = ''; return; }
     var o = sn.data(), L = {new: '⏳ অপেক্ষমাণ (Pending) — এডিট/বাতিল করা যাবে', confirmed: '✅ কনফার্ম হয়েছে', shipped: '🚚 ডেলিভারির পথে', delivered: '📦 ডেলিভারি হয়েছে', cancelled: '❌ বাতিল হয়েছে'};
@@ -2160,7 +2164,7 @@ function showTrackEntry() {
   var my = ls.get('somi_my', []);
   var h = '<div style="padding:16px 0"><button class="chip" data-act="home">← দোকানে ফিরুন</button><div class="h2">📦 অর্ডার ট্র্যাক করুন</div><div class="f"><label>ট্র্যাকিং কোড</label><input id="tc" placeholder="XXXX-XXXX-XXXX" autocapitalize="characters" style="text-transform:uppercase"></div><button class="btn" style="margin-top:10px" data-act="gotrack">দেখুন</button>';
   if (cu) h += '<div class="h2">আমার অ্যাকাউন্টের অর্ডার</div><div id="ac-tl"><div class="mini">লোড হচ্ছে...</div></div>'; else h += '<button class="btn alt" data-act="acct" style="margin-top:10px">👤 লগইন / নতুন অ্যাকাউন্ট — সব অর্ডার যেকোনো মোবাইল থেকে দেখুন</button>';
-  if (my.length && !cu) h += '<div class="h2">এই ডিভাইসের অর্ডার</div>' + my.map(function (m) { return '<button class="ord" data-act="tr" data-id="' + esc(m.id) + '"><span><b>' + fmtCode(m.id) + '</b><br><span class="mini">' + dt(m.t) + '</span></span><b>' + money(m.total) + '</b></button>'; }).join('');
+  if (false && my.length && !cu) h += '<div class="h2">এই ডিভাইসের অর্ডার</div>' + my.map(function (m) { return '<button class="ord" data-act="tr" data-id="' + esc(m.id) + '"><span><b>' + fmtCode(m.id) + '</b><br><span class="mini">' + dt(m.t) + '</span></span><b>' + money(m.total) + '</b></button>'; }).join('');
   $('app').innerHTML = h + '</div>';
   if (cu) acctOrders('ac-tl');
 }
@@ -2232,7 +2236,7 @@ var A = {
   acctForgot: function () { forgotSheet('', 1); },
   forgot1: function () { forgot1(); },
   forgot2: function (t) { forgot2(t); },
-  acctOut: function () { try { firebase.auth().signOut(); } catch (e) {} cu = null; closeSheet(); toast('লগ আউট হয়েছে'); },
+  acctOut: function () { try { AUTH().signOut(); } catch (e) {} cu = null; try { form.name = ''; form.phone = ''; ls.set('somi_form', form); ls.set('somi_my', []); myOrdBar(); } catch (e) {}  closeSheet(); toast('লগ আউট হয়েছে'); },
   closeSheet: function () { closeSheet(); },
   deal: function (t) { window.somiDeal(t.dataset.dk, t.dataset.dv); },
   cat: function (t) { cat = t.dataset.c; render(); },
