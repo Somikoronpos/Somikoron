@@ -584,6 +584,17 @@ header{border-bottom:3px solid transparent !important;border-image:linear-gradie
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none !important;transition:none !important}}
 </style>
+<style id="somi-thx">
+@media screen{
+.thx{margin:12px 0 4px;padding:12px 14px;border-radius:16px;text-align:center;background:linear-gradient(135deg,#1f2a44,#2b3a63);color:#fff;position:relative;overflow:hidden;box-shadow:0 12px 26px -14px rgba(31,42,68,.7)}
+.thx::after{content:"= + −";position:absolute;right:8px;bottom:-10px;font:800 40px/1 'Inter',sans-serif;letter-spacing:6px;color:rgba(255,255,255,.07)}
+.thx-t{font:800 16px/1.4 'Noto Serif Bengali',serif}
+.thx-eq{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px;margin-top:8px;font-size:12.5px;font-weight:700}
+.thx-eq span,.thx-eq b{padding:3px 10px;border-radius:999px;background:rgba(255,255,255,.12)}
+.thx-eq b{background:linear-gradient(135deg,#ea7a1a,#f59e0b)}
+.thx-eq i{font-style:normal;color:#fbbf6a;font-weight:800}
+}
+</style>
 </head>
 <body>
 <noscript><p style="padding:30px;text-align:center">অর্ডার করতে JavaScript চালু করুন।</p></noscript>
@@ -1408,7 +1419,7 @@ window.coinPaint = function () {
   coinMaxC = maxD > 0 ? Math.ceil(maxD / cn.v - 1e-9) : 0;
   if (coinMaxC < cn.mn) { coinUse = 0; return say(LL('আপনার কয়েন: ' + bn(bal) + ' — এই অর্ডারে ব্যবহার করা যাচ্ছে না (অর্ডারের সর্বোচ্চ ' + bn(cn.mx) + '% পর্যন্ত কয়েনে দেওয়া যায়)', 'Your coins: ' + bal + ' — cannot be used on this order (max ' + cn.mx + '% of the order)')); }
   if (coinUse > coinMaxC) coinUse = coinMaxC;
-  el.innerHTML = '<label class="tip g" data-noi18n style="display:flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" style="width:18px;height:18px"' + (coinUse > 0 ? ' checked' : '') + ' onchange="somiCoin(this.checked)"><span>🪙 ' + LL('আমার ' + bn(bal) + ' কয়েন থেকে ' + bn(coinMaxC) + ' কয়েন ব্যবহার করবো (−' + money(maxD) + ')', 'Use ' + coinMaxC + ' of my ' + bal + ' coins (−' + money(maxD) + ')') + '</span></label>';
+  el.innerHTML = '<label class="tip g" data-noi18n style="display:flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" style="width:18px;height:18px"' + (coinUse > 0 ? ' checked' : '') + ' onchange="somiCoin(this.checked)"><span>🪙 ' + LL('আমার ' + bn(bal) + ' কয়েন থেকে ' + bn(coinMaxC) + ' কয়েন ব্যবহার করবো (−' + money(maxD) + ')', 'Use ' + coinMaxC + ' of my ' + bal + ' coins (−' + money(maxD) + ')') + '<br><span class="eqchip">🪙 ' + LL(bn(coinMaxC) + ' কয়েন = ' + money(maxD) + ' ছাড়', coinMaxC + ' coins = ' + money(maxD) + ' off') + '</span></span></label>';
 };
 window.somiCoin = function (on) { coinUse = on ? coinMaxC : 0; var sb = $('sumbox'); if (sb) sb.innerHTML = sumHtml(calc(cartLines(), form.loc)); try { cartBar(); } catch (e) {} };
 document.addEventListener('input', function (e) {
@@ -1436,7 +1447,7 @@ function walDraw(w, claimed) {
     var h = '';
     if (cn || w) {
       var bal = w ? Math.max(0, w.c | 0) : 0;
-      h += '<div class="tip g" style="text-align:center"><div style="font-size:13px">🪙 ' + LL('আপনার কয়েন', 'Your coins') + '</div><div style="font-size:30px;font-weight:800">' + bn(bal) + '</div>' +
+      h += '<div class="tip g" style="text-align:center"><div style="font-size:13px">🪙 ' + LL('আপনার কয়েন', 'Your coins') + '</div><div style="font-size:30px;font-weight:800">' + bn(bal) + '</div>' + (cn ? '<div class="eqchip" style="margin:4px auto">🪙 ' + LL(bn(bal) + ' কয়েন = ' + money(bal * cn.v) + ' ছাড়', bal + ' coins = ' + money(bal * cn.v) + ' off') + '</div>' : '') +
         (cn ? '<div class="mini">' + LL('১ কয়েন = ' + money(cn.v) + ' ছাড় • প্রতি ' + money(cn.e) + ' কেনাকাটায় ১ কয়েন • অর্ডারের সর্বোচ্চ ' + bn(cn.mx) + '% পর্যন্ত • ন্যূনতম ' + bn(cn.mn) + ' কয়েন লাগে', '1 coin = ' + money(cn.v) + ' off • 1 coin per ' + money(cn.e) + ' spent • up to ' + cn.mx + '% of an order • minimum ' + cn.mn + ' coins') + '</div><div class="mini">' + LL('কয়েন যোগ হয় অর্ডারের টাকা পরিশোধ (Paid) হওয়ার পর।', 'Coins are added after your order is paid.') + '</div>' : '') + '</div>';
       var hist = w && w.h ? w.h.slice().reverse().slice(0, 6) : [];
       if (hist.length) h += '<div class="h2">' + LL('সাম্প্রতিক হিসাব', 'Recent activity') + '</div>' + hist.map(function (x) { return '<div class="mini" style="display:flex;justify-content:space-between;padding:2px 12px"><span>' + esc(dt(x.t)) + ' · ' + esc(x.n || '') + '</span><b style="color:' + (x.c < 0 ? '#dc2626' : '#059669') + '">' + (x.c > 0 ? '+' : '') + bn(x.c) + '</b></div>'; }).join('');
@@ -2165,8 +2176,12 @@ function forgot2(t) {
   }).catch(function (e) { fail(e && e.code ? acctErr(e) : 'সমস্যা হয়েছে, আবার চেষ্টা করুন।'); });
 }
 function trackUrl(id) { return location.origin + location.pathname + '#track=' + id; }
+function thxHtml() {
+  return '<div class="thx"><div class="thx-t">' + LL('ধন্যবাদ, সমীকরণের সাথে থাকার জন্য! 💛', 'Thank you for being with Somikoron! 💛') + '</div>' +
+    '<div class="thx-eq"><span>' + LL('আপনার পছন্দ', 'Your choice') + '</span><i>+</i><span>' + LL('আমাদের যত্ন', 'Our care') + '</span><i>=</i><b>' + LL('একটি সুন্দর অর্ডার', 'a beautiful order') + '</b></div></div>';
+}
 function success(id, total) {
-  sheet('<div style="text-align:center"><div style="font-size:50px">✅</div><div class="h2" style="margin:4px 0">অর্ডার সম্পন্ন হয়েছে!</div><p class="mini">আমরা শীঘ্রই কল/মেসেজ করে কনফার্ম করব। মোট ' + money(total) + ' (ক্যাশ অন ডেলিভারি)</p></div><div class="mini" style="text-align:center;margin-top:10px">আপনার ট্র্যাকিং কোড (সংরক্ষণ করে রাখুন)</div><div class="code">' + fmtCode(id) + '</div>' +
+  sheet('<div style="text-align:center"><div style="font-size:50px">✅</div><div class="h2" style="margin:4px 0">অর্ডার সম্পন্ন হয়েছে!</div><p class="mini">আমরা শীঘ্রই কল/মেসেজ করে কনফার্ম করব। মোট ' + money(total) + ' (ক্যাশ অন ডেলিভারি)</p></div>' + thxHtml() + '<div class="mini" style="text-align:center;margin-top:10px">আপনার ট্র্যাকিং কোড (সংরক্ষণ করে রাখুন)</div><div class="code">' + fmtCode(id) + '</div>' +
     '<a class="btn" style="text-decoration:none" href="#track=' + id + '" data-act="closeSheet">অর্ডারের অবস্থা দেখুন</a><button class="btn alt" data-act="copy" data-u="' + esc(trackUrl(id)) + '">🔗 ট্র্যাকিং লিংক কপি করুন</button><button class="btn alt" data-act="closeSheet">আরও কেনাকাটা করুন</button>' + (cu ? '' : '<button class="btn alt" data-act="acct">👤 অ্যাকাউন্ট খুলে সব অর্ডার সেভ রাখুন</button>') + (shop().wa ? '<a class="btn alt" style="text-decoration:none" target="_blank" href="https://wa.me/' + waNum(shop().wa) + '?text=' + encodeURIComponent('আমার অর্ডার কনফার্ম করুন। ট্র্যাকিং কোড: ' + fmtCode(id) + ', মোট ' + money(total)) + '">💬 ' + LL('WhatsApp এ অর্ডার নিশ্চিত করুন', 'Confirm order on WhatsApp') + '</a>' : ''));
   cartBar();
 }
