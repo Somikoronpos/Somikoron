@@ -4469,7 +4469,8 @@ const FT = { deposit: 'ইনভেস্টমেন্ট জমা', capital_
 const COLL = [
     ['partners', 'id', 'ওনার', p => p.name],
     ['fund.log', 'id', 'ফান্ড খাতা', e => (FT[e.type] || e.type) + ' · ' + (e.name || '') + ' · ' + M(e.amount || e.profit || 0)],
-    ['fundUse', 'id', 'ফান্ড ব্যবহার', e => e.cat + ' ' + M(e.amount) + (e.note ? ' · ' + e.note : '')],
+    ['payBy', 'id', 'কে খরচ দিল', e => e.name + ' · ' + e.cat + ' ' + M(e.amount)],
+['fundUse', 'id', 'ফান্ড ব্যবহার', e => e.cat + ' ' + M(e.amount) + (e.note ? ' · ' + e.note : '')],
     ['staff.list', 'id', 'স্টাফ / ডেলিভারি', s => (s.code || '') + ' ' + s.name],
     ['staff.log', 'id', 'স্টাফ খাতা', e => (e.name || '') + ' · ' + e.type + ' ' + M(e.amount)],
     ['exp.log', 'id', 'শোরুম খরচ', e => e.cat + ' ' + M(e.amount)],
@@ -5132,7 +5133,7 @@ window.somiResetAll = function () {
     if ((($('rs-confirm') || { value: '' }).value || '').trim().toUpperCase() !== 'RESET') { toast('নিশ্চিত করতে বাক্সে RESET লিখুন', 'warning'); return; }
     if (!confirm('সত্যিই সব ডেটা মুছে প্রথম থেকে শুরু করবেন?\nএটা আর ফেরানো যাবে না।\n\n(আগে JSON ব্যাকআপ বা "ডেটা সহ ফাইল ডাউনলোড" করে রাখুন)')) return;
     const wipeMembers = !!($('rs-members') || {}).checked, S = appState;
-    S.inventory = []; S.sales = []; S.purchases = []; S.fund = { log: [] }; S.fundUse = []; S.exp = { log: [], base: 0, includeStaff: true };
+    S.inventory = []; S.sales = []; S.purchases = []; S.fund = { log: [] }; S.fundUse = []; S.payBy = []; S.exp = { log: [], base: 0, includeStaff: true };
     S.records = { invoices: [], advances: [] }; S.returnLog = []; S.suppliers = []; S.supLedger = []; S.supPay = []; S.supMigrated = true; S.attendance = {}; S.itemPhotos = {}; S.offers = []; S.lossLog = []; S.comboRules = []; S.holidays = []; S.closedDays = {}; S.itemCodes = { next: 1, items: [] }; S.savedItemNames = []; S.savedBrands = []; S.nextInvoiceNumber = 1001; try { firebase.firestore().doc('counters/invoice').set({next: 1001}); } catch (e) {}
     S.staff = S.staff || { list: [], log: [] }; S.staff.log = [];
     if (wipeMembers) {
@@ -7811,16 +7812,18 @@ const SUBS = [['tops','টপস'],['bottoms','বটমস'],['sleepwear','স�
 const opts = (l, v, first) => `<option value="">${first}</option>` + l.map(x => `<option value="${x[0]}"${x[0] === v ? ' selected' : ''}>${x[1]}</option>`).join('');
 const taxRef = () => db.doc('catalog/tax');
 const taxFail = e => toast('ক্যাটাগরি/রং সেভ হয়নি: ' + (e.code || e.message), 'warning');
-const taxSel = {d: '', c: ''};
+const taxSel = {d: '', c: '', s: ''};
+const STY = ['চেক','প্রিন্টেড','স্ট্রাইপ','সলিড'];
+let customSty = [];
 let customSubs = {};
-const subsFor = d => SUBS.concat(Object.entries(customSubs).filter(([k, v]) => v && v.d === d).map(([k, v]) => [k, v.n]));
+const subsFor = d => SUBS.concat(d === 'men' && !Object.values(customSubs).some(v => v && v.d === d && v.n === 'শার্ট') ? [['shirt','শার্ট']] : [], Object.entries(customSubs).filter(([k, v]) => v && v.d === d).map(([k, v]) => [k, v.n]));
 window.somiTaxAdd = (name, brand) => {
-  const {d, c} = taxSel;
+  const {d, c, s} = taxSel;
   if (!d) return;
   if (!db) { toast('অনলাইনে লগইন নেই, ক্যাটাগরি সেভ হয়নি', 'warning'); return; }
   setTimeout(() => {
     const p = {};
-    groups().filter(g => g.name.toLowerCase() === name.toLowerCase() && (g.brand || '').toLowerCase() === (brand || '').toLowerCase()).forEach(g => { p[g.pid] = {d, c}; });
+    groups().filter(g => g.name.toLowerCase() === name.toLowerCase() && (g.brand || '').toLowerCase() === (brand || '').toLowerCase()).forEach(g => { p[g.pid] = {d, c, s}; });
     taxRef().set({p}, {merge: true}).catch(taxFail);
   }, 0);
 };
@@ -7842,7 +7845,7 @@ window.somiTaxAdd = (name, brand) => {
     { const m = tbox.querySelector('[data-tmsg]'), dn = (DEPS.find(x => x[0] === taxSel.d) || [])[1], cn = (subsFor(taxSel.d).find(x => x[0] === taxSel.c) || [])[1]; m.textContent = taxSel.d && taxSel.c ? '✔ ' + dn + ' › ' + cn : (taxSel.d ? '⚠ এবার ক্যাটাগরি (সাব-ট্যাব) বাছুন' : '⚠ এখনো সিলেক্ট করা হয়নি'); m.className = 'text-[11px] font-bold ' + (taxSel.d && taxSel.c ? 'text-emerald-700' : 'text-rose-600'); }
     tbox.querySelectorAll('[data-d]').forEach(b => b.onclick = async () => {
       taxSel.d = taxSel.d === b.dataset.d ? '' : b.dataset.d; taxSel.c = ''; draw();
-      if (db) try { const x = await taxRef().get(); customSubs = (x.exists && x.data().subs) || {}; draw(); } catch (e) { console.error(e); }
+      if (db) try { const x = await taxRef().get(); customSubs = (x.exists && x.data().subs) || {}; customSty = (x.exists && x.data().sty) || []; draw(); } catch (e) { console.error(e); }
     });
     s.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { taxSel.c = b.dataset.c; draw(); });
     const nw = s.querySelector('[data-new]');
@@ -7856,12 +7859,37 @@ window.somiTaxAdd = (name, brand) => {
   };
   draw();
   window.somiTaxSel = () => ({d: taxSel.d, c: taxSel.c});
-  window.somiTaxReset = () => { taxSel.d = ''; taxSel.c = ''; draw(); };
+const sbox = document.createElement('div'); tbox.appendChild(sbox);
+const drawSty = () => {
+  if (!taxSel.d || !taxSel.c) { taxSel.s = ''; sbox.innerHTML = ''; return; }
+  const list = [...new Set(STY.concat(customSty))];
+  sbox.innerHTML = `<p class="text-xs font-bold text-slate-700 mb-1">ডিজাইন (ঐচ্ছিক)</p><div style="display:flex;flex-wrap:wrap;gap:6px">${list.map(n => chip(taxSel.s === n, `data-s="${esc(n)}"`, esc(n))).join('')}${chip(false, 'data-ns', '➕ নতুন ডিজাইন')}</div>` +
+    (taxSel.s ? `<label class="block mt-2 text-xs font-bold text-indigo-800">📷 "${esc(taxSel.s)}" এর ছবি বসান <input type="file" accept="image/*" data-si class="block mt-1 text-xs"></label>` : '');
+  sbox.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { taxSel.s = taxSel.s === b.dataset.s ? '' : b.dataset.s; drawSty(); });
+  sbox.querySelector('[data-ns]').onclick = () => {
+    const n = (prompt('নতুন ডিজাইনের নাম') || '').replace(/[.\/'"\\]/g, '').trim().slice(0, 30); if (!n || !db) return;
+    customSty = [...new Set(customSty.concat(n))]; taxSel.s = n; drawSty();
+    taxRef().set({sty: customSty}, {merge: true}).catch(taxFail);
+  };
+  const f = sbox.querySelector('[data-si]');
+  if (f) f.onchange = () => {
+    const file = f.files[0]; if (!file || !db) return;
+    const key = taxSel.d + '_' + taxSel.c + '_' + taxSel.s, url = URL.createObjectURL(file), im = new Image();
+    im.onload = () => {
+      const cv = document.createElement('canvas'), m = Math.min(im.width, im.height); cv.width = cv.height = 240;
+      cv.getContext('2d').drawImage(im, (im.width - m) / 2, (im.height - m) / 2, m, m, 0, 0, 240, 240); URL.revokeObjectURL(url);
+      db.doc('catalog/catimg').set({[key]: cv.toDataURL('image/jpeg', 0.7)}, {merge: true}).then(() => toast('ডিজাইনের ছবি সেভ হয়েছে', 'success'), taxFail);
+    };
+    im.onerror = () => toast('ছবিটা খোলা যায়নি', 'warning'); im.src = url;
+  };
+};
+new MutationObserver(drawSty).observe(tbox.querySelector('[data-subs]'), {childList: true});
+  window.somiTaxReset = () => { taxSel.d = ''; taxSel.c = ''; taxSel.s = ''; draw(); };
   window.somiTaxFocus = () => { tbox.scrollIntoView({behavior: 'smooth', block: 'center'}); tbox.classList.add('ring-4', 'ring-rose-400'); setTimeout(() => tbox.classList.remove('ring-4', 'ring-rose-400'), 2500); };
   /* আগে থেকে ক্যাটাগরি দেওয়া আইটেম আবার কিনলে নিজে থেকে বসে যাবে */
   let pfT; const prefill = () => { clearTimeout(pfT); pfT = setTimeout(async () => {
     if (!db || taxSel.d) return; const n = (($('purchase-item-name') || {}).value || '').trim().toLowerCase(), b = (($('purchase-brand') || {}).value || '').trim().toLowerCase(); if (!n) return;
-    try { const x = await taxRef().get(), t = x.exists ? x.data() : {}; customSubs = t.subs || customSubs; const g = groups().find(g => g.name.toLowerCase() === n && (g.brand || '').toLowerCase() === b), tp = g && (t.p || {})[g.pid]; if (tp && tp.d && !taxSel.d) { taxSel.d = tp.d; taxSel.c = tp.c || ''; draw(); } } catch (e) {}
+    try { const x = await taxRef().get(), t = x.exists ? x.data() : {}; customSubs = t.subs || customSubs; const g = groups().find(g => g.name.toLowerCase() === n && (g.brand || '').toLowerCase() === b), tp = g && (t.p || {})[g.pid]; if (tp && tp.d && !taxSel.d) { taxSel.d = tp.d; taxSel.c = tp.c || ''; taxSel.s = tp.s || ''; customSty = t.sty || customSty; draw(); } } catch (e) {}
   }, 600); };
   ['purchase-item-name', 'purchase-brand'].forEach(id => { const el = $(id); if (el) { el.addEventListener('input', prefill); el.addEventListener('change', prefill); } });
 })();
@@ -7872,7 +7900,7 @@ async function paintTax() {
   catch (e) { el.textContent = 'ক্যাটাগরি লোড করা যায়নি।'; return; }
   customSubs = tax.subs || {};
   const gs = groups(), cols = [...new Set((appState.inventory || []).map(i => String(i.color || '').trim().toUpperCase()).filter(Boolean))];
-  el.innerHTML = `<p class="text-sm font-bold text-slate-700">🗂️ পণ্যের ক্যাটাগরি</p><div style="max-height:260px;overflow:auto" class="space-y-2">${gs.map(g => { const x = (tax.p || {})[g.pid] || {}; return `<div data-pid="${g.pid}"><p class="text-xs font-bold">${esc(g.name)} <span class="text-slate-400">${esc(g.brand)}</span></p><div class="grid grid-cols-2 gap-1"><select data-k="d" class="${INP}">${opts(DEPS, x.d, 'কার জন্য?')}</select><select data-k="c" class="${INP}">${opts(subsFor(x.d), x.c, 'ক্যাটাগরি')}</select></div></div>`; }).join('')}</div>
+  el.innerHTML = `<p class="text-sm font-bold text-slate-700">🗂️ পণ্যের ক্যাটাগরি</p><div style="max-height:260px;overflow:auto" class="space-y-2">${gs.map(g => { const x = (tax.p || {})[g.pid] || {}; return `<div data-pid="${g.pid}"><p class="text-xs font-bold">${esc(g.name)} <span class="text-slate-400">${esc(g.brand)}</span></p><div class="grid grid-cols-2 gap-1"><select data-k="d" class="${INP}">${opts(DEPS, x.d, 'কার জন্য?')}</select><select data-k="c" class="${INP}">${opts(subsFor(x.d), x.c, 'ক্যাটাগরি')}</select><select data-k="s" class="${INP}">${opts([...new Set(STY.concat(tax.sty || []))].map(n => [esc(n), esc(n)]), x.s, 'ডিজাইন')}</select></div></div>`; }).join('')}</div>
   <p class="text-sm font-bold text-slate-700">🎨 রঙের গোল বিন্দু</p><div class="flex flex-wrap gap-2">${cols.map(c => `<label class="text-[11px] font-bold flex items-center gap-1"><input type="color" data-col="${esc(c)}" value="${esc((tax.col || {})[c] || COL[c] || '#cccccc')}" style="width:28px;height:28px">${esc(c)}</label>`).join('')}</div>
   <p class="text-sm font-bold text-slate-700">🖼️ ক্যাটাগরির ছবি (চারকোনা)</p>${DEPS.flatMap(d => subsFor(d[0]).filter(c => gs.some(g => { const x = (tax.p || {})[g.pid] || {}; return x.d === d[0] && x.c === c[0]; })).map(c => { const k = d[0] === 'women' && !img['women_' + c[0]] ? c[0] : d[0] + '_' + c[0]; return `<div class="space-y-1"><p class="text-[11px] font-bold">${d[1]} › ${esc(c[1])}${img[k] ? ' ✅ নতুন ছবি আছে' : ''}</p><input type="file" accept="image/*" data-ci="${esc(k)}" class="${INP}">${img[k] ? `<label class="text-[11px] flex gap-1"><input type="checkbox" data-ct="${esc(k)}"${img[k + '_t'] ? ' checked' : ''}> ছবিতেই লেখা আছে</label>` : ''}</div>`; })).join('')}
   ${Object.entries(customSubs).map(([k, v]) => `<button type="button" data-ds="${esc(k)}" class="${BTN} bg-rose-100 text-rose-700">✕ ${esc(v.n)}</button>`).join(' ')}`;
@@ -8106,7 +8134,7 @@ const RS=[['sales','🧾 ইনভয়েস / বিক্রি (সবগ�
 ['orders','🛒 অনলাইন শপের অর্ডার (সব)','orders'],['notify','🔔 স্টকে-এলে-জানান অনুরোধ','notify'],
 ['delivery','🚚 ডেলিভারি হিসাব (ক্যাশ জমার চিহ্ন, কুরিয়ার, ট্র্যাকিং নম্বর)',S=>{(S.sales||[]).forEach(x=>{delete x.dmCashBack;delete x.trackingNo;delete x.courierName})}],
 ['purchases','📥 ক্রয় (কেনার তালিকা)',S=>{S.purchases=[]}],['stock','📦 স্টক ও পণ্যের ছোট ছবি (ক্রয় তালিকাসহ — দুটো একসাথে মুছবে, যাতে পুরনো ক্রয় এন্ট্রি পড়ে না থাকে)',S=>{S.inventory=[];S.itemPhotos={};S.purchases=[]}],
-['fund','💰 ফান্ড ও খরচের খাতা',S=>{S.fund={log:[]};S.fundUse=[];S.exp={log:[],base:0,includeStaff:true}}],
+['fund','💰 ফান্ড ও খরচের খাতা',S=>{S.fund={log:[]};S.fundUse=[];S.payBy=[];S.exp={log:[],base:0,includeStaff:true}}],
 ['offers','🏷 অফার, কম্বো ও কুপন',S=>{S.offers=[];S.comboRules=[];S.coupons=[]}],
 ['smart','📊 স্মার্ট: বাকি খাতা, সাপ্লায়ার, খরচ, জন্মদিন, ক্যাশ লগ',S=>{S.smDues=[];S.smSuppliers=[];S.smExpenses=[];S.birthdays=[];S.cashLog={}}],
 ['log','📝 এন্ট্রি লগ',S=>{S.entryLog=[]}]];
@@ -8636,6 +8664,84 @@ window.somiBold = function (b) {
   if (typeof sw === 'function') window.switchTab = function () { var r = sw.apply(this, arguments); setTimeout(render, 30); return r; };
   function boot() { try { render(); } catch (e) {} setInterval(function () { try { render(); } catch (e) {} }, 5000); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else setTimeout(boot, 600);
+})();
+</script>
+<script>
+/* কোন ওনার কী বাবদ টাকা দিলেন — তাঁর ইনভেস্টমেন্টে যোগ হয় */
+(function () {
+  const CATS = ['পণ্য কেনা', 'গাড়ি ভাড়া', 'অন্যান্য'];
+  const el = id => document.getElementById(id), tk = n => '৳' + Number(n || 0).toLocaleString('en-IN');
+  const h = s => String(s || '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const admin = () => !window.CUR_USER || window.CUR_USER.role === 'admin';
+  const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
+  const owners = () => (appState.partners || []).filter(p => !p.locked);
+  const IN = 'rounded-lg border border-slate-300 bg-white text-slate-800 px-2 py-2 text-xs w-full';
+  const rowHtml = () => `<div data-pr style="display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:6px">
+    <select data-p class="${IN}"><option value="">কে দিলেন?</option>${owners().map(p => `<option value="${h(p.id)}">${h(p.name)}</option>`).join('')}</select>
+    <select data-c class="${IN}">${CATS.map(c => `<option>${c}</option>`).join('')}</select>
+    <input data-a type="number" min="0" placeholder="টাকা" class="${IN}"><input data-n placeholder="নোট (যেমন: ইসলামপুর যাওয়া)" class="${IN}"></div>`;
+  const read = box => [...box.querySelectorAll('[data-pr]')].map(r => ({pid: r.querySelector('[data-p]').value, cat: r.querySelector('[data-c]').value, amount: Number(r.querySelector('[data-a]').value) || 0, note: r.querySelector('[data-n]').value.trim()})).filter(r => r.amount > 0);
+  function record(rows, date, ref, manual) {
+    rows.forEach((r, i) => {
+      const p = appState.partners.find(x => String(x.id) === r.pid); if (!p) return;
+      const id = 'pb' + Date.now() + i;
+      p.investment = (Number(p.investment) || 0) + r.amount;
+      (appState.payBy = appState.payBy || []).push({id, date, pid: r.pid, name: p.name, cat: r.cat, amount: r.amount, note: r.note, ref: ref || ''});
+      /* পণ্য ও ট্রান্সপোর্ট ক্রয় সেভেই ফান্ড থেকে কাটা হয়; বাকিটা এখানে */
+      if (manual || r.cat === 'অন্যান্য') (appState.fundUse = appState.fundUse || []).push({id: 'fu' + id, date, cat: r.cat === 'পণ্য কেনা' ? 'পণ্য ক্রয়' : 'অন্যান্য ব্যবহার', amount: r.amount, note: r.cat + ' · ' + p.name + (r.note ? ' · ' + r.note : '')});
+    });
+  }
+  window.pbDel = id => {
+    const e = (appState.payBy || []).find(x => x.id === id);
+    if (!e || !confirm('এই এন্ট্রি মুছবেন? ওনারের ইনভেস্টমেন্ট থেকেও টাকাটা বাদ যাবে।')) return;
+    const p = appState.partners.find(x => String(x.id) === e.pid); if (p) p.investment = Math.max(0, (Number(p.investment) || 0) - e.amount);
+    appState.payBy = appState.payBy.filter(x => x.id !== id);
+    appState.fundUse = (appState.fundUse || []).filter(x => x.id !== 'fu' + id);
+    saveState(); renderDashboard();
+  };
+  /* ক্রয় ফর্ম */
+  const btn = document.querySelector('[onclick="saveFullPurchaseBatch()"]');
+  const box = document.createElement('div'); box.className = 'rounded-xl border-2 border-amber-400 bg-slate-800 p-3 space-y-2';
+  box.innerHTML = '<p class="text-xs font-bold text-amber-300">💳 টাকা কে কত দিলেন? (ঐচ্ছিক, ওনারের ইনভেস্টমেন্টে যোগ হবে)</p><p class="text-[11px] text-slate-300">এই টাকা আগেই ইনভেস্টমেন্টে লেখা থাকলে ঘর খালি রাখুন।</p><div data-rows class="space-y-2"></div><button type="button" data-add class="text-xs font-bold text-amber-300">➕ আরেকজন / আরেকটা খরচ</button>';
+  if (btn) {
+    btn.before(box);
+    const rows = box.querySelector('[data-rows]'), add = () => rows.insertAdjacentHTML('beforeend', rowHtml());
+    box.querySelector('[data-add]').onclick = add;
+    add(); add();
+    const save = saveFullPurchaseBatch;
+    saveFullPurchaseBatch = function () {
+      const list = admin() ? read(box) : [];
+      if (list.some(r => !r.pid)) { showToast('টাকা কে দিলেন সেটা সিলেক্ট করুন', 'error'); return; }
+      const n = (appState.purchases || []).length, res = save.apply(this, arguments);
+      if ((appState.purchases || []).length > n && list.length) {
+        const p = appState.purchases[0]; record(list, p.date, p.id, false); saveState(); renderDashboard(); rows.innerHTML = ''; add(); add();
+      }
+      return res;
+    };
+  }
+  /* ড্যাশবোর্ড */
+  const rd = renderDashboard;
+  renderDashboard = function () {
+    rd.apply(this, arguments);
+    box.style.display = admin() ? '' : 'none';
+    box.querySelectorAll('[data-p]').forEach(s => { const v = s.value; s.innerHTML = '<option value="">কে দিলেন?</option>' + owners().map(p => `<option value="${h(p.id)}">${h(p.name)}</option>`).join(''); s.value = v; });
+    const after = el('fb-card') || el('fund-card'); if (!after) return;
+    let c = el('pb-card');
+    if (!c) { c = document.createElement('div'); c.id = 'pb-card'; c.className = 'bg-white rounded-2xl border border-slate-200 p-4 space-y-3'; after.after(c); }
+    c.style.display = admin() ? '' : 'none';
+    if (c.contains(document.activeElement)) return;
+    const L = (appState.payBy || []).slice().sort((a, b) => (b.date + b.id).localeCompare(a.date + a.id));
+    const sums = {}; L.forEach(e => { const s = sums[e.name] = sums[e.name] || {}; s[e.cat] = (s[e.cat] || 0) + e.amount; });
+    c.innerHTML = `<p class="font-bold text-sm text-slate-800">💳 কে কত খরচ দিলেন</p>
+      ${Object.entries(sums).map(([n, s]) => `<p class="text-xs text-slate-700"><b>${h(n)}</b>: মোট ${tk(Object.values(s).reduce((a, b) => a + b, 0))} (${Object.entries(s).map(([k, v]) => h(k) + ' ' + tk(v)).join(', ')})</p>`).join('')}
+      <div id="pb-new" class="space-y-2 border-t pt-2"><input type="date" data-d value="${today()}" class="${IN}">${rowHtml()}<button type="button" data-save class="bg-indigo-600 text-white rounded-lg px-4 py-2 text-xs font-bold">খরচ যোগ করুন</button></div>
+      <div style="max-height:260px;overflow:auto">${L.map(e => `<div class="flex justify-between gap-2 border-t py-1 text-xs text-slate-700"><span>${h(e.date)} · <b>${h(e.name)}</b> · ${h(e.cat)}${e.note ? ' · ' + h(e.note) : ''}</span><span>${tk(e.amount)} <button type="button" onclick="pbDel('${e.id}')">🗑️</button></span></div>`).join('')}</div>`;
+    c.querySelector('[data-save]').onclick = () => {
+      const f = el('pb-new'), list = read(f), date = f.querySelector('[data-d]').value;
+      if (!date || !list.length || !list[0].pid) { showToast('তারিখ, নাম ও টাকা দিন', 'error'); return; }
+      record(list, date, '', true); saveState(); document.activeElement.blur(); renderDashboard(); showToast('খরচ যোগ হয়েছে', 'success');
+    };
+  };
 })();
 </script>
 </body>
