@@ -273,10 +273,8 @@ document.addEventListener('DOMContentLoaded',function(){
    var top=document.createElement('div');top.className='hdr-lang';
    var bot=document.createElement('div');bot.className='hdr-act';
    hd.insertBefore(col,wal||acc||t);
-   var lb=btn(lang==='en'?'বাংলা':'English',lang==='en'?'bn':'en','');
-   lb.className='lgbtn';lb.setAttribute('data-noi18n','');
    if(wal)top.appendChild(wal);
-   top.appendChild(lb);
+    [['EN','en'],['বাংলা','bn']].forEach(function(x){var lb=btn(x[0],x[1],'');lb.className='lgbtn'+(lang===x[1]?' on':'');lb.setAttribute('data-noi18n','');top.appendChild(lb);});
    bot.appendChild(t);if(cb)bot.appendChild(cb);if(acc)bot.appendChild(acc);
    col.appendChild(top);col.appendChild(bot);
   }
@@ -1367,9 +1365,9 @@ function styHtml() {
   if (!dep || !sub) return '';
   var l = [];
   P.forEach(function (p) { var x = (TAX.p || {})[p.k] || {}; if (x.d === dep && x.c === sub && x.s && l.indexOf(x.s) < 0 && !(shop().hideOos && pStock(p) <= 0)) l.push(x.s); });
-  return '<div class="stys" data-noi18n>' + l.map(function (n, i) {
-    var img = CIMG[dep + '_' + sub + '_' + n];
-    return '<button type="button" class="sty' + (sty === n ? ' on' : '') + '" data-i="' + i + '" data-n="' + esc(n) + '" onclick="somiSty(this.dataset.n)">' + (/^data:image\//.test(img || '') ? '<img alt="" src="' + img + '">' : '<i>👕</i>') + '<span>' + esc(n) + '</span></button>';
+  return '<div class="stys" data-noi18n>' + l.map(function (n) {
+    var img = CIMG[dep + '_' + sub + '_' + n], name = sub === 'shirt' && n.indexOf('শার্ট') < 0 ? n + ' শার্ট' : n;
+    return '<button type="button" class="sty' + (sty === n ? ' on' : '') + '" data-n="' + esc(n) + '" onclick="somiSty(this.dataset.n)">' + (/^data:image\//.test(img || '') ? '<img alt="" src="' + img + '">' : '') + '<span>' + esc(window.somiTr(name)) + '</span></button>';
   }).join('') + '</div>';
 }
 window.somiMenu = function () { menuOpen = !menuOpen; render(); };
@@ -2480,10 +2478,12 @@ header [data-act="track"]{--bc:#0d9488}header #walbtn{--bc:#d97706}header #accbt
 header .cartb{border-radius:999px !important}
 .chip{border-radius:999px !important;border:2px solid #a5b4fc !important}.chip.on{border-color:#312e81 !important}
 .hbtn:active,.sty:active{transform:translateY(2px);box-shadow:none !important}
-.stys{display:flex;gap:12px;overflow-x:auto;padding:10px 2px}
-.sty{flex:none;background:none;border:0;padding:0;text-align:center;font-size:12px;font-weight:700;color:#1e293b}
-.sty img,.sty i{display:block;width:68px;height:68px;border-radius:50%;object-fit:cover;border:3px solid #fff;box-shadow:0 0 0 2px #cbd5e1;margin:0 auto 6px;background:#eef2ff;font:28px/62px sans-serif}
-.sty.on img,.sty.on i{box-shadow:0 0 0 3px #ea7a1a}
+.stys{display:grid;grid-template-columns:repeat(auto-fill,minmax(105px,1fr));gap:8px;padding:10px 0}
+.sty{position:relative;aspect-ratio:1/1;border:0;padding:0;border-radius:12px;overflow:hidden;background:#64748b}
+.sty img{width:100%;height:100%;object-fit:cover;display:block}
+.sty span{position:absolute;left:0;right:0;bottom:0;padding:5px;background:rgba(15,23,42,.65);color:#fff;font-size:13px;font-weight:700}
+.sty.on{outline:3px solid #ea7a1a;outline-offset:-3px}
+.hdr-lang .lgbtn.on{background:#ea7a1a;color:#fff}
 </style>
 </body>
 </html>

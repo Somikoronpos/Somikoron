@@ -7813,7 +7813,7 @@ const opts = (l, v, first) => `<option value="">${first}</option>` + l.map(x => 
 const taxRef = () => db.doc('catalog/tax');
 const taxFail = e => toast('ক্যাটাগরি/রং সেভ হয়নি: ' + (e.code || e.message), 'warning');
 const taxSel = {d: '', c: '', s: ''};
-const STY = ['চেক','প্রিন্টেড','স্ট্রাইপ','সলিড'];
+const STY = ['চেক','প্রিন্টেড','স্ট্রাইপ','সলিড','ক্যাজুয়াল'];
 let customSty = [];
 let customSubs = {};
 const subsFor = d => SUBS.concat(d === 'men' && !Object.values(customSubs).some(v => v && v.d === d && v.n === 'শার্ট') ? [['shirt','শার্ট']] : [], Object.entries(customSubs).filter(([k, v]) => v && v.d === d).map(([k, v]) => [k, v.n]));
@@ -7876,8 +7876,8 @@ const drawSty = () => {
     const file = f.files[0]; if (!file || !db) return;
     const key = taxSel.d + '_' + taxSel.c + '_' + taxSel.s, url = URL.createObjectURL(file), im = new Image();
     im.onload = () => {
-      const cv = document.createElement('canvas'), m = Math.min(im.width, im.height); cv.width = cv.height = 240;
-      cv.getContext('2d').drawImage(im, (im.width - m) / 2, (im.height - m) / 2, m, m, 0, 0, 240, 240); URL.revokeObjectURL(url);
+      const cv = document.createElement('canvas'), m = Math.min(im.width, im.height); cv.width = cv.height = 320;
+      cv.getContext('2d').drawImage(im, (im.width - m) / 2, (im.height - m) / 2, m, m, 0, 0, 320, 320); URL.revokeObjectURL(url);
       db.doc('catalog/catimg').set({[key]: cv.toDataURL('image/jpeg', 0.7)}, {merge: true}).then(() => toast('ডিজাইনের ছবি সেভ হয়েছে', 'success'), taxFail);
     };
     im.onerror = () => toast('ছবিটা খোলা যায়নি', 'warning'); im.src = url;
@@ -8477,7 +8477,8 @@ window.somiBold = function (b) {
     var cp = sum(function (s) { return typeof somiCP === 'function' ? somiCP(s) : 0; });
     var net = sum(function (s) { return s.netProfit; });
     var cost = rev - disc + cp - net;
-    var h = new Date().getHours(), g = h < 5 ? 'শুভ রাত্রি' : h < 12 ? 'সুপ্রভাত' : h < 16 ? 'শুভ দুপুর' : h < 19 ? 'শুভ বিকাল' : 'শুভ সন্ধ্যা';
+    var g = (window.somiGreet = function () { var h = new Date().getHours(); return h < 5 || h >= 20 ? 'শুভ রাত্রি' : h < 12 ? 'শুভ সকাল' : h < 15 ? 'শুভ দুপুর' : h < 18 ? 'শুভ অপরাহ্ন' : 'শুভ সন্ধ্যা'; })();
+    if (!window.somiGreetT) window.somiGreetT = setInterval(function () { var e = document.querySelector('.sm-hi'), x = window.somiGreet() + ' 👋'; if (e && e.textContent !== x) e.textContent = x; }, 30000);
     function chip(l, v, c) { return '<div class="sm-chip ' + c + '"><span>' + l + '</span><b>' + tk(v) + '</b></div>'; }
     function op(x) { return '<div class="sm-op">' + x + '</div>'; }
     var tg = function (m, l) { return '<button type="button" onclick="somiEqMode(\'' + m + '\')" class="sm-tg ' + (eqMode === m ? 'on' : '') + '">' + l + '</button>'; };
