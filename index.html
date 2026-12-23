@@ -9195,7 +9195,9 @@ window.somiDescSave = function (b) {
   const day = d => String(d || '').split('-').reverse().join('/');
   function label(s) {
     const me = sender(), paid = s.paymentStatus === 'Paid';
-    const code = /^[\x20-\x7e]+$/.test(s.trackingNo || '') ? s.trackingNo : s.invoiceId;
+    /* কুরিয়ারের নম্বর না থাকলে ইনভয়েস থেকে নিজস্ব ট্র্যাকিং নম্বর (বারবার প্রিন্টেও একই থাকে) */
+    const own = 'SMK-' + String(s.iso || '').replace(/-/g, '').slice(2) + '-' + String(s.invoiceId).replace(/^INV-/, '').replace(/-/g, '');
+    const code = /^[\x20-\x7e]+$/.test(s.trackingNo || '') ? s.trackingNo : own;
     const courier = s.courierName || (s.courierMedium !== 'N/A' && s.courierMedium) || '';
     const amount = paid ? 0 : Math.round(Number(s.grandTotal) || 0);
     const items = (s.items || []).map(i => [i.qty - (i.returnedQty || 0), i]).filter(x => x[0] > 0);
@@ -9203,14 +9205,14 @@ window.somiDescSave = function (b) {
     const total = items.reduce((a, x) => a + x[0], 0);
     return '<div class="page"><div class="frame">' +
       '<div class="row top"><div>Sales Order</div><div>' + h(courier || 'Parcel') + '</div></div>' +
-      '<div class="bar">' + barcode(code) + '<b>' + (s.trackingNo ? 'Tracking: ' : 'Invoice: ') + h(code) + '</b></div>' +
+      '<div class="bar">' + barcode(code) + '<b>' + 'Tracking Number: ' + h(code) + '</b></div>' +
       '<div class="row mid"><div class="brand">সমীকরণ<small>SOMIKORON</small></div><div class="side"><div>' + h(s.location === 'shop_pickup' ? 'PICKUP' : 'DELIVERY') + '</div><div>' + h(me.weight || '—') + '</div><div>' + (paid ? 'PAID' : 'COD') + '</div><div>৳ ' + amount.toLocaleString('en-IN') + '</div></div></div>' +
       '<div class="one">Order Number: ' + h(s.invoiceId) + '</div>' +
       '<div class="row dates"><div>Order: ' + h(day(s.iso)) + '</div><div>Print: ' + h(day(new Date().toISOString().slice(0, 10))) + '</div></div>' +
       '<div class="row bottom"><div class="left"><div class="qr">' + qr(s.invoiceId + '\n' + (s.phone || '') + '\nTk ' + amount) + '</div></div>' +
       '<div class="right"><div class="rec"><b>প্রাপক:</b> <strong>' + h(s.customer) + '</strong><p>' + h(s.address && s.address !== 'N/A' ? s.address : s.locationLabel) + '</p><p class="ph">📱 ' + h(s.phone) + '</p></div>' +
       '<div class="snd"><b>প্রেরক:</b> ' + h(me.name) + '<p>' + h(me.addr) + '</p><p>' + h(me.phone) + '</p></div></div></div>' +
-      '<div class="box" data-inv="' + h(s.invoiceId) + '" data-who="' + h(s.customer) + '"><p class="cap">পণ্য: মোট ' + total + ' পিস</p><div class="items">' + list + '</div></div></div></div>';
+      '<div class="box" data-track="' + h(code) + '" data-inv="' + h(s.invoiceId) + '" data-who="' + h(s.customer) + '"><p class="cap">পণ্য: মোট ' + total + ' পিস</p><div class="items">' + list + '</div></div></div></div>';
   }
   const CSS = '@page{size:4in 6in;margin:0}*{margin:0;padding:0;box-sizing:border-box}body{font-family:Arial,sans-serif;color:#000;width:4in}' +
     '.page{width:4in;height:5.96in;padding:3mm;overflow:hidden;break-after:page}.page:last-child{break-after:auto}' +
@@ -9239,7 +9241,7 @@ window.somiDescSave = function (b) {
       const add = () => {
         const p = doc.createElement('div'); p.className = 'page';
         p.innerHTML = '<div class="frame"><div class="one"></div><div class="box"><div class="items"></div></div></div>';
-        p.querySelector('.one').textContent = 'পণ্যের তালিকা · ' + info.inv + ' · ' + info.who;
+        p.querySelector('.one').textContent = 'পণ্যের তালিকা · Order: ' + info.inv + ' · Tracking: ' + info.track + ' · ' + info.who;
         last.after(p); last = p; list = p.querySelector('.items');
       };
       add();
