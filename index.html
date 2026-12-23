@@ -2964,6 +2964,12 @@ if (fileEl) fileEl.value = '';
             currentActiveMemo = sale;
             applyBrandLogo();
             document.getElementById('memo-invoice-id').textContent = `#${sale.invoiceId}`;
+            if (window.somiTrack) {
+                let tl = document.getElementById('memo-order-track');
+                if (!tl) { tl = document.createElement('p'); tl.id = 'memo-order-track'; tl.style.cssText = 'text-align:center;font-size:12px;font-weight:800;color:#0f172a;line-height:1.7;margin-top:6px'; document.getElementById('memo-invoice-id').parentElement.after(tl); }
+                tl.textContent = '';
+                somiRefLines(sale).forEach(([k, v]) => { const d = document.createElement('div'); d.textContent = k + ': ' + v; tl.appendChild(d); });
+            }
             document.getElementById('memo-customer').textContent = sale.customer;
             document.getElementById('memo-phone').textContent = sale.phone || 'N/A';
             document.getElementById('memo-address').textContent = sale.address || 'N/A';
@@ -5475,15 +5481,27 @@ openMemoModal = function (sale) {
         const m = $('memo-modal');
         if (!$('memo-track-box')) {
             const act = [...m.querySelectorAll('div.no-print')].find(d => d.className.includes('border-t'));
-            act.insertAdjacentHTML('beforebegin', `<div id="memo-track-box" class="px-4 pt-3 no-print flex items-center gap-2"><select id="memo-courier" class="border border-slate-300 rounded-lg px-1 py-1 text-xs"><option value="">কুরিয়ার/ডেলিভারি</option><option>সুন্দরবন কুরিয়ার</option><option>এসএ পরিবহন</option><option>পাঠাও</option><option>স্টিডফাস্ট</option><option>রেডএক্স</option><option>ডেলিভারি ম্যান</option><option>অন্যান্য</option></select><label class="text-xs font-bold text-slate-600 whitespace-nowrap">ট্র্যাকিং নম্বর</label><input id="memo-track" placeholder="কুরিয়ার কনসাইনমেন্ট নম্বর" class="flex-1 border border-slate-300 rounded-lg px-2 py-1 text-xs"><button onclick="memoTrackSave()" class="bg-slate-800 text-white text-xs font-bold px-3 py-1.5 rounded-lg">সেভ</button></div>`);
+            act.insertAdjacentHTML('beforebegin', `<div id="memo-track-box" class="px-4 pt-3 no-print grid grid-cols-2 gap-2"><input id="memo-courier-name" list="memo-courier-list" autocomplete="off" placeholder="কুরিয়ারের নাম" onchange="memoTrackSave()" class="border border-slate-300 rounded-lg px-2 py-1 text-xs min-w-0"><datalist id="memo-courier-list"><option value="সুন্দরবন কুরিয়ার"><option value="এসএ পরিবহন"><option value="পাঠাও"><option value="স্টিডফাস্ট"><option value="রেডএক্স"><option value="ডেলিভারি ম্যান"></datalist><input id="memo-track" placeholder="ট্র্যাকিং / কনসাইনমেন্ট নম্বর" onchange="memoTrackSave()" class="border border-slate-300 rounded-lg px-2 py-1 text-xs min-w-0"><input id="memo-courier-note" placeholder="অন্য বিস্তারিত (ব্রাঞ্চ, বুকিং তারিখ, ফোন)" onchange="memoTrackSave()" class="border border-slate-300 rounded-lg px-2 py-1 text-xs min-w-0"><button onclick="memoTrackSave()" class="bg-slate-800 text-white text-xs font-bold px-3 py-1.5 rounded-lg">সেভ</button></div>`);
             $('memo-promo-badge').insertAdjacentHTML('beforebegin', '<p id="memo-track-line" class="hidden text-[11px] font-bold text-slate-700"></p>');
         }
-        $('memo-track').value = sale.trackingNo || ''; if ($('memo-courier')) $('memo-courier').value = sale.courierName || ''; trackLine(sale);
+        $('memo-track').value = sale.trackingNo || ''; $('memo-courier-name').value = courierOf(sale); $('memo-courier-note').value = sale.courierNote || ''; trackLine(sale);
     } catch (e) { console.error(e); }
     return r;
 };
-function trackLine(s) { const l = $('memo-track-line'); if (!l) return; l.classList.toggle('hidden', !(s.trackingNo || s.courierName)); l.textContent = (s.trackingNo || s.courierName) ? '📦 ' + (s.courierName ? s.courierName + (s.trackingNo ? ' • ' : '') : '') + (s.trackingNo ? 'ট্র্যাকিং নম্বর: ' + s.trackingNo : '') : ''; }
-window.memoTrackSave = function () { const s = currentActiveMemo; if (!s) return; s.trackingNo = $('memo-track').value.trim(); s.courierName = ($('memo-courier') || {}).value || ''; saveState(); trackLine(s); toast('কুরিয়ার/ট্র্যাকিং সেভ হয়েছে', 'success'); };
+const courierOf = s => s.courierName || (s.courierMedium !== 'N/A' && s.courierMedium) || '';
+function trackLine(s) {
+    const c = courierOf(s), parts = [c && 'কুরিয়ার: ' + c, s.trackingNo && 'ট্র্যাকিং নম্বর: ' + s.trackingNo, s.courierNote].filter(Boolean), l = $('memo-track-line');
+    const top = document.querySelector('#printable-memo span#memo-courier'); if (top) top.textContent = c || 'N/A';
+    if (l) l.classList.add('hidden'); /* বিস্তারিত এখন ইনভয়েস নম্বরের নিচে */
+}
+window.memoTrackSave = function () {
+    const s = currentActiveMemo; if (!s) return;
+    const before = [courierOf(s), s.trackingNo || ''].join('|');
+    s.trackingNo = $('memo-track').value.trim(); s.courierName = $('memo-courier-name').value.trim(); s.courierMedium = s.courierName || 'N/A'; s.courierNote = $('memo-courier-note').value.trim();
+    const after = [s.courierName, s.trackingNo].join('|'), d = new Date();
+    if (after === '|') delete s.courierDate; else if (after !== before || !s.courierDate) s.courierDate = new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+    saveState(); openMemoModal(s); toast('কুরিয়ার/ট্র্যাকিং সেভ হয়েছে', 'success');
+};
 
 /* ================= ২. কুপন কোড ================= */
 const coupons = () => (appState.coupons = appState.coupons || []);
@@ -7317,7 +7335,7 @@ async function shipOrder(id) {
   const o = ordMap[id]; if (!o) return;
   const c = prompt('কুরিয়ার/ডেলিভারি ম্যানের নাম ও ট্র্যাকিং নম্বর (ঐচ্ছিক — কাস্টমার দেখতে পাবে):', o.cour || ''); if (c === null) return;
   try { await upd(id, {status: 'shipped', cour: c.trim().slice(0, 120)}); } catch (e) { return; }
-  const sale = saleOf(o); if (sale && c.trim()) { sale.courierMedium = c.trim(); saveState(); }
+  const sale = saleOf(o); if (sale && c.trim()) { sale.courierMedium = c.trim(); if (!sale.courierDate) sale.courierDate = new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10); saveState(); }
   showToast('ডেলিভারিতে দেওয়া হয়েছে', 'success');
 }
 async function deliverOrder(id) {
@@ -8038,7 +8056,7 @@ function build(){migrate();
  h+=sec('🧮 খরচের খাতা — এই মাসে খরচ '+M(xSum),`<div class="flex flex-wrap gap-1 mb-2 text-xs"><select id="sm-xc" class="border rounded px-1"><option>দোকান ভাড়া</option><option>কর্মচারীর বেতন</option><option>বিদ্যুৎ/ইন্টারনেট বিল</option><option>পরিবহন/কুরিয়ার</option><option>বিজ্ঞাপন</option><option>অন্যান্য</option></select><input id="sm-xa" type="number" placeholder="৳" class="border rounded px-1 w-20"><input id="sm-xt" placeholder="নোট" class="border rounded px-1 w-28"><button onclick="smExp()" class="bg-indigo-600 text-white px-2 rounded-lg font-bold">যোগ</button></div><div class="text-xs mb-1">এই মাসের বিক্রির লাভ ${M(mProfit)} − খরচ ${M(xSum)} = <b class="${mProfit-xSum<0?'text-rose-600':'text-emerald-600'}">নিট ${M(mProfit-xSum)}</b></div>`+Object.entries(xCat).map(([k,v])=>`<span class="inline-block text-[11px] bg-slate-100 rounded px-1.5 py-0.5 mr-1">${E(k)}: ${M(v)}</span>`).join('')+xpl.slice(-8).reverse().map(x=>`<div class="flex justify-between text-xs py-0.5 border-t"><span>${E(x.d)} · ${E(x.c)} ${E(x.t||'')}</span><span><b>${M(x.a)}</b> <button onclick="smExpX(${x.id})" class="text-slate-400">✕</button></span></div>`).join(''));
  h+=sec('🖼 শপ ব্যানার (নিজের ছবি, সর্বোচ্চ ৩টি)',`<input type="file" accept="image/*" multiple onchange="smBn(this)" class="text-xs mb-2"><div class="flex flex-wrap gap-2">${(appState.banners||[]).map((b,i)=>`<div class="relative"><img src="${b}" class="h-16 rounded-lg border"><button onclick="smBnX(${i})" class="absolute -top-1 -right-1 bg-rose-600 text-white rounded-full w-5 h-5 text-xs">✕</button></div>`).join('')}</div><p class="text-[11px] text-slate-500 mt-1">ছবি আড়াআড়ি (লম্বা) হলে ভালো দেখায়। কয়েক সেকেন্ডে শপে আপডেট হবে।</p>`);
  return h}
-function invLink(x){const t='🧾 সমীকরণ — ইনভয়েস '+x.invoiceId+'\nতারিখ: '+x.iso+'\nনাম: '+(x.customer||'')+'\n'+(x.items||[]).map(i=>'• '+K(i)+(i.size&&i.size!=='No Size'?' ('+i.size+')':'')+(i.color?' '+i.color:'')+' × '+i.qty+' = ৳'+(i.qty*i.sellPrice)).join('\n')+'\nডেলিভারি: ৳'+(x.deliveryCharge||0)+'\nমোট: ৳'+(x.grandTotal||0)+'\nধন্যবাদ!';const p=String(x.phone||'').replace(/\D/g,'').slice(-11);return 'https://wa.me/'+(p?'88'+p:'')+'?text='+encodeURIComponent(t)}
+function invLink(x){const t='🧾 সমীকরণ — ইনভয়েস '+x.invoiceId+(window.somiRefLines?somiRefLines(x).map(a=>'\n'+a[0]+': '+a[1]).join(''):'')+'\nতারিখ: '+x.iso+'\nনাম: '+(x.customer||'')+'\n'+(x.items||[]).map(i=>'• '+K(i)+(i.size&&i.size!=='No Size'?' ('+i.size+')':'')+(i.color?' '+i.color:'')+' × '+i.qty+' = ৳'+(i.qty*i.sellPrice)).join('\n')+'\nডেলিভারি: ৳'+(x.deliveryCharge||0)+'\nমোট: ৳'+(x.grandTotal||0)+'\nধন্যবাদ!';const p=String(x.phone||'').replace(/\D/g,'').slice(-11);return 'https://wa.me/'+(p?'88'+p:'')+'?text='+encodeURIComponent(t)}
 window.smScan=async function(){if(!('BarcodeDetector' in window)){alert('এই ব্রাউজারে স্ক্যান চলে না — Android Chrome ব্যবহার করুন');return}
  const o=document.createElement('div');o.style.cssText='position:fixed;inset:0;z-index:2147483200;background:#000';o.innerHTML='<video autoplay playsinline style="width:100%;height:100%;object-fit:cover"></video><button style="position:fixed;top:12px;right:16px;color:#fff;font-size:30px">✕</button>';document.body.appendChild(o);
  let stream;try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}})}catch(e){o.remove();alert('ক্যামেরার অনুমতি দিন');return}
@@ -8050,7 +8068,7 @@ function net(){let b=$('sm-off');if(!navigator.onLine&&!b){b=document.createElem
 addEventListener('online',net);addEventListener('offline',net);net();
 window.smIq=function(){const q=($('sm-iq').value||'').trim().toLowerCase();document.querySelectorAll('.sm-inv').forEach(r=>r.style.display=!q||r.dataset.t.includes(q)?'':'none')};
 async function drawInv(x){
- const items=x.items||[],rowH=46,disc=(Number(x.comboDiscount)||0)+(Number(x.extraDiscount)||0),ret=Number(x.returnDeductionAmount)||0,W=800,H=520+items.length*rowH+(disc?40:0)+(ret?40:0);
+ const items=x.items||[],rowH=46,disc=(Number(x.comboDiscount)||0)+(Number(x.extraDiscount)||0),ret=Number(x.returnDeductionAmount)||0,W=800,H=520+(window.somiRefLines?somiRefLines(x).length*36:0)+items.length*rowH+(disc?40:0)+(ret?40:0);
  const cv=document.createElement('canvas');cv.width=W;cv.height=H;const c=cv.getContext('2d'),F='"Hind Siliguri","Noto Sans Bengali","Kalpurush",sans-serif';
  try{await document.fonts.ready}catch(e){}
  let logo=null;if(appState.brandLogo)logo=await new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=appState.brandLogo});
@@ -8059,7 +8077,7 @@ async function drawInv(x){
  c.fillStyle='#fff';c.fillRect(0,0,W,H);c.fillStyle='#312e81';c.fillRect(0,0,W,118);c.fillStyle='#f59e0b';c.fillRect(0,118,W,5);
  let tx=34;if(logo){const sc=Math.min(150/logo.height,300/logo.width),lw=logo.width*sc,lh=logo.height*sc;c.fillStyle='#fff';c.fillRect(24,12,lw+16,94);const s2=Math.min(86/logo.height,(lw)/logo.width);c.drawImage(logo,32,16,logo.width*s2,logo.height*s2);tx=24+lw+16+24;T('ইনভয়েস / ক্যাশ মেমো',tx,59,{w:700,s:26,c:'#fff'});}else{T('সমীকরণ',tx,46,{w:700,s:38,c:'#fff'});T('ইনভয়েস / ক্যাশ মেমো',tx,86,{s:20,c:'#c7d2fe'});}
  let y=158;const L=(k,v)=>{T(k,34,y,{s:19,c:'#64748b'});T(fit(v,560,20,600),170,y,{w:600,s:20});y+=36};
- L('ইনভয়েস',x.invoiceId||'');L('তারিখ',x.iso||'');L('নাম',x.customer||'—');L('মোবাইল',x.phone||'—');L('ঠিকানা',x.address||x.locationLabel||'—');
+ L('ইনভয়েস',x.invoiceId||'');const RF=window.somiRefLines?somiRefLines(x):[];RF.forEach(a=>{T(a[0],34,y,{s:19,c:'#64748b'});T(fit(a[1],440,20,600),336,y,{w:600,s:20});y+=36});L('তারিখ',x.iso||'');L('নাম',x.customer||'—');L('মোবাইল',x.phone||'—');L('ঠিকানা',x.address||x.locationLabel||'—');
  y+=10;c.fillStyle='#eef2ff';c.fillRect(24,y-20,W-48,40);T('পণ্য',34,y,{w:700,s:18});T('পরিমাণ',520,y,{w:700,s:18,a:'right'});T('দর',640,y,{w:700,s:18,a:'right'});T('মোট',776,y,{w:700,s:18,a:'right'});y+=46;
  items.forEach(i=>{const nm=K(i)+(i.size&&i.size!=='No Size'?' ('+i.size+')':'')+(i.color?' '+i.color:'');T(fit(nm,430,19),34,y,{s:19});T(bn(i.qty),520,y,{s:19,a:'right'});T(M(i.sellPrice),640,y,{s:19,a:'right'});T(M(i.qty*i.sellPrice),776,y,{s:19,w:600,a:'right'});c.fillStyle='#e2e8f0';c.fillRect(24,y+22,W-48,1);y+=rowH});
  y+=14;const R=(k,v,b)=>{T(k,520,y,{s:b?24:19,w:b?700:400,a:'right',c:b?'#312e81':'#475569'});T(v,776,y,{s:b?26:19,w:b?700:600,a:'right',c:b?'#312e81':'#0f172a'});y+=b?50:40};
@@ -9193,11 +9211,25 @@ window.somiDescSave = function (b) {
     return q.createSvgTag({cellSize: 4, margin: 0, scalable: true});
   }
   const day = d => String(d || '').split('-').reverse().join('/');
+  /* অনলাইন অর্ডারের নম্বর (LEE6-5S3X-MZB9), অনলাইন না হলে ফাঁকা */
+  const orderCode = s => s && s.onlineId ? String(s.onlineId).replace(/(.{4})(?=.)/g, '$1-') : '';
+  /* ট্র্যাকিং নম্বর: কুরিয়ারের নম্বর → অনলাইন অর্ডার নম্বর → নিজস্ব নম্বর */
+  const trackOf = s => /^[\x20-\x7e]+$/.test(s.trackingNo || '') ? s.trackingNo : orderCode(s) || 'SMK-' + String(s.iso || '').replace(/-/g, '').slice(2) + '-' + String(s.invoiceId).replace(/^INV-/, '').replace(/-/g, '');
+  window.somiOrderCode = orderCode; window.somiTrack = trackOf;
+  /* ইনভয়েস, ছবি, লেখা আর লেবেল: সব জায়গায় একই নম্বর-তথ্য */
+  window.somiRefLines = s => {
+    const oc = orderCode(s), courier = s.courierName || (s.courierMedium !== 'N/A' && s.courierMedium) || '', sent = courier || s.trackingNo, out = [];
+    if (oc) out.push(['সমীকরণ অনলাইন অর্ডার নম্বর', oc]);
+    else out.push(['ট্র্যাকিং নম্বর', 'SMK-' + String(s.iso || '').replace(/-/g, '').slice(2) + '-' + String(s.invoiceId).replace(/^INV-/, '').replace(/-/g, '')]);
+    if (courier) out.push(['কুরিয়ার', courier]);
+    if (s.trackingNo) out.push(['কুরিয়ার ট্র্যাকিং নম্বর', s.trackingNo]);
+    if (sent && s.courierDate) out.push(['কুরিয়ার এন্ট্রির তারিখ', day(s.courierDate)]);
+    if (s.courierNote) out.push(['বিস্তারিত', s.courierNote]);
+    return out;
+  };
   function label(s) {
     const me = sender(), paid = s.paymentStatus === 'Paid';
-    /* কুরিয়ারের নম্বর না থাকলে ইনভয়েস থেকে নিজস্ব ট্র্যাকিং নম্বর (বারবার প্রিন্টেও একই থাকে) */
-    const own = 'SMK-' + String(s.iso || '').replace(/-/g, '').slice(2) + '-' + String(s.invoiceId).replace(/^INV-/, '').replace(/-/g, '');
-    const code = /^[\x20-\x7e]+$/.test(s.trackingNo || '') ? s.trackingNo : own;
+    const code = trackOf(s), oc = orderCode(s);
     const courier = s.courierName || (s.courierMedium !== 'N/A' && s.courierMedium) || '';
     const amount = paid ? 0 : Math.round(Number(s.grandTotal) || 0);
     const items = (s.items || []).map(i => [i.qty - (i.returnedQty || 0), i]).filter(x => x[0] > 0);
@@ -9205,11 +9237,11 @@ window.somiDescSave = function (b) {
     const total = items.reduce((a, x) => a + x[0], 0);
     return '<div class="page"><div class="frame">' +
       '<div class="row top"><div>Sales Order</div><div>' + h(courier || 'Parcel') + '</div></div>' +
-      '<div class="bar">' + barcode(code) + '<b>' + 'Tracking Number: ' + h(code) + '</b></div>' +
+      '<div class="bar">' + barcode(code) + '<b>' + (code === s.trackingNo ? 'Courier Tracking: ' : 'Tracking Number: ') + h(code) + '</b></div>' +
       '<div class="row mid"><div class="brand">সমীকরণ<small>SOMIKORON</small></div><div class="side"><div>' + h(s.location === 'shop_pickup' ? 'PICKUP' : 'DELIVERY') + '</div><div>' + h(me.weight || '—') + '</div><div>' + (paid ? 'PAID' : 'COD') + '</div><div>৳ ' + amount.toLocaleString('en-IN') + '</div></div></div>' +
-      '<div class="one">Order Number: ' + h(s.invoiceId) + '</div>' +
+      '<div class="one">' + window.somiRefLines(s).filter(([k]) => k !== 'ট্র্যাকিং নম্বর').concat([['ইনভয়েস নম্বর', s.invoiceId]]).map(([k, v]) => h(k) + ': <b>' + h(v) + '</b>').join('<br>') + '</div>' +
       '<div class="row dates"><div>Order: ' + h(day(s.iso)) + '</div><div>Print: ' + h(day(new Date().toISOString().slice(0, 10))) + '</div></div>' +
-      '<div class="row bottom"><div class="left"><div class="qr">' + qr(s.invoiceId + '\n' + (s.phone || '') + '\nTk ' + amount) + '</div></div>' +
+      '<div class="row bottom"><div class="left"><div class="qr">' + qr((oc || s.invoiceId) + '\n' + (s.phone || '') + '\nTk ' + amount) + '</div></div>' +
       '<div class="right"><div class="rec"><b>প্রাপক:</b> <strong>' + h(s.customer) + '</strong><p>' + h(s.address && s.address !== 'N/A' ? s.address : s.locationLabel) + '</p><p class="ph">📱 ' + h(s.phone) + '</p></div>' +
       '<div class="snd"><b>প্রেরক:</b> ' + h(me.name) + '<p>' + h(me.addr) + '</p><p>' + h(me.phone) + '</p></div></div></div>' +
       '<div class="box" data-track="' + h(code) + '" data-inv="' + h(s.invoiceId) + '" data-who="' + h(s.customer) + '"><p class="cap">পণ্য: মোট ' + total + ' পিস</p><div class="items">' + list + '</div></div></div></div>';
@@ -9221,7 +9253,7 @@ window.somiDescSave = function (b) {
     '.bar{padding:2mm 4mm .5mm;text-align:center;font-size:11pt}.bar svg{display:block;width:100%;height:14mm;margin-bottom:.5mm}' +
     '.brand{flex:1.6;display:flex;flex-direction:column;justify-content:center;align-items:center;font-size:23pt;font-weight:800}.brand small{font-size:9pt;letter-spacing:2px}' +
     '.side{flex:1}.side div{text-align:center;font-weight:800;font-size:11pt;padding:.5mm;border-bottom:1px solid #000}.side div:last-child{border-bottom:0;font-size:15pt}' +
-    '.one{text-align:center;padding:1mm;font-size:11pt}.bottom{height:33mm;flex:none}.left{width:33mm;padding:2mm;display:flex;align-items:center;justify-content:center}.qr svg{display:block;width:27mm;height:27mm}' +
+    '.one{text-align:center;padding:1mm;font-size:8.5pt;line-height:1.35}.bottom{height:33mm;flex:none}.left{width:33mm;padding:2mm;display:flex;align-items:center;justify-content:center}.qr svg{display:block;width:27mm;height:27mm}' +
     '.right{flex:1;display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere}.rec{flex:1;min-height:0;padding:1.5mm 2mm;font-size:10pt;line-height:1.25;overflow:hidden}.rec strong{font-size:1.2em}.ph{font-size:1.25em;font-weight:800}' +
     '.snd{border-top:2px solid #000;padding:1mm 2mm;font-size:7.5pt;line-height:1.25}' +
     '.box{flex:1;min-height:0;display:flex;flex-direction:column;padding:1.5mm 2mm}.cap{font-size:8pt;font-weight:800;border-bottom:1px solid #000;padding-bottom:.5mm;margin-bottom:.8mm}' +
@@ -9241,7 +9273,7 @@ window.somiDescSave = function (b) {
       const add = () => {
         const p = doc.createElement('div'); p.className = 'page';
         p.innerHTML = '<div class="frame"><div class="one"></div><div class="box"><div class="items"></div></div></div>';
-        p.querySelector('.one').textContent = 'পণ্যের তালিকা · Order: ' + info.inv + ' · Tracking: ' + info.track + ' · ' + info.who;
+        p.querySelector('.one').textContent = 'পণ্যের তালিকা · Invoice: ' + info.inv + ' · Tracking: ' + info.track + ' · ' + info.who;
         last.after(p); last = p; list = p.querySelector('.items');
       };
       add();
