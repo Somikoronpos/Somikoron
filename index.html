@@ -6282,7 +6282,7 @@ const fmtTs = ts => { if (!ts) return ''; const d = new Date(+ts), p = n => Stri
    ১) সাব-ট্যাব: ক্রয়-স্টক | অর্ডার-পেমেন্ট | অফার
    ===================================================================== */
 const CFG = {
-    inventory: [['main', '📦 ক্রয়, কস্টিং ও স্টক', ['pur-card', 'stk-card']], ['photo', '🖼 প্রোডাক্টের ছবি', ['ph-card']], ['loss', '⚠ নষ্ট / ক্ষতিগ্রস্ত ও রিটার্ন', ['ls-card', 'rl-card', 'ret-card']]],
+    inventory: [['main', '📦 ক্রয় ও কস্টিং', ['pur-card']], ['stock', '📊 স্টক / ইনভেন্টরি', ['stk-card']], ['photo', '🖼 প্রোডাক্টের ছবি', ['ph-card']], ['loss', '⚠ নষ্ট / ক্ষতিগ্রস্ত ও রিটার্ন', ['ls-card', 'rl-card', 'ret-card']]],
     history: [['stg', '📋 অর্ডার স্ট্যাটাস', ['stg-card']], ['inv', '🧾 ইনভয়েস', ['rpt-bar', 'pdf-report-area']], ['cust', '👥 কাস্টমার খাতা', ['cust-card']]],
     offers: [['season', '🏷 সিজন অফার', ['of-card']], ['combo', '🎁 কম্বো অফার', ['cb-card']], ['cpn', '🎟 কুপন', ['cpn-card']]]
 };
@@ -8709,32 +8709,9 @@ window.somiBold = function (b) {
     appState.fundUse = (appState.fundUse || []).filter(x => x.id !== 'fu' + id);
     saveState(); renderDashboard();
   };
-  /* ক্রয় ফর্ম */
-  const btn = document.querySelector('[onclick="saveFullPurchaseBatch()"]');
-  const box = document.createElement('div'); box.className = 'rounded-xl border-2 border-amber-400 bg-slate-800 p-3 space-y-2';
-  box.innerHTML = '<p class="text-xs font-bold text-amber-300">💳 টাকা কে কত দিলেন? (ঐচ্ছিক, ওনারের ইনভেস্টমেন্টে যোগ হবে)</p><p class="text-[11px] text-slate-300">এই টাকা আগেই ইনভেস্টমেন্টে লেখা থাকলে ঘর খালি রাখুন।</p><div data-rows class="space-y-2"></div><button type="button" data-add class="text-xs font-bold text-amber-300">➕ আরেকজন / আরেকটা খরচ</button>';
-  if (btn) {
-    btn.before(box);
-    const rows = box.querySelector('[data-rows]'), add = () => rows.insertAdjacentHTML('beforeend', rowHtml());
-    box.querySelector('[data-add]').onclick = add;
-    add(); add();
-    const save = saveFullPurchaseBatch;
-    saveFullPurchaseBatch = function () {
-      const list = admin() ? read(box) : [];
-      if (list.some(r => !r.pid)) { showToast('টাকা কে দিলেন সেটা সিলেক্ট করুন', 'error'); return; }
-      const n = (appState.purchases || []).length, res = save.apply(this, arguments);
-      if ((appState.purchases || []).length > n && list.length) {
-        const p = appState.purchases[0]; record(list, p.date, p.id, false); saveState(); renderDashboard(); rows.innerHTML = ''; add(); add();
-      }
-      return res;
-    };
-  }
-  /* ড্যাশবোর্ড */
   const rd = renderDashboard;
   renderDashboard = function () {
     rd.apply(this, arguments);
-    box.style.display = admin() ? '' : 'none';
-    box.querySelectorAll('[data-p]').forEach(s => { const v = s.value; s.innerHTML = '<option value="">কে দিলেন?</option>' + owners().map(p => `<option value="${h(p.id)}">${h(p.name)}</option>`).join(''); s.value = v; });
     const after = el('fb-card') || el('fund-card'); if (!after) return;
     let c = el('pb-card');
     if (!c) { c = document.createElement('div'); c.id = 'pb-card'; c.className = 'bg-white rounded-2xl border border-slate-200 p-4 space-y-3'; after.after(c); }
@@ -8744,12 +8721,12 @@ window.somiBold = function (b) {
     const sums = {}; L.forEach(e => { const s = sums[e.name] = sums[e.name] || {}; s[e.cat] = (s[e.cat] || 0) + e.amount; });
     c.innerHTML = `<p class="font-bold text-sm text-slate-800">💳 কে কত খরচ দিলেন</p>
       ${Object.entries(sums).map(([n, s]) => `<p class="text-xs text-slate-700"><b>${h(n)}</b>: মোট ${tk(Object.values(s).reduce((a, b) => a + b, 0))} (${Object.entries(s).map(([k, v]) => h(k) + ' ' + tk(v)).join(', ')})</p>`).join('')}
-      <div id="pb-new" class="space-y-2 border-t pt-2"><input type="date" data-d value="${today()}" class="${IN}">${rowHtml()}<button type="button" data-save class="bg-indigo-600 text-white rounded-lg px-4 py-2 text-xs font-bold">খরচ যোগ করুন</button></div>
+      <p class="text-[11px] text-slate-500">পণ্যের দাম ও ট্রান্সপোর্ট ফান্ড থেকে কাটা হয় ক্রয় সেভ করার সময়, তাই ক্রয় ফর্মেও সেগুলো লিখবেন।</p><div id="pb-new" class="space-y-2 border-t pt-2"><input type="date" data-d value="${today()}" class="${IN}">${rowHtml()}<button type="button" data-save class="bg-indigo-600 text-white rounded-lg px-4 py-2 text-xs font-bold">খরচ যোগ করুন</button></div>
       <div style="max-height:260px;overflow:auto">${L.map(e => `<div class="flex justify-between gap-2 border-t py-1 text-xs text-slate-700"><span>${h(e.date)} · <b>${h(e.name)}</b> · ${h(e.cat)}${e.note ? ' · ' + h(e.note) : ''}</span><span>${tk(e.amount)} <button type="button" onclick="pbDel('${e.id}')">🗑️</button></span></div>`).join('')}</div>`;
     c.querySelector('[data-save]').onclick = () => {
       const f = el('pb-new'), list = read(f), date = f.querySelector('[data-d]').value;
       if (!date || !list.length || !list[0].pid) { showToast('তারিখ, নাম ও টাকা দিন', 'error'); return; }
-      record(list, date, '', true); saveState(); document.activeElement.blur(); renderDashboard(); showToast('খরচ যোগ হয়েছে', 'success');
+      record(list, date, '', false); saveState(); document.activeElement.blur(); renderDashboard(); showToast('খরচ যোগ হয়েছে', 'success');
     };
   };
 })();
@@ -8768,6 +8745,79 @@ window.somiBold = function (b) {
         if (!v || !window.__onl || !(await window.__onl.add(itemKeyOf(v), [s.file], s.color))) showToast('একটা ছবি যুক্ত হয়নি — ইনভেন্টরি থেকে দিন', 'warning');
       }
     })();
+    return res;
+  };
+})();
+</script>
+<style>
+.sdd{position:absolute;left:0;right:0;top:100%;z-index:40;background:#fff;color:#0f172a;border:1px solid #cbd5e1;border-radius:12px;box-shadow:0 10px 25px rgba(0,0,0,.18);max-height:260px;overflow:auto;margin-top:4px}
+.sdd div{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid #f1f5f9;cursor:pointer;font-size:13px;font-weight:600}
+.sdd span{flex:1}.sdd img,.sdd i{width:28px;height:28px;object-fit:contain;flex:none;font-style:normal;text-align:center}
+.sdd button,.sdd label{flex:none;padding:2px 8px;border-radius:8px;cursor:pointer}.sdd button{color:#e11d48;font-weight:800}
+</style>
+<script>
+/* নাম ও ব্র্যান্ডের তালিকা: ✕ দিয়ে বাদ, ব্র্যান্ডে লোগো */
+(function () {
+  let logos = {}, loaded = false;
+  const low = s => String(s || '').trim().toLowerCase();
+  const key = n => 'brand_' + low(n).replace(/[^\p{L}\p{M}\p{N}]+/gu, '_');
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const hidden = k => ((appState.hiddenNames = appState.hiddenNames || {})[k] = appState.hiddenNames[k] || []);
+  function names(k) {
+    const all = (k === 'item' ? appState.savedItemNames || [] : (appState.savedBrands || []).concat((appState.inventory || []).map(i => i.brand))).filter(Boolean);
+    const seen = new Set(hidden(k).map(low));
+    return all.filter(n => !seen.has(low(n)) && seen.add(low(n)));
+  }
+  const db = () => window.__onl && window.__onl.db();
+  async function load() { if (loaded || !db()) return; try { const d = await db().doc('catalog/catimg').get(); logos = d.exists ? d.data() : {}; loaded = true; } catch (e) {} }
+  function setup(id, k) {
+    const inp = document.getElementById(id); if (!inp) return;
+    inp.removeAttribute('list');
+    const wrap = document.createElement('div'); wrap.style.position = 'relative'; inp.before(wrap); wrap.appendChild(inp);
+    const box = document.createElement('div'); box.className = 'sdd'; box.hidden = true; wrap.appendChild(box);
+    const draw = (all) => {
+      const q = all ? '' : low(inp.value), list = names(k).filter(n => low(n).includes(q));
+      box.innerHTML = list.map(n => { const g = logos[key(n)]; return `<div data-n="${esc(n)}">${k === 'brand' ? (/^data:image\//.test(g || '') ? `<img alt="" src="${g}">` : '<i>🏷️</i>') : ''}<span>${esc(n)}</span>${k === 'brand' ? '<label title="লোগো বসান">📷<input type="file" accept="image/*" hidden></label>' : ''}<button type="button" title="তালিকা থেকে বাদ">✕</button></div>`; }).join('');
+      box.hidden = !list.length;
+    };
+    const open = () => { draw(true); load().then(() => { if (!box.hidden) draw(true); }); };
+    inp.addEventListener('focus', open); inp.addEventListener('click', open);
+    inp.addEventListener('input', () => draw(false));
+    document.addEventListener('pointerdown', e => { if (!wrap.contains(e.target)) box.hidden = true; });
+    inp.addEventListener('keydown', e => { if (e.key === 'Tab' || e.key === 'Escape') box.hidden = true; });
+    box.addEventListener('click', e => {
+      const row = e.target.closest('[data-n]'); if (!row || e.target.closest('label')) return;
+      const n = row.dataset.n;
+      if (e.target.closest('button')) {
+        if (!confirm('"' + n + '" তালিকা থেকে বাদ দেবেন? স্টকের পণ্য মুছবে না।')) return;
+        hidden(k).push(n);
+        if (k === 'item') appState.savedItemNames = (appState.savedItemNames || []).filter(x => low(x) !== low(n));
+        else appState.savedBrands = (appState.savedBrands || []).filter(x => low(x) !== low(n));
+        saveState(); if (k === 'item') renderSavedItemDatalist(); draw(true);
+      } else { inp.value = n; box.hidden = true; inp.dispatchEvent(new Event('change', {bubbles: true})); }
+    });
+    box.addEventListener('change', e => {
+      const file = e.target.files && e.target.files[0]; if (!file) return;
+      e.stopPropagation();
+      const n = e.target.closest('[data-n]').dataset.n, url = URL.createObjectURL(file), im = new Image();
+      im.onload = () => {
+        const r = Math.min(1, 160 / Math.max(im.width, im.height)), cv = document.createElement('canvas');
+        cv.width = Math.max(1, Math.round(im.width * r)); cv.height = Math.max(1, Math.round(im.height * r));
+        cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height); URL.revokeObjectURL(url);
+        const data = cv.toDataURL('image/png');
+        if (!db()) { showToast('অনলাইনে লগইন নেই', 'warning'); return; }
+        db().doc('catalog/catimg').set({[key(n)]: data}, {merge: true}).then(() => { logos[key(n)] = data; draw(true); showToast('লোগো সেভ হয়েছে', 'success'); }, () => showToast('লোগো সেভ হয়নি', 'error'));
+      };
+      im.onerror = () => showToast('ছবিটা খোলা যায়নি', 'warning'); im.src = url;
+    });
+  }
+  setup('purchase-item-name', 'item'); setup('purchase-brand', 'brand');
+  /* বাদ দেওয়া নাম আবার ক্রয়ে ব্যবহার করলে তালিকায় ফিরবে */
+  const save = saveFullPurchaseBatch;
+  saveFullPurchaseBatch = function () {
+    const used = {item: document.getElementById('purchase-item-name').value, brand: document.getElementById('purchase-brand').value}, n = (appState.purchases || []).length;
+    const res = save.apply(this, arguments);
+    if ((appState.purchases || []).length > n) { ['item', 'brand'].forEach(k => { appState.hiddenNames = appState.hiddenNames || {}; appState.hiddenNames[k] = hidden(k).filter(x => low(x) !== low(used[k])); }); saveState(); }
     return res;
   };
 })();
