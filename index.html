@@ -8936,13 +8936,13 @@ window.somiBold = function (b) {
   let lot = [];
   const saveBtn = document.querySelector('[onclick="saveFullPurchaseBatch()"]'); if (!saveBtn) return;
   const box = document.createElement('div'); box.className = 'space-y-2';
-  box.innerHTML = '<button type="button" class="w-full border-2 border-amber-400 text-amber-300 font-bold py-2 rounded-xl text-sm">➕ এই পণ্য লটে রেখে পরের পণ্য</button><div class="text-xs text-slate-200 space-y-1"></div>';
-  saveBtn.before(box);
-  const [addBtn, listEl] = box.children;
+  box.innerHTML = '<button type="button" class="w-full border-2 border-amber-500 bg-amber-50 text-amber-900 font-bold py-2 rounded-xl text-sm">➕ এই পণ্য লটে রেখে পরের পণ্য</button><div class="text-xs text-slate-800 space-y-2"></div><button type="button" class="w-full bg-indigo-600 text-white font-bold py-2 rounded-xl text-sm" hidden>✅ OK, লট শেষ। এবার দাম দিন</button>';
+  const [addBtn, listEl, doneBtn] = box.children;
+  let pricing = false;
   const pieces = b => b.reduce((a, x) => a + x.sizes.reduce((n, s) => n + (Number(s.qty) || 0), 0), 0);
   function current() {
     const it = {name: $('purchase-item-name').value.trim(), brand: $('purchase-brand').value.trim(), buy: num('cost-buy-price'), sell: num('cost-fixed-sell-price'), tax: window.somiTaxGet ? somiTaxGet() : null, batches: stagedBatches, pcs: getTotalStagedPieces()};
-    const err = !it.name ? 'আইটেমের নাম লিখুন' : !it.pcs ? 'কালার/সাইজ ও পিস যোগ করুন' : (it.buy <= 0 || it.sell <= 0) ? 'ক্রয়মূল্য ও বিক্রয়মূল্য লিখুন' : (it.tax && (!it.tax.d || !it.tax.c)) ? 'ক্যাটাগরি সিলেক্ট করুন' : '';
+    const err = !it.name ? 'আইটেমের নাম লিখুন' : !it.pcs ? 'কালার/সাইজ ও পিস যোগ করুন' : (it.tax && (!it.tax.d || !it.tax.c)) ? 'ক্যাটাগরি সিলেক্ট করুন' : '';
     if (err) { showToast(err, 'error'); return null; }
     return it;
   }
@@ -8953,19 +8953,36 @@ window.somiBold = function (b) {
     if (window.somiTaxReset) somiTaxReset();
     renderStagedBatches(); recalculatePurchaseCosting();
   }
+  const IN = 'w-full rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm';
+  function hints() {
+    const n = lot.reduce((a, i) => a + i.pcs, 0), extra = n ? COST.reduce((a, id) => a + num(id), 0) / n : 0, staff = num('cost-staff-pct') / 100;
+    listEl.querySelectorAll('[data-h]').forEach(e => { const i = lot[e.dataset.h]; e.textContent = i.buy ? 'খরচসহ প্রতি পিস ৳' + (Math.round((i.buy * (1 + staff) + extra) * 100) / 100) : ''; });
+  }
   function draw() {
     const n = lot.reduce((a, i) => a + i.pcs, 0);
-    listEl.innerHTML = lot.length ? '<p class="font-bold text-amber-300">লটে আছে ' + lot.length + 'টি পণ্য, ' + n + ' পিস</p>' +
-      lot.map((i, k) => '<p>' + h(i.name) + (i.brand ? ' · ' + h(i.brand) : '') + ' · ' + i.pcs + ' পিস · ৳' + i.buy + ' <button type="button" data-k="' + k + '">✕</button></p>').join('') +
-      '<p class="text-slate-400">গাড়ি ভাড়া ওপরের ঘরে পুরো লটের জন্য একবার লিখুন, তারপর সেভ করুন।</p>' : '';
+    if (!lot.length) pricing = false;
+    doneBtn.hidden = !lot.length || pricing;
+    listEl.innerHTML = lot.length ? '<p class="font-bold text-indigo-800">লটে আছে ' + lot.length + 'টি পণ্য, ' + n + ' পিস</p>' +
+      lot.map((i, k) => '<div class="rounded-xl border border-slate-200 bg-white p-2 space-y-1"><p class="font-bold">' + h(i.name) + (i.brand ? ' · ' + h(i.brand) : '') + ' · ' + i.pcs + ' পিস <button type="button" data-k="' + k + '" class="text-rose-600">✕</button></p>' +
+        (pricing ? '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px"><label>ক্রয়মূল্য (প্রতি পিস)<input type="number" min="0" data-i="' + k + '" data-f="buy" value="' + (i.buy || '') + '" class="' + IN + '"></label><label>বিক্রয়মূল্য (প্রতি পিস)<input type="number" min="0" data-i="' + k + '" data-f="sell" value="' + (i.sell || '') + '" class="' + IN + '"></label></div><p data-h="' + k + '" class="text-emerald-700"></p>' : '') + '</div>').join('') +
+      (pricing ? '<p class="text-slate-500">সব দাম দিন, গাড়ি ভাড়া খরচের ঘরে একবার লিখুন, তারপর "সম্পূর্ণ স্টক ও খরচ সেভ করুন" চাপুন।</p>' : '') : '';
+    hints();
   }
-  addBtn.onclick = () => { const it = current(); if (!it) return; lot.push(it); clearProduct(); draw(); $('purchase-item-name').focus(); };
+  function addCurrent() {
+    const it = current(); if (!it) return false;
+    lot.push(it); clearProduct(); draw(); return true;
+  }
+  addBtn.onclick = () => { if (addCurrent()) $('purchase-item-name').focus(); };
+  doneBtn.onclick = () => { if (($('purchase-item-name').value.trim() || stagedBatches.length) && !addCurrent()) return; pricing = true; draw(); };
+  listEl.oninput = e => { const d = e.target.dataset; if (d.f) { lot[d.i][d.f] = Number(e.target.value) || 0; hints(); } };
   listEl.onclick = e => { const k = e.target.dataset.k; if (k !== undefined && confirm('লট থেকে এই পণ্য বাদ দেবেন?')) { lot.splice(Number(k), 1); draw(); } };
+  COST.concat('cost-staff-pct').forEach(id => $(id).addEventListener('input', hints));
   window.addEventListener('beforeunload', e => { if (lot.length) { e.preventDefault(); e.returnValue = ''; } });
   const save = saveFullPurchaseBatch;
   saveFullPurchaseBatch = function () {
     if (!lot.length) return save.apply(this, arguments);
-    if ($('purchase-item-name').value.trim() || stagedBatches.length) { const it = current(); if (!it) return; lot.push(it); }
+    if (($('purchase-item-name').value.trim() || stagedBatches.length) && !addCurrent()) return;
+    if (lot.some(i => i.buy <= 0 || i.sell <= 0)) { pricing = true; draw(); showToast('লটের প্রতিটা পণ্যের ক্রয়মূল্য ও বিক্রয়মূল্য দিন', 'error'); return; }
     const date = $('purchase-date').value, staff = $('cost-staff-pct').value;
     const total = lot.reduce((a, i) => a + i.pcs, 0), all = COST.map(num);
     const left = all.slice(); let pcsLeft = total;
