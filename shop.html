@@ -274,7 +274,8 @@ document.addEventListener('DOMContentLoaded',function(){
    var bot=document.createElement('div');bot.className='hdr-act';
    hd.insertBefore(col,wal||acc||t);
    if(wal)top.appendChild(wal);
-    [['EN','en'],['বাংলা','bn']].forEach(function(x){var lb=btn(x[0],x[1],'');lb.className='lgbtn'+(lang===x[1]?' on':'');lb.setAttribute('data-noi18n','');top.appendChild(lb);});
+    var lb=btn('',lang==='en'?'bn':'en','');lb.className='lsw'+(lang==='en'?'':' bn');lb.setAttribute('data-noi18n','');lb.setAttribute('role','switch');lb.setAttribute('aria-checked',String(lang!=='en'));lb.setAttribute('aria-label','Language: English / বাংলা');
+    lb.innerHTML='<i></i><span>EN</span><span>BN</span>';lb.onclick=function(){lb.classList.toggle('bn');setTimeout(function(){set(lang==='en'?'bn':'en')},220)};top.appendChild(lb);
    bot.appendChild(t);if(cb)bot.appendChild(cb);if(acc)bot.appendChild(acc);
    col.appendChild(top);col.appendChild(bot);
   }
@@ -901,7 +902,7 @@ window.zoomImg = function (u) { var l = (sel && sel.imgs && sel.imgs.length) ? s
 window.notifyMe = function (pid) {
   var p = P.filter(function (x) { return x.k === pid; })[0]; if (!p) return;
   var oos = p.v.filter(function (v) { return stockOf(v.i) <= 0; }).sort(bySize); if (!oos.length) return;
-  var lab = function (v) { return (v.c || 'ডিফল্ট') + (v.s && v.s !== 'No Size' ? ' • ' + szl(v.s) : '') + (v.m ? ' × ' + v.m : ''); };
+  var lab = function (v) { return [v.c, v.s && v.s !== 'No Size' ? szl(v.s) : ''].filter(Boolean).join(' • ') + (v.m ? ' × ' + v.m : ''); };
   var o = document.createElement('div'); o.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,.6);display:flex;align-items:center;justify-content:center;padding:16px';
   o.innerHTML = '<div style="background:#fff;border-radius:16px;padding:16px;max-width:380px;width:100%"><b>🔔 স্টকে এলে জানান</b><p class="mini" style="margin:4px 0 10px">' + esc(p.n) + ' — যেটা চান সেটা স্টকে এলে আমরা WhatsApp-এ জানাবো।</p><div class="f"><label>কোন রং/সাইজ</label><select id="nm-v">' + oos.map(function (v) { return '<option value="' + esc(v.i) + '"' + (v.i === sel.vid ? ' selected' : '') + '>' + esc(lab(v)) + '</option>'; }).join('') + '</select></div><div class="f"><label>আপনার নাম</label><input id="nm-n" value="' + esc(form.name || '') + '"></div><div class="f"><label>WhatsApp/মোবাইল নম্বর</label><input id="nm-p" inputmode="tel" value="' + esc(form.phone || '') + '" placeholder="01XXXXXXXXX"></div><button class="btn" id="nm-ok">জমা দিন</button><button class="btn alt" id="nm-x" style="margin-top:6px">বাতিল</button></div>';
   document.body.appendChild(o);
@@ -1048,7 +1049,7 @@ function nmRow(id) {
 }
 function nmSend(id, n, ph) {
   var x = V[id]; if (!x) return;
-  var lab = (x.v.c || 'ডিফল্ট') + (x.v.s && x.v.s !== 'No Size' ? ' • ' + x.v.s : '') + (x.v.m ? ' × ' + x.v.m : '');
+  var lab = [x.v.c, x.v.s && x.v.s !== 'No Size' ? x.v.s : ''].filter(Boolean).join(' • ') + (x.v.m ? ' × ' + x.v.m : '');
   var doc = {k: x.p.k, pn: x.p.n, v: id, vl: lab, n: n.slice(0, 60), ph: ph, t: Date.now(), done: false};
   var ok = function () { var a = lsg('somi_nmreq'); if (a.indexOf(id) < 0) a.push(id); lss('somi_nmreq', a); toast(LL('ধন্যবাদ! স্টকে এলে আপনাকে জানানো হবে', 'Thank you! We will notify you when it is in stock')); if ($('placebtn')) openCart(); };
   var fb = function () { if (shop().wa) window.open('https://wa.me/' + waNum(shop().wa) + '?text=' + encodeURIComponent('আসসালামু আলাইকুম, "' + x.p.n + '" (' + lab + ') স্টকে এলে ' + ph + ' নম্বরে জানাবেন। — ' + n), '_blank'); toast(LL('অনুরোধ WhatsApp-এ পাঠানোর জন্য খোলা হয়েছে', 'Request opened in WhatsApp')); if ($('placebtn')) openCart(); };
@@ -1887,7 +1888,7 @@ function drawProduct() {
   h += extraRow(p, onlyNoSize) + buyersHtml(p);
   h += '<button type="button" class="btn alt" style="margin:6px 0" onclick="shareP(\'' + esc(p.k) + '\')">📤 শেয়ার করুন (WhatsApp / Facebook)</button>' + waBtn(p);
   if (p.d) h += '<p style="font-size:14px;color:#334155;margin:6px 0;white-space:pre-line">' + fmtDesc(p.d) + '</p>';
-  if (colors.length > 1 || (colors[0] && colors[0] !== '')) h += '<div class="lbl">রং</div><div class="opts">' + colors.map(function (c) { return '<button class="opt' + (ck(c) === ck(sel.color) ? ' on' : '') + '" data-act="color" data-c="' + esc(c) + '">' + dot(c, 16) + (hex(c) ? ' ' : '') + esc(c || 'ডিফল্ট') + '</button>'; }).join('') + '</div>';
+  if (colors.length > 1 || (colors[0] && colors[0] !== '')) h += '<div class="lbl">রং</div><div class="opts">' + colors.map(function (c) { return '<button class="opt' + (ck(c) === ck(sel.color) ? ' on' : '') + '" data-act="color" data-c="' + esc(c) + '">' + dot(c, 16) + (hex(c) ? ' ' : '') + esc(c || 'অন্যান্য') + '</button>'; }).join('') + '</div>';
   h += extraHtml(p) + '<div id="szbox"></div>';
   if (!onlyNoSize) {
     var all = [], seen = {}, hasM = p.v.some(function (v) { return v.m; });
@@ -2484,6 +2485,11 @@ header .cartb{border-radius:999px !important}
 .sty span{position:absolute;left:0;right:0;bottom:0;padding:5px;background:rgba(15,23,42,.65);color:#fff;font-size:13px;font-weight:700}
 .sty.on{outline:3px solid #ea7a1a;outline-offset:-3px}
 .hdr-lang .lgbtn.on{background:#ea7a1a;color:#fff}
+.lsw{position:relative;display:inline-grid;grid-template-columns:1fr 1fr;width:76px;padding:2px;border:2px solid #ea7a1a;border-radius:999px;background:#fff;cursor:pointer;font:700 11px/20px system-ui,sans-serif}
+.lsw i{box-sizing:border-box;border:2px solid #7c2d12;box-shadow:0 2px 4px rgba(0,0,0,.35);position:absolute;top:2px;bottom:2px;left:2px;width:calc(50% - 2px);border-radius:999px;background:#ea7a1a;transition:transform .2s}
+.lsw span{position:relative;text-align:center;color:#9a3412}
+.lsw span:nth-of-type(1),.lsw.bn span:nth-of-type(2){color:#fff}.lsw.bn span:nth-of-type(1){color:#9a3412}
+.lsw.bn i{transform:translateX(100%)}
 </style>
 </body>
 </html>

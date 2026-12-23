@@ -541,7 +541,8 @@ body:not(.somi-dark) .tab-content tbody tr:hover{background:#fffaf2}
                             </details>
 
                             <div>
-                                <label class="block text-xs font-bold text-slate-700 mb-1">কালারের নাম লিখুন (Color) *</label>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">কালারের নাম (ঐচ্ছিক)</label>
+<label class="block text-xs font-bold text-slate-700 mb-2">📷 এই ডিজাইনের ছবি (ঐচ্ছিক) <input type="file" id="batch-photo" accept="image/*" class="block mt-1 text-xs"></label>
                                 <input type="text" id="matrix-color-input" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500">
                             </div>
 
@@ -1779,11 +1780,16 @@ body:not(.somi-dark) .tab-content tbody tr:hover{background:#fffaf2}
         }
 
         function addColorBatchToStaging() {
-            const color = document.getElementById('matrix-color-input').value.trim();
-            if (!color) {
-                showToast('অনুগ্রহ করে আগে কালারের নাম লিখুন!', 'warning');
-                return;
-            }
+            let color = document.getElementById('matrix-color-input').value.trim();
+const fileEl = document.getElementById('batch-photo'), photo = fileEl && fileEl.files[0];
+if (photo && !color) {
+  /* ছবিসহ প্রতিটা ডিজাইনের স্টক আলাদা রাখতে একটা নম্বর */
+  const nm = document.getElementById('purchase-item-name').value.trim().toLowerCase(), br = document.getElementById('purchase-brand').value.trim();
+  if (!nm) { showToast('আগে আইটেমের নাম লিখুন', 'warning'); return; }
+  const used = appState.inventory.filter(v => v.name.toLowerCase() === nm && (v.brand || '') === br).concat(stagedBatches).map(v => v.color);
+  let k = 1; while (used.includes('ডিজাইন ' + k)) k++;
+  color = 'ডিজাইন ' + k;
+}
 
             const selectedSizes = [];
             appState.customSizes.forEach((sz, idx) => {
@@ -1809,17 +1815,19 @@ body:not(.somi-dark) .tab-content tbody tr:hover{background:#fffaf2}
                     if (exSz) exSz.qty += s.qty;
                     else existingColor.sizes.push(s);
                 });
+ if (photo) existingColor.photo = photo;
             } else {
-                stagedBatches.push({ color, sizes: selectedSizes });
+                stagedBatches.push({ color, sizes: selectedSizes, photo: photo || null });
             }
 
             // Reset color & checkboxes for next color entry
             document.getElementById('matrix-color-input').value = '';
             window.__wiCombos = [];
+if (fileEl) fileEl.value = '';
             renderSizeMatrixGrid();
             renderStagedBatches();
             recalculatePurchaseCosting();
-            showToast(`${color} কালারের সাইজ ও পিস যোগ করা হয়েছে!`, 'success');
+            showToast('সাইজ ও পিস যোগ হয়েছে', 'success');
         }
 
         function removeStagedBatch(idx) {
@@ -1850,7 +1858,7 @@ body:not(.somi-dark) .tab-content tbody tr:hover{background:#fffaf2}
                 return `
                     <div class="flex items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-xl p-2.5">
                         <div class="space-y-1">
-                            <span class="text-xs font-bold text-slate-900 block"><i class="fa-solid fa-circle text-[8px] text-indigo-600 mr-1"></i> কালার: ${somiEsc(batch.color)}</span>
+                            <span class="text-xs font-bold text-slate-900 block"><i class="fa-solid fa-circle text-[8px] text-indigo-600 mr-1"></i> ${batch.color ? 'কালার: ' + somiEsc(batch.color) : 'কালার ছাড়া'}${batch.photo ? ' 📷' : ''}</span>
                             <div class="flex flex-wrap gap-1">${badges}</div>
                         </div>
                         <button type="button" onclick="removeStagedBatch(${idx})" class="text-rose-500 hover:bg-rose-50 p-1.5 rounded-lg text-xs">
@@ -7553,7 +7561,7 @@ async function upVid(k, file) {
   it.vid = val; saveState(); publishSoon(); try { renderOnline(); } catch (e) {}
   if (old[0] === 'db') await drop(old[2], +old[1]);
 }
-window.__onl = {pubSoon: () => publishSoon(), upVid, vid: k => String((S().items[pidOf(k)] || {}).vid || ''), setVid: (k, u) => { const it = item(pidOf(k), k); it.vid = String(u || '').trim().slice(0, 300); saveState(); publishSoon(); try { renderOnline(); } catch (e) {} }, manage: k => managePhotos(pidOf(k), k), db: () => db, ready: () => !!db, has: k => { const it = S().items[pidOf(k)]; return !!(it && it.iv); }, add: (k, files, color) => addPhotos(pidOf(k), k, files, color), del: k => wipePhotos(pidOf(k))};
+window.__onl = {add: (k, files, color) => addPhotos(pidOf(k), k, files, color), pubSoon: () => publishSoon(), upVid, vid: k => String((S().items[pidOf(k)] || {}).vid || ''), setVid: (k, u) => { const it = item(pidOf(k), k); it.vid = String(u || '').trim().slice(0, 300); saveState(); publishSoon(); try { renderOnline(); } catch (e) {} }, manage: k => managePhotos(pidOf(k), k), db: () => db, ready: () => !!db, has: k => { const it = S().items[pidOf(k)]; return !!(it && it.iv); }, add: (k, files, color) => addPhotos(pidOf(k), k, files, color), del: k => wipePhotos(pidOf(k))};
 
 /* ---------- 🪙 কয়েন ওয়ালেট (ফোন নম্বর ধরে সার্ভারে রাখা হয় — ক্রেতা নিজে বাড়াতে পারে না) ---------- */
 async function wid(ph) { return 'w' + (await sha('w|' + normPh(ph))).slice(0, 31); }
@@ -8742,6 +8750,24 @@ window.somiBold = function (b) {
       if (!date || !list.length || !list[0].pid) { showToast('তারিখ, নাম ও টাকা দিন', 'error'); return; }
       record(list, date, '', true); saveState(); document.activeElement.blur(); renderDashboard(); showToast('খরচ যোগ হয়েছে', 'success');
     };
+  };
+})();
+</script>
+<script>
+/* ক্রয় ফর্মে দেওয়া ছবি সেভের পর পণ্যের সাথে যুক্ত হয় */
+(function () {
+  const save = saveFullPurchaseBatch;
+  saveFullPurchaseBatch = function () {
+    const nm = document.getElementById('purchase-item-name').value.trim().toLowerCase(), br = document.getElementById('purchase-brand').value.trim();
+    const shots = stagedBatches.filter(b => b.photo).map(b => ({color: b.color, file: b.photo})), n = (appState.purchases || []).length;
+    const res = save.apply(this, arguments);
+    if ((appState.purchases || []).length > n && shots.length) (async () => {
+      for (const s of shots) {
+        const v = appState.inventory.find(i => !i.closed && i.name.toLowerCase() === nm && (i.brand || '') === br && i.color === s.color);
+        if (!v || !window.__onl || !(await window.__onl.add(itemKeyOf(v), [s.file], s.color))) showToast('একটা ছবি যুক্ত হয়নি — ইনভেন্টরি থেকে দিন', 'warning');
+      }
+    })();
+    return res;
   };
 })();
 </script>
