@@ -1139,11 +1139,16 @@ function fulls(pid, iv) {
   }).catch(function () { return []; });
 }
 function uniq(l) { return l.filter(function (u, i) { return l.indexOf(u) === i; }); }
+function imgSig(u) { return new Promise(function (res) { var im = new Image(); im.onload = function () { try { var c = document.createElement('canvas'); c.width = c.height = 64; var x = c.getContext('2d'); x.drawImage(im, 0, 0, 64, 64); res({d: x.getImageData(0, 0, 64, 64).data, r: im.width / im.height}); } catch (e) { res(null); } }; im.onerror = function () { res(null); }; im.src = u; }); }
+function sameImg(a, b) { if (!a || !b || Math.abs(a.r - b.r) > 0.02) return false; var sum = 0, big = 0; for (var i = 0; i < a.d.length; i += 4) { var m = 0; for (var j = 0; j < 3; j++) { var v = Math.abs(a.d[i + j] - b.d[i + j]); sum += v; if (v > m) m = v; } if (m > 48) big++; } return sum / 12288 < 6 && big < 12; }
+function dropSame(list) { return Promise.all(list.map(imgSig)).then(function (g) { var out = [], os = []; list.forEach(function (u, i) { for (var k = 0; k < out.length; k++) if (sameImg(os[k], g[i])) { if (u.length > out[k].length) out[k] = u; return; } out.push(u); os.push(g[i]); }); return out; }); }
+/* একই ছবি দুইবার সেভ থাকলেও শপে একবারই দেখাবে */
+function showImgs(list) { var me = sel; me.imgs = list; me.at = 0; drawGallery(); if (list.length > 1) dropSame(list).then(function (l) { if (sel === me && me.imgs === list && l.length < list.length) { me.imgs = l; me.at = 0; drawGallery(); } }); }
 function applyColorImgs() {
   if (!sel || !sel.all) return; var cols = sel.cols || [];
-  if (!cols.some(function (x) { return x; })) { sel.imgs = uniq(sel.all); sel.at = 0; drawGallery(); return; }
+  if (!cols.some(function (x) { return x; })) { showImgs(uniq(sel.all)); return; }
   var a = [], b = []; sel.all.forEach(function (u, i) { if (ck(cols[i]) === ck(sel.color) && cols[i]) a.push(u); else if (!cols[i]) b.push(u); });
-  sel.imgs = uniq(a.length ? a.concat(b) : sel.all); sel.at = 0; drawGallery();
+  showImgs(uniq(a.length ? a.concat(b) : sel.all));
 }
 var io = ('IntersectionObserver' in window) ? new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { io.unobserve(e.target); hydrate(e.target); } }); }, {rootMargin: '250px'}) : null;
 function hydrate(el) { thumb(el.dataset.pid, +el.dataset.iv).then(function (t) { if (t) el.innerHTML = '<img alt="" src="' + t + '">'; }); }
