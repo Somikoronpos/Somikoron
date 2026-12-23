@@ -7877,19 +7877,21 @@ const SUBS = [['tops','টপস'],['bottoms','বটমস'],['sleepwear','স�
 const opts = (l, v, first) => `<option value="">${first}</option>` + l.map(x => `<option value="${x[0]}"${x[0] === v ? ' selected' : ''}>${x[1]}</option>`).join('');
 const taxRef = () => db.doc('catalog/tax');
 const taxFail = e => toast('ক্যাটাগরি/রং সেভ হয়নি: ' + (e.code || e.message), 'warning');
-const taxSel = {d: '', c: '', s: ''};
-const STY = ['চেক','প্রিন্টেড','স্ট্রাইপ','সলিড','ক্যাজুয়াল'];
+const taxSel = {d: '', c: '', s: '', t: '', h: ''};
+const SHT = ['ক্যাজুয়াল', 'ফর্মাল'], SLV = ['ফুল হাতা', 'হাফ হাতা'];
+let customTy = [];
+const STY = ['চেক','প্রিন্টেড','স্ট্রাইপ','সলিড'];
 let customSty = [];
 let customSubs = {};
 let usedP = {};
 const subsFor = d => SUBS.concat([['shirt','শার্ট']]).filter(x => (d === 'women' && ['tops','sleepwear','intimates'].includes(x[0])) || Object.values(usedP).some(v => v && v.d === d && v.c === x[0])).concat(Object.entries(customSubs).filter(([k, v]) => v && v.d === d).map(([k, v]) => [k, v.n]));
 window.somiTaxAdd = (name, brand) => {
-  const {d, c, s} = taxSel;
+  const {d, c, s, t, h} = taxSel;
   if (!d) return;
   if (!db) { toast('অনলাইনে লগইন নেই, ক্যাটাগরি সেভ হয়নি', 'warning'); return; }
   setTimeout(() => {
     const p = {};
-    groups().filter(g => g.name.toLowerCase() === name.toLowerCase() && (g.brand || '').toLowerCase() === (brand || '').toLowerCase()).forEach(g => { p[g.pid] = {d, c, s}; });
+    groups().filter(g => g.name.toLowerCase() === name.toLowerCase() && (g.brand || '').toLowerCase() === (brand || '').toLowerCase()).forEach(g => { p[g.pid] = {d, c, s, t, h}; });
     taxRef().set({p}, {merge: true}).catch(taxFail);
   }, 0);
 };
@@ -7911,7 +7913,7 @@ window.somiTaxAdd = (name, brand) => {
     { const m = tbox.querySelector('[data-tmsg]'), dn = (DEPS.find(x => x[0] === taxSel.d) || [])[1], cn = (subsFor(taxSel.d).find(x => x[0] === taxSel.c) || [])[1]; m.textContent = taxSel.d && taxSel.c ? '✔ ' + dn + ' › ' + cn : (taxSel.d ? '⚠ এবার ক্যাটাগরি (সাব-ট্যাব) বাছুন' : '⚠ এখনো সিলেক্ট করা হয়নি'); m.className = 'text-[11px] font-bold ' + (taxSel.d && taxSel.c ? 'text-emerald-700' : 'text-rose-600'); }
     tbox.querySelectorAll('[data-d]').forEach(b => b.onclick = async () => {
       taxSel.d = taxSel.d === b.dataset.d ? '' : b.dataset.d; taxSel.c = ''; draw();
-      if (db) try { const x = await taxRef().get(); customSubs = (x.exists && x.data().subs) || {}; customSty = (x.exists && x.data().sty) || []; usedP = (x.exists && x.data().p) || {}; draw(); } catch (e) { console.error(e); }
+      if (db) try { const x = await taxRef().get(); customSubs = (x.exists && x.data().subs) || {}; customSty = (x.exists && x.data().sty) || []; customTy = (x.exists && x.data().ty) || []; usedP = (x.exists && x.data().p) || {}; draw(); } catch (e) { console.error(e); }
     });
     s.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { taxSel.c = b.dataset.c; draw(); });
     const nw = s.querySelector('[data-new]');
@@ -7929,10 +7931,16 @@ window.somiTaxAdd = (name, brand) => {
   window.somiTaxSet = o => Object.assign(taxSel, o);
 const sbox = document.createElement('div'); tbox.appendChild(sbox);
 const drawSty = () => {
-  if (!taxSel.d || !taxSel.c) { taxSel.s = ''; sbox.innerHTML = ''; return; }
-  const list = [...new Set(STY.concat(customSty))];
-  sbox.innerHTML = `<p class="text-xs font-bold text-slate-700 mb-1">ডিজাইন (ঐচ্ছিক)</p><div style="display:flex;flex-wrap:wrap;gap:6px">${list.map(n => chip(taxSel.s === n, `data-s="${esc(n)}"`, esc(n))).join('')}${chip(false, 'data-ns', '➕ নতুন ডিজাইন')}</div>` +
-    (taxSel.s ? `<label class="block mt-2 text-xs font-bold text-indigo-800">📷 "${esc(taxSel.s)}" এর ছবি বসান <input type="file" accept="image/*" data-si class="block mt-1 text-xs"></label>` : '');
+  if (!taxSel.d || !taxSel.c) { taxSel.s = taxSel.t = taxSel.h = ''; sbox.innerHTML = ''; return; }
+  const shirt = taxSel.c === 'shirt' || String((subsFor(taxSel.d).find(x => x[0] === taxSel.c) || [])[1] || '').includes('শার্ট');
+  if (!shirt) taxSel.t = taxSel.h = '';
+  const row = (title, key, items, add) => `<p class="text-xs font-bold text-slate-700 mb-1 mt-2">${title}</p><div style="display:flex;flex-wrap:wrap;gap:6px">${items.map(n => chip(taxSel[key] === n, `data-k${key}="${esc(n)}"`, esc(n))).join('')}${add ? chip(false, 'data-nt', '➕ নতুন ধরন') : ''}</div>`;
+  const list = [...new Set(STY.concat(customSty))].filter(n => n !== 'ক্যাজুয়াল');
+  sbox.innerHTML = (shirt ? row('শার্টের ধরন (ঐচ্ছিক)', 't', [...new Set(SHT.concat(customTy))], true) : '') + `<p class="text-xs font-bold text-slate-700 mb-1 mt-2">ডিজাইন (ঐচ্ছিক)</p><div style="display:flex;flex-wrap:wrap;gap:6px">${list.map(n => chip(taxSel.s === n, `data-s="${esc(n)}"`, esc(n))).join('')}${chip(false, 'data-ns', '➕ নতুন ডিজাইন')}</div>` +
+    (taxSel.s ? `<label class="block mt-2 text-xs font-bold text-indigo-800">📷 "${esc(taxSel.s)}" এর ছবি বসান <input type="file" accept="image/*" data-si class="block mt-1 text-xs"></label>` : '') + (shirt ? row('হাতা (ঐচ্ছিক)', 'h', SLV) : '');
+  ['t', 'h'].forEach(k => sbox.querySelectorAll(`[data-k${k}]`).forEach(b => b.onclick = () => { const v = b.getAttribute('data-k' + k); taxSel[k] = taxSel[k] === v ? '' : v; drawSty(); }));
+  const nt = sbox.querySelector('[data-nt]');
+  if (nt) nt.onclick = () => { const n = (prompt('নতুন শার্টের ধরন') || '').replace(/[.\/'"\\]/g, '').trim().slice(0, 30); if (!n || !db) return; customTy = [...new Set(customTy.concat(n))]; taxSel.t = n; drawSty(); taxRef().set({ty: customTy}, {merge: true}).catch(taxFail); };
   sbox.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { taxSel.s = taxSel.s === b.dataset.s ? '' : b.dataset.s; drawSty(); });
   sbox.querySelector('[data-ns]').onclick = () => {
     const n = (prompt('নতুন ডিজাইনের নাম') || '').replace(/[.\/'"\\]/g, '').trim().slice(0, 30); if (!n || !db) return;
@@ -7952,12 +7960,12 @@ const drawSty = () => {
   };
 };
 new MutationObserver(drawSty).observe(tbox.querySelector('[data-subs]'), {childList: true});
-  window.somiTaxReset = () => { taxSel.d = ''; taxSel.c = ''; taxSel.s = ''; draw(); };
+  window.somiTaxReset = () => { taxSel.d = ''; taxSel.c = ''; taxSel.s = ''; taxSel.t = ''; taxSel.h = ''; draw(); };
   window.somiTaxFocus = () => { tbox.scrollIntoView({behavior: 'smooth', block: 'center'}); tbox.classList.add('ring-4', 'ring-rose-400'); setTimeout(() => tbox.classList.remove('ring-4', 'ring-rose-400'), 2500); };
   /* আগে থেকে ক্যাটাগরি দেওয়া আইটেম আবার কিনলে নিজে থেকে বসে যাবে */
   let pfT; const prefill = () => { clearTimeout(pfT); pfT = setTimeout(async () => {
     if (!db || taxSel.d) return; const n = (($('purchase-item-name') || {}).value || '').trim().toLowerCase(), b = (($('purchase-brand') || {}).value || '').trim().toLowerCase(); if (!n) return;
-    try { const x = await taxRef().get(), t = x.exists ? x.data() : {}; customSubs = t.subs || customSubs; const g = groups().find(g => g.name.toLowerCase() === n && (g.brand || '').toLowerCase() === b), tp = g && (t.p || {})[g.pid]; if (tp && tp.d && !taxSel.d) { taxSel.d = tp.d; taxSel.c = tp.c || ''; taxSel.s = tp.s || ''; customSty = t.sty || customSty; draw(); } } catch (e) {}
+    try { const x = await taxRef().get(), t = x.exists ? x.data() : {}; customSubs = t.subs || customSubs; const g = groups().find(g => g.name.toLowerCase() === n && (g.brand || '').toLowerCase() === b), tp = g && (t.p || {})[g.pid]; if (tp && tp.d && !taxSel.d) { taxSel.d = tp.d; taxSel.c = tp.c || ''; taxSel.s = tp.s || ''; taxSel.t = tp.t || ''; taxSel.h = tp.h || ''; customSty = t.sty || customSty; customTy = t.ty || customTy; draw(); } } catch (e) {}
   }, 600); };
   ['purchase-item-name', 'purchase-brand'].forEach(id => { const el = $(id); if (el) { el.addEventListener('input', prefill); el.addEventListener('change', prefill); } });
 })();
@@ -7968,7 +7976,7 @@ async function paintTax() {
   catch (e) { el.textContent = 'ক্যাটাগরি লোড করা যায়নি।'; return; }
   customSubs = tax.subs || {};
   const gs = groups(), cols = [...new Set((appState.inventory || []).map(i => String(i.color || '').trim().toUpperCase()).filter(Boolean))];
-  el.innerHTML = `<p class="text-sm font-bold text-slate-700">🗂️ পণ্যের ক্যাটাগরি</p><div style="max-height:260px;overflow:auto" class="space-y-2">${gs.map(g => { const x = (tax.p || {})[g.pid] || {}; return `<div data-pid="${g.pid}"><p class="text-xs font-bold">${esc(g.name)} <span class="text-slate-400">${esc(g.brand)}</span></p><div class="grid grid-cols-2 gap-1"><select data-k="d" class="${INP}">${opts(DEPS, x.d, 'কার জন্য?')}</select><select data-k="c" class="${INP}">${opts(subsFor(x.d), x.c, 'ক্যাটাগরি')}</select><select data-k="s" class="${INP}">${opts([...new Set(STY.concat(tax.sty || []))].map(n => [esc(n), esc(n)]), x.s, 'ডিজাইন')}</select></div></div>`; }).join('')}</div>
+  el.innerHTML = `<p class="text-sm font-bold text-slate-700">🗂️ পণ্যের ক্যাটাগরি</p><div style="max-height:260px;overflow:auto" class="space-y-2">${gs.map(g => { const x = (tax.p || {})[g.pid] || {}; return `<div data-pid="${g.pid}"><p class="text-xs font-bold">${esc(g.name)} <span class="text-slate-400">${esc(g.brand)}</span></p><div class="grid grid-cols-2 gap-1"><select data-k="d" class="${INP}">${opts(DEPS, x.d, 'কার জন্য?')}</select><select data-k="c" class="${INP}">${opts(subsFor(x.d), x.c, 'ক্যাটাগরি')}</select><select data-k="s" class="${INP}">${opts([...new Set(STY.concat(tax.sty || []))].map(n => [esc(n), esc(n)]), x.s, 'ডিজাইন')}</select><select data-k="t" class="${INP}">${opts([...new Set(SHT.concat(tax.ty || []))].map(n => [esc(n), esc(n)]), x.t, 'শার্টের ধরন')}</select><select data-k="h" class="${INP}">${opts(SLV.map(n => [n, n]), x.h, 'হাতা')}</select></div></div>`; }).join('')}</div>
   <p class="text-sm font-bold text-slate-700">🎨 রঙের গোল বিন্দু</p><div class="flex flex-wrap gap-2">${cols.map(c => `<label class="text-[11px] font-bold flex items-center gap-1"><input type="color" data-col="${esc(c)}" value="${esc((tax.col || {})[c] || COL[c] || '#cccccc')}" style="width:28px;height:28px">${esc(c)}</label>`).join('')}</div>
   <p class="text-sm font-bold text-slate-700">🖼️ ক্যাটাগরির ছবি (চারকোনা)</p>${DEPS.flatMap(d => subsFor(d[0]).map(c => { const k = d[0] === 'women' && !img['women_' + c[0]] ? c[0] : d[0] + '_' + c[0]; return `<div class="space-y-1"><p class="text-[11px] font-bold">${d[1]} › ${esc(c[1])}${img[k] ? ' ✅ নতুন ছবি আছে' : ''}</p><input type="file" accept="image/*" data-ci="${esc(k)}" class="${INP}"></div>`; })).join('')}
   ${Object.entries(customSubs).map(([k, v]) => `<button type="button" data-ds="${esc(k)}" class="${BTN} bg-rose-100 text-rose-700">✕ ${esc(v.n)}</button>`).join(' ')}`;
