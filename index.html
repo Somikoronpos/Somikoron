@@ -8938,6 +8938,7 @@ window.somiBold = function (b) {
   const box = document.createElement('div'); box.className = 'space-y-2';
   box.innerHTML = '<button type="button" class="w-full border-2 border-amber-500 bg-amber-50 text-amber-900 font-bold py-2 rounded-xl text-sm">➕ এই পণ্য লটে রেখে পরের পণ্য</button><div class="text-xs text-slate-800 space-y-2"></div><button type="button" class="w-full bg-indigo-600 text-white font-bold py-2 rounded-xl text-sm" hidden>✅ OK, লট শেষ। এবার দাম দিন</button>';
   const [addBtn, listEl, doneBtn] = box.children;
+  document.getElementById('staged-batches-list').parentElement.after(box);
   let pricing = false;
   const pieces = b => b.reduce((a, x) => a + x.sizes.reduce((n, s) => n + (Number(s.qty) || 0), 0), 0);
   function current() {
