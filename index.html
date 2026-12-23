@@ -9199,32 +9199,58 @@ window.somiDescSave = function (b) {
     const courier = s.courierName || (s.courierMedium !== 'N/A' && s.courierMedium) || '';
     const amount = paid ? 0 : Math.round(Number(s.grandTotal) || 0);
     const items = (s.items || []).map(i => [i.qty - (i.returnedQty || 0), i]).filter(x => x[0] > 0);
-    const list = items.slice(0, 4).map(([n, i]) => h(i.name) + (i.color ? ' ' + h(i.color) : '') + (i.size && i.size !== 'No Size' ? ' (' + h(i.size) + ')' : '') + ' ×' + n).join('<br>') + (items.length > 4 ? '<br>+ আরও ' + (items.length - 4) + 'টি' : '');
+    const list = items.map(([n, i]) => '<div class="it"><span>' + h(i.name) + (i.color ? ' ' + h(i.color) : '') + (i.size && i.size !== 'No Size' ? ' (' + h(i.size) + ')' : '') + '</span><b>×' + n + '</b></div>').join('');
+    const total = items.reduce((a, x) => a + x[0], 0);
     return '<div class="page"><div class="frame">' +
       '<div class="row top"><div>Sales Order</div><div>' + h(courier || 'Parcel') + '</div></div>' +
       '<div class="bar">' + barcode(code) + '<b>' + (s.trackingNo ? 'Tracking: ' : 'Invoice: ') + h(code) + '</b></div>' +
       '<div class="row mid"><div class="brand">সমীকরণ<small>SOMIKORON</small></div><div class="side"><div>' + h(s.location === 'shop_pickup' ? 'PICKUP' : 'DELIVERY') + '</div><div>' + h(me.weight || '—') + '</div><div>' + (paid ? 'PAID' : 'COD') + '</div><div>৳ ' + amount.toLocaleString('en-IN') + '</div></div></div>' +
       '<div class="one">Order Number: ' + h(s.invoiceId) + '</div>' +
       '<div class="row dates"><div>Order: ' + h(day(s.iso)) + '</div><div>Print: ' + h(day(new Date().toISOString().slice(0, 10))) + '</div></div>' +
-      '<div class="row bottom"><div class="left"><div class="qr">' + qr(s.invoiceId + '\n' + (s.phone || '') + '\nTk ' + amount) + '</div><div class="items">' + list + '</div></div>' +
+      '<div class="row bottom"><div class="left"><div class="qr">' + qr(s.invoiceId + '\n' + (s.phone || '') + '\nTk ' + amount) + '</div></div>' +
       '<div class="right"><div class="rec"><b>প্রাপক:</b> <strong>' + h(s.customer) + '</strong><p>' + h(s.address && s.address !== 'N/A' ? s.address : s.locationLabel) + '</p><p class="ph">📱 ' + h(s.phone) + '</p></div>' +
-      '<div class="snd"><b>প্রেরক:</b> ' + h(me.name) + '<p>' + h(me.addr) + '</p><p>' + h(me.phone) + '</p></div></div></div></div></div>';
+      '<div class="snd"><b>প্রেরক:</b> ' + h(me.name) + '<p>' + h(me.addr) + '</p><p>' + h(me.phone) + '</p></div></div></div>' +
+      '<div class="box" data-inv="' + h(s.invoiceId) + '" data-who="' + h(s.customer) + '"><p class="cap">পণ্য: মোট ' + total + ' পিস</p><div class="items">' + list + '</div></div></div></div>';
   }
   const CSS = '@page{size:4in 6in;margin:0}*{margin:0;padding:0;box-sizing:border-box}body{font-family:Arial,sans-serif;color:#000;width:4in}' +
     '.page{width:4in;height:5.96in;padding:3mm;overflow:hidden;break-after:page}.page:last-child{break-after:auto}' +
     '.frame{height:100%;border:2px solid #000;display:flex;flex-direction:column}.row{display:flex}.frame>div{border-bottom:2px solid #000}.frame>div:last-child{border-bottom:0}' +
-    '.row>div+div{border-left:2px solid #000}.top>div,.dates>div{flex:1;text-align:center;padding:1.5mm;font-size:9pt}' +
-    '.bar{padding:2.5mm 4mm 1mm;text-align:center;font-size:11pt}.bar svg{display:block;width:100%;height:21mm;margin-bottom:1mm}' +
-    '.brand{flex:1.6;display:flex;flex-direction:column;justify-content:center;align-items:center;font-size:26pt;font-weight:800}.brand small{font-size:9pt;letter-spacing:2px}' +
-    '.side{flex:1}.side div{text-align:center;font-weight:800;font-size:11pt;padding:1.2mm;border-bottom:1px solid #000}.side div:last-child{border-bottom:0;font-size:15pt}' +
-    '.one{text-align:center;padding:1.8mm;font-size:11pt}.bottom{flex:1;min-height:0}.left{width:39mm;padding:2mm;overflow:hidden}.qr svg{display:block;width:34mm;height:34mm}.items{font-size:7.5pt;margin-top:2mm;line-height:1.3}' +
-    '.right{flex:1;display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere}.rec{flex:1;padding:2mm;font-size:10pt;line-height:1.3;overflow:hidden}.rec strong{font-size:12pt}.ph{font-size:13pt;font-weight:800}' +
-    '.snd{border-top:2px solid #000;padding:2mm;font-size:8.5pt;line-height:1.3}';
+    '.row>div+div{border-left:2px solid #000}.top>div,.dates>div{flex:1;text-align:center;padding:1mm;font-size:9pt}' +
+    '.bar{padding:2mm 4mm .5mm;text-align:center;font-size:11pt}.bar svg{display:block;width:100%;height:14mm;margin-bottom:.5mm}' +
+    '.brand{flex:1.6;display:flex;flex-direction:column;justify-content:center;align-items:center;font-size:23pt;font-weight:800}.brand small{font-size:9pt;letter-spacing:2px}' +
+    '.side{flex:1}.side div{text-align:center;font-weight:800;font-size:11pt;padding:.5mm;border-bottom:1px solid #000}.side div:last-child{border-bottom:0;font-size:15pt}' +
+    '.one{text-align:center;padding:1mm;font-size:11pt}.bottom{height:33mm;flex:none}.left{width:33mm;padding:2mm;display:flex;align-items:center;justify-content:center}.qr svg{display:block;width:27mm;height:27mm}' +
+    '.right{flex:1;display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere}.rec{flex:1;min-height:0;padding:1.5mm 2mm;font-size:10pt;line-height:1.25;overflow:hidden}.rec strong{font-size:1.2em}.ph{font-size:1.25em;font-weight:800}' +
+    '.snd{border-top:2px solid #000;padding:1mm 2mm;font-size:7.5pt;line-height:1.25}' +
+    '.box{flex:1;min-height:0;display:flex;flex-direction:column;padding:1.5mm 2mm}.cap{font-size:8pt;font-weight:800;border-bottom:1px solid #000;padding-bottom:.5mm;margin-bottom:.8mm}' +
+    '.items{flex:1;min-height:0;overflow:hidden;display:grid;grid-template-columns:100%;column-gap:3mm;align-content:start;font-size:9pt;line-height:1.3}.it{display:flex;justify-content:space-between;gap:2mm;min-width:0;overflow-wrap:anywhere}.it b{white-space:nowrap}';
+
+  /* জায়গা অনুযায়ী লেখা ছোট হয়; তাতেও না ধরলে বাকি পণ্য পরের লেবেলে যায় — কিছুই কাটে না */
+  const over = e => e.scrollHeight > e.clientHeight + 1;
+  function fit(doc) {
+    doc.querySelectorAll('.rec').forEach(r => { for (let f = 10; over(r) && f > 6; f -= .5) r.style.fontSize = (f - .5) + 'pt'; });
+    Array.from(doc.querySelectorAll('.page')).forEach(page => {
+      const box = page.querySelector('.items'); if (!box) return;
+      const set = (cols, f) => { box.style.gridTemplateColumns = cols === 2 ? 'minmax(0,1fr) minmax(0,1fr)' : '100%'; box.style.fontSize = f + 'pt'; };
+      for (const [c, f] of [[1, 9], [1, 8], [2, 8], [2, 7], [2, 6.5]]) { set(c, f); if (!over(box)) return; }
+      const info = page.querySelector('.box').dataset, rows = Array.from(box.children);
+      set(1, 9); box.innerHTML = '<b>পণ্যের তালিকা পরের লেবেলে দেওয়া আছে ➜</b>';
+      let last = page, list = null;
+      const add = () => {
+        const p = doc.createElement('div'); p.className = 'page';
+        p.innerHTML = '<div class="frame"><div class="one"></div><div class="box"><div class="items"></div></div></div>';
+        p.querySelector('.one').textContent = 'পণ্যের তালিকা · ' + info.inv + ' · ' + info.who;
+        last.after(p); last = p; list = p.querySelector('.items');
+      };
+      add();
+      rows.forEach(row => { list.appendChild(row); if (over(list) && list.children.length > 1) { add(); list.appendChild(row); } });
+    });
+  }
   window.lbl46Print = function (list) {
     list = (list || []).filter(Boolean); if (!list.length) return;
     const w = window.open('', '_blank'); if (!w) { showToast('পপ-আপ অনুমতি দিন', 'warning'); return; }
     w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>4x6 Label</title><style>' + CSS + '</style></head><body>' + list.map(label).join('') + '</body></html>');
-    w.document.close(); w.focus(); setTimeout(() => w.print(), 500);
+    w.document.close(); w.focus(); setTimeout(async () => { try { await w.document.fonts.ready; fit(w.document); } catch (e) { console.error(e); } w.print(); }, 500);
   };
 })();
 </script>
