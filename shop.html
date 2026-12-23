@@ -677,7 +677,20 @@ window.somiAllHov = function (k) {
   var p = $('dmpane'); if (p) p.innerHTML = deptPane(k);
   document.querySelectorAll('.dm-sd').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-d') === k); });
 };
-function dmCell(d, c) { return '<div class="dm-c">' + tileHtml(d, c, true) + '<button type="button" class="dm-l" onclick="somiDGo(\'' + d + '\', \'' + esc(c[0]) + '\')">' + esc(LL(c[1], c[2])) + '</button></div>'; }
+function styOf(d, c) {
+  var l = [];
+  P.forEach(function (p) { var x = (TAX.p || {})[p.k] || {}; if (x.d === d && x.c === c && x.s && l.indexOf(x.s) < 0 && !(shop().hideOos && pStock(p) <= 0)) l.push(x.s); });
+  return l;
+}
+function styLinks(d, c) {
+  var l = styOf(d, c[0]); if (!l.length) return '';
+  return '<div data-noi18n style="display:flex;flex-direction:column;gap:4px;margin-top:4px">' + l.map(function (n) {
+    var name = c[0] === 'shirt' && n.indexOf('শার্ট') < 0 ? n + ' শার্ট' : n;
+    return '<button type="button" data-d="' + esc(d) + '" data-c="' + esc(c[0]) + '" data-n="' + esc(n) + '" onclick="somiDSty(this)" style="border:1px solid #c7d2fe;background:#eef2ff;color:#3730a3;border-radius:8px;padding:5px 6px;font-size:12px;font-weight:700;cursor:pointer">' + esc(window.somiTr(name)) + '</button>';
+  }).join('') + '</div>';
+}
+window.somiDSty = function (el) { somiDGo(el.dataset.d, el.dataset.c); sty = el.dataset.n; render(); };
+function dmCell(d, c) { return '<div class="dm-c">' + tileHtml(d, c, true) + '<button type="button" class="dm-l" onclick="somiDGo(\'' + d + '\', \'' + esc(c[0]) + '\')">' + esc(LL(c[1], c[2])) + '</button>' + styLinks(d, c) + '</div>'; }
 function paintNav() {
   var box = $('dnav'), mg = $('dmega'), mi = $('dmegain'); if (!box || !mg || !mi) return;
   var deps = DEPS.filter(function (d) { return allSubs(d[0]).length; });
@@ -1125,11 +1138,12 @@ function fulls(pid, iv) {
     });
   }).catch(function () { return []; });
 }
+function uniq(l) { return l.filter(function (u, i) { return l.indexOf(u) === i; }); }
 function applyColorImgs() {
   if (!sel || !sel.all) return; var cols = sel.cols || [];
-  if (!cols.some(function (x) { return x; })) { sel.imgs = sel.all; sel.at = 0; drawGallery(); return; }
+  if (!cols.some(function (x) { return x; })) { sel.imgs = uniq(sel.all); sel.at = 0; drawGallery(); return; }
   var a = [], b = []; sel.all.forEach(function (u, i) { if (ck(cols[i]) === ck(sel.color) && cols[i]) a.push(u); else if (!cols[i]) b.push(u); });
-  sel.imgs = a.length ? a.concat(b) : sel.all; sel.at = 0; drawGallery();
+  sel.imgs = uniq(a.length ? a.concat(b) : sel.all); sel.at = 0; drawGallery();
 }
 var io = ('IntersectionObserver' in window) ? new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { io.unobserve(e.target); hydrate(e.target); } }); }, {rootMargin: '250px'}) : null;
 function hydrate(el) { thumb(el.dataset.pid, +el.dataset.iv).then(function (t) { if (t) el.innerHTML = '<img alt="" src="' + t + '">'; }); }
@@ -1303,16 +1317,18 @@ function boot() {
   try { firebase.initializeApp(CFG, 'shop'); db = firebase.app('shop').firestore(); accInit(); } catch (e) { $('app').innerHTML = '<div class="empty">লোড করা যায়নি।</div>'; return; }
   store.init().then(function () {
     var first = true;
-    function cget(path, apply) {
+    function cget(path, apply, ttl) {
       var k = 'dc:' + path;
       store.get(k).then(function (c) {
-        if (c) { apply(c.d); if (Date.now() - c.t < 600000) return; }
+        if (c) { apply(c.d); if (Date.now() - c.t < (ttl === undefined ? 600000 : ttl)) return; }
         db.doc(path).get().then(function (sn) { var d = sn.exists ? sn.data() : null; store.set(k, {t: Date.now(), d: d}); apply(d); }, function () {});
       });
     }
     cget('catalog/banner', function (d) { OCC = d; ntc(); occ(); });
-    cget('catalog/tax', function (d) { TAX = d || {}; if (meta) render(); });
-    cget('catalog/catimg', function (d) { CIMG = d || {}; if (meta) render(); });
+    function fresh() { cget('catalog/tax', function (d) { TAX = d || {}; if (meta) render(); }, 30000);
+    cget('catalog/catimg', function (d) { CIMG = d || {}; if (meta) render(); }, 30000); }
+    fresh();
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) fresh(); });
     var mUn = null, mT = null;
     function subMeta() { if (mUn) return; mUn = db.doc('catalog/meta').onSnapshot(function (sn) {
       if (!sn.exists) { meta = null; $('app').innerHTML = '<div class="empty"><div style="font-size:44px">🛍️</div><p style="margin-top:8px">দোকান শীঘ্রই খুলছে। একটু পরে আবার দেখুন।</p></div>'; route(); return; }
@@ -1623,7 +1639,7 @@ function drawerHtml() {
       h += '<button class="di" type="button" onclick="somiDDep(\'' + d[0] + '\')"><span>' + LL(d[1], d[2]) + '</span><span class="ch' + (o ? ' o' : '') + '">›</span></button>';
       if (o) {
         h += '<button class="di ds" type="button" onclick="somiDGo(\'' + d[0] + '\', \'\')"><b>' + LL('সব দেখুন', 'See all') + '</b></button>';
-        h += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:8px 12px 14px;background:#f8fafc">' + allSubs(d[0]).map(function (c) { return tileHtml(d[0], c, true); }).join('') + '</div>' + brandHtml(d[0], '');
+        h += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:8px 12px 14px;background:#f8fafc">' + allSubs(d[0]).map(function (c) { return '<div style="display:flex;flex-direction:column">' + tileHtml(d[0], c, true) + styLinks(d[0], c) + '</div>'; }).join('') + '</div>' + brandHtml(d[0], '');
       }
     });
   }

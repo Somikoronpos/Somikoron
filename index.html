@@ -1848,7 +1848,7 @@ if (fileEl) fileEl.value = '';
             const container = document.getElementById('staged-batches-list');
             const totalPcs = getTotalStagedPieces();
             document.getElementById('staged-total-pieces-badge').textContent = `মোট: ${totalPcs} পিস`;
-            document.getElementById('costing-total-pcs').textContent = `${totalPcs} পিস`;
+            document.getElementById('costing-total-pcs').textContent = `${totalPcs + (window.somiLotPcs ? window.somiLotPcs() : 0)} পিস`;
 
             if (stagedBatches.length === 0) {
                 container.innerHTML = `<p class="text-center text-xs text-slate-400 py-4">উপরে কালার ও সাইজ দিয়ে "OK" বাটনে ক্লিক করলে এখানে জমা হবে</p>`;
@@ -1872,7 +1872,7 @@ if (fileEl) fileEl.value = '';
         }
 
         function recalculatePurchaseCosting() {
-            const totalPcs = Math.max(1, getTotalStagedPieces()); // avoid division by 0 for live preview
+            const totalPcs = Math.max(1, getTotalStagedPieces() + (window.somiLotPcs ? window.somiLotPcs() : 0)); // avoid division by 0 for live preview
             const buyPrice = Number(document.getElementById('cost-buy-price').value) || 0;
             const transport = Number(document.getElementById('cost-transport').value) || 0;
             const staffPct = Number(document.getElementById('cost-staff-pct').value) || 0;
@@ -7483,13 +7483,19 @@ async function writeAllImgs(pid, imgs, v, cols) {
   for (let i = chunks.length; i < old; i++) { try { await db.doc('pfull/' + pid + 'x' + i).delete(); } catch (e) {} }
   it.pn = chunks.length;
 }
-async function addPhotos(pid, k, files, color) {
+let photoQueue = Promise.resolve();
+function addPhotos(pid, k, files, color) {
+  const list = Array.from(files), run = photoQueue.then(() => addPhotosNow(pid, k, list, color));
+  photoQueue = run.catch(() => {});
+  return run;
+}
+async function addPhotosNow(pid, k, files, color) {
   const it = item(pid, k); showToast('ছবি প্রসেস হচ্ছে (HD কোয়ালিটিতে)...', 'info');
   try {
     let imgs = it.iv ? await readAllImgs(pid) : []; const cols = (imgs.cols || []).slice(); while (cols.length < imgs.length) cols.push('');
     if (imgs.length >= MAXIMG) { showToast('সর্বোচ্চ ' + MAXIMG + 'টি ছবি — "🖼 ছবি ম্যানেজ" থেকে একটা মুছুন বা বদলান', 'warning'); return false; }
     let skipped = 0;
-    for (const f of Array.from(files)) { if (imgs.length >= MAXIMG) { skipped++; continue; } imgs.push(fitJpeg(await loadImg(await fileUrl(f)), 1400, .82)); cols.push(color || ''); }
+    for (const f of Array.from(files)) { if (imgs.length >= MAXIMG) { skipped++; continue; } const u = fitJpeg(await loadImg(await fileUrl(f)), 1400, .82); if (imgs.some((x, i) => x === u && (!cols[i] || cols[i] === (color || '')))) continue; imgs.push(u); cols.push(color || ''); }
     if (imgs.some(x => x.length > 900000)) { toastE('একটা ছবি অতি বড় — অন্য ছবি দিন'); return false; }
     const th = squareJpeg(await loadImg(imgs[0]), 400, .8), v = Date.now();
     await writeAllImgs(pid, imgs, v, cols); await db.doc('pimg/' + pid).set({v, th});
@@ -7955,6 +7961,9 @@ async function paintTax() {
   ${Object.entries(customSubs).map(([k, v]) => `<button type="button" data-ds="${esc(k)}" class="${BTN} bg-rose-100 text-rose-700">✕ ${esc(v.n)}</button>`).join(' ')}`;
   el.querySelectorAll('[data-ds]').forEach(b => b.onclick = () => { if (confirm('এই সাব-ট্যাব মুছবেন?')) taxRef().update({['subs.' + b.dataset.ds]: firebase.firestore.FieldValue.delete()}).then(paintTax, taxFail); });
   el.querySelectorAll('select[data-k]').forEach(s => s.onchange = () => taxRef().set({p: {[s.closest('[data-pid]').dataset.pid]: {[s.dataset.k]: s.value}}}, {merge: true}).then(() => { toast('সেভ হয়েছে', 'success'); paintTax(); }, taxFail));
+  const brands = [...new Map((appState.savedBrands || []).concat((appState.inventory || []).map(i => i.brand)).map(b => String(b || '').trim()).filter(Boolean).map(b => [b.toLowerCase(), b])).values()];
+  el.insertAdjacentHTML('beforeend', '<p class="text-sm font-bold text-slate-700">🏷️ ব্র্যান্ডের লোগো (যেকোনো সময় বসানো বা বদলানো যাবে)</p>' + brands.map(b => { const g = img['brand_' + b.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, '_')]; return `<div class="flex items-center gap-2">${/^data:image\//.test(g || '') ? `<img alt="" src="${g}" style="width:36px;height:36px;object-fit:contain">` : '<span style="width:36px;text-align:center">❌</span>'}<b class="text-[11px]" style="flex:1">${esc(b)}</b><input type="file" accept="image/*" data-bl="${esc(b)}" class="text-[11px]" style="max-width:170px"></div>`; }).join(''));
+  el.querySelectorAll('[data-bl]').forEach(i => i.onchange = () => { const f = i.files[0]; if (f && window.somiSaveLogo) window.somiSaveLogo(i.dataset.bl, f).then(ok => { if (ok) paintTax(); }); });
   el.querySelectorAll('[data-col]').forEach(i => i.onchange = () => taxRef().set({col: {[i.dataset.col]: i.value}}, {merge: true}).then(() => toast('সেভ হয়েছে', 'success'), taxFail));
   const saveImg = patch => db.doc('catalog/catimg').set(patch, {merge: true}).then(paintTax, taxFail);
   el.querySelectorAll('[data-ct]').forEach(i => i.onchange = () => saveImg({[i.dataset.ct + '_t']: i.checked}));
@@ -8810,6 +8819,25 @@ window.somiBold = function (b) {
   }
   const db = () => window.__onl && window.__onl.db();
   async function load() { if (loaded || !db()) return; try { const d = await db().doc('catalog/catimg').get(); logos = d.exists ? d.data() : {}; loaded = true; } catch (e) {} }
+  function saveLogo(n, file) {
+    return new Promise(done => {
+      const url = URL.createObjectURL(file), im = new Image();
+      im.onload = () => {
+        const r = Math.min(1, 160 / Math.max(im.width, im.height)), cv = document.createElement('canvas');
+        cv.width = Math.max(1, Math.round(im.width * r)); cv.height = Math.max(1, Math.round(im.height * r));
+        cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height); URL.revokeObjectURL(url);
+        const data = cv.toDataURL('image/png');
+        if (!db()) { showToast('অনলাইনে লগইন নেই', 'warning'); done(false); return; }
+        db().doc('catalog/catimg').set({[key(n)]: data}, {merge: true}).then(() => { logos[key(n)] = data; showToast(n + ' এর লোগো সেভ হয়েছে', 'success'); done(true); }, e => { showToast('লোগো সেভ হয়নি: ' + (e.code || e.message), 'error'); done(false); });
+      };
+      im.onerror = () => { showToast('ছবিটা খোলা যায়নি', 'warning'); done(false); }; im.src = url;
+    });
+  }
+  window.somiSaveLogo = saveLogo;
+  /* তালিকা নতুন করে আঁকা হলেও যাতে বাছাই করা ছবি না হারায়, তাই ফাইল ইনপুটটা তালিকার বাইরে */
+  const pick = document.createElement('input'); pick.type = 'file'; pick.accept = 'image/*'; pick.hidden = true; document.body.appendChild(pick);
+  let pickName = '';
+  pick.onchange = () => { const f = pick.files && pick.files[0]; if (f && pickName) saveLogo(pickName, f); pick.value = ''; };
   function setup(id, k) {
     const inp = document.getElementById(id); if (!inp) return;
     inp.removeAttribute('list');
@@ -8817,7 +8845,7 @@ window.somiBold = function (b) {
     const box = document.createElement('div'); box.className = 'sdd'; box.hidden = true; wrap.appendChild(box);
     const draw = (all) => {
       const q = all ? '' : low(inp.value), list = names(k).filter(n => low(n).includes(q));
-      box.innerHTML = list.map(n => { const g = logos[key(n)]; return `<div data-n="${esc(n)}">${k === 'brand' ? (/^data:image\//.test(g || '') ? `<img alt="" src="${g}">` : '<i>🏷️</i>') : ''}<span>${esc(n)}</span>${k === 'brand' ? '<label title="লোগো বসান">📷<input type="file" accept="image/*" hidden></label>' : ''}<button type="button" title="তালিকা থেকে বাদ">✕</button></div>`; }).join('');
+      box.innerHTML = list.map(n => { const g = logos[key(n)]; return `<div data-n="${esc(n)}">${k === 'brand' ? (/^data:image\//.test(g || '') ? `<img alt="" src="${g}">` : '<i>🏷️</i>') : ''}<span>${esc(n)}</span>${k === 'brand' ? '<label title="লোগো বসান">📷</label>' : ''}<button type="button" title="তালিকা থেকে বাদ">✕</button></div>`; }).join('');
       box.hidden = !list.length;
     };
     const open = () => { draw(true); load().then(() => { if (!box.hidden) draw(true); }); };
@@ -8826,8 +8854,9 @@ window.somiBold = function (b) {
     document.addEventListener('pointerdown', e => { if (!wrap.contains(e.target)) box.hidden = true; });
     inp.addEventListener('keydown', e => { if (e.key === 'Tab' || e.key === 'Escape') box.hidden = true; });
     box.addEventListener('click', e => {
-      const row = e.target.closest('[data-n]'); if (!row || e.target.closest('label')) return;
+      const row = e.target.closest('[data-n]'); if (!row) return;
       const n = row.dataset.n;
+        if (e.target.closest('label')) { pickName = n; pick.click(); return; }
       if (e.target.closest('button')) {
         if (!confirm('"' + n + '" তালিকা থেকে বাদ দেবেন? স্টকের পণ্য মুছবে না।')) return;
         hidden(k).push(n);
@@ -8835,20 +8864,6 @@ window.somiBold = function (b) {
         else appState.savedBrands = (appState.savedBrands || []).filter(x => low(x) !== low(n));
         saveState(); if (k === 'item') renderSavedItemDatalist(); draw(true);
       } else { inp.value = n; box.hidden = true; inp.dispatchEvent(new Event('change', {bubbles: true})); }
-    });
-    box.addEventListener('change', e => {
-      const file = e.target.files && e.target.files[0]; if (!file) return;
-      e.stopPropagation();
-      const n = e.target.closest('[data-n]').dataset.n, url = URL.createObjectURL(file), im = new Image();
-      im.onload = () => {
-        const r = Math.min(1, 160 / Math.max(im.width, im.height)), cv = document.createElement('canvas');
-        cv.width = Math.max(1, Math.round(im.width * r)); cv.height = Math.max(1, Math.round(im.height * r));
-        cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height); URL.revokeObjectURL(url);
-        const data = cv.toDataURL('image/png');
-        if (!db()) { showToast('অনলাইনে লগইন নেই', 'warning'); return; }
-        db().doc('catalog/catimg').set({[key(n)]: data}, {merge: true}).then(() => { logos[key(n)] = data; draw(true); showToast('লোগো সেভ হয়েছে', 'success'); }, () => showToast('লোগো সেভ হয়নি', 'error'));
-      };
-      im.onerror = () => showToast('ছবিটা খোলা যায়নি', 'warning'); im.src = url;
     });
   }
   setup('purchase-item-name', 'item'); setup('purchase-brand', 'brand');
@@ -8977,7 +8992,23 @@ window.somiBold = function (b) {
   box.innerHTML = '<button type="button" class="w-full border-2 border-amber-500 bg-amber-50 text-amber-900 font-bold py-2 rounded-xl text-sm">➕ এই পণ্য লটে রেখে পরের পণ্য</button><div class="text-xs text-slate-800 space-y-2"></div><button type="button" class="w-full bg-indigo-600 text-white font-bold py-2 rounded-xl text-sm" hidden>✅ OK, লট শেষ। এবার দাম দিন</button>';
   const [addBtn, listEl, doneBtn] = box.children;
   document.getElementById('staged-batches-list').parentElement.after(box);
-  let pricing = false;
+  let pricing = false, sep = false;
+  window.somiLotPcs = () => pricing ? lot.reduce((a, i) => a + i.pcs, 0) : 0;
+  /* লটে আগে থেকে দাম থাকলে: সব এক হলে ৩ নম্বর ঘরে বসে, আলাদা হলে আলাদা ঘর খোলে */
+  function adopt() {
+    const p = lot.filter(i => i.buy > 0 || i.sell > 0); if (!p.length) return;
+    if (p.some(i => i.buy !== p[0].buy || i.sell !== p[0].sell)) { sep = true; return; }
+    if (!$('cost-buy-price').value && p[0].buy) $('cost-buy-price').value = p[0].buy;
+    if (p[0].sell) { $('cost-fixed-sell-price').value = p[0].sell; $('cost-fixed-sell-price').dataset.manual = '1'; }
+  }
+  /* গাড়ি ভাড়া: মোট অথবা প্রতি পিস */
+  const perBox = document.createElement('label'); perBox.className = 'block text-[11px] text-slate-300 mt-1';
+  perBox.innerHTML = 'অথবা প্রতি পিসে ভাড়া (৳)<input type="number" min="0" step="any" class="w-full rounded-lg border border-slate-300 bg-white text-slate-800 px-2 py-1 text-sm">';
+  $('cost-transport').after(perBox);
+  const per = perBox.querySelector('input'), allPcs = () => getTotalStagedPieces() + window.somiLotPcs();
+  function syncPer() { if (per.value === '') return; $('cost-transport').value = Math.round((Number(per.value) || 0) * allPcs() * 100) / 100; recalculatePurchaseCosting(); }
+  per.addEventListener('input', () => { if (per.value === '') { $('cost-transport').value = 0; recalculatePurchaseCosting(); } else syncPer(); hints(); });
+  $('cost-transport').addEventListener('input', () => { per.value = ''; });
   const pieces = b => b.reduce((a, x) => a + x.sizes.reduce((n, s) => n + (Number(s.qty) || 0), 0), 0);
   function current() {
     const it = {name: $('purchase-item-name').value.trim(), brand: $('purchase-brand').value.trim(), buy: num('cost-buy-price'), sell: num('cost-fixed-sell-price'), tax: window.somiTaxGet ? somiTaxGet() : null, batches: stagedBatches, pcs: getTotalStagedPieces()};
@@ -9001,18 +9032,20 @@ window.somiBold = function (b) {
     const n = lot.reduce((a, i) => a + i.pcs, 0);
     if (!lot.length) pricing = false;
     doneBtn.hidden = !lot.length || pricing;
+      if (!lot.length) sep = false;
     listEl.innerHTML = lot.length ? '<p class="font-bold text-indigo-800">লটে আছে ' + lot.length + 'টি পণ্য, ' + n + ' পিস</p>' +
       lot.map((i, k) => '<div class="rounded-xl border border-slate-200 bg-white p-2 space-y-1"><p class="font-bold">' + h(i.name) + (i.brand ? ' · ' + h(i.brand) : '') + ' · ' + i.pcs + ' পিস <button type="button" data-k="' + k + '" class="text-rose-600">✕</button></p>' +
-        (pricing ? '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px"><label>ক্রয়মূল্য (প্রতি পিস)<input type="number" min="0" data-i="' + k + '" data-f="buy" value="' + (i.buy || '') + '" class="' + IN + '"></label><label>বিক্রয়মূল্য (প্রতি পিস)<input type="number" min="0" data-i="' + k + '" data-f="sell" value="' + (i.sell || '') + '" class="' + IN + '"></label></div><p data-h="' + k + '" class="text-emerald-700"></p>' : '') + '</div>').join('') +
-      (pricing ? '<p class="text-slate-500">সব দাম দিন, গাড়ি ভাড়া খরচের ঘরে একবার লিখুন, তারপর "সম্পূর্ণ স্টক ও খরচ সেভ করুন" চাপুন।</p>' : '') : '';
-    hints();
+        (pricing && sep ? '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px"><label>ক্রয়মূল্য (প্রতি পিস)<input type="number" min="0" data-i="' + k + '" data-f="buy" value="' + (i.buy || '') + '" class="' + IN + '"></label><label>বিক্রয়মূল্য (প্রতি পিস)<input type="number" min="0" data-i="' + k + '" data-f="sell" value="' + (i.sell || '') + '" class="' + IN + '"></label></div><p data-h="' + k + '" class="text-emerald-700"></p>' : '') + '</div>').join('') +
+      (pricing ? '<label class="flex items-center gap-2 font-bold"><input type="checkbox" data-sep' + (sep ? ' checked' : '') + '> পণ্যভেদে আলাদা দাম দিতে চাই</label><p class="text-slate-500">' + (sep ? 'প্রতিটা পণ্যের দাম দিন' : 'নিচের ৩ নম্বর ঘরে ক্রয়মূল্য ও বিক্রয়মূল্য একবার লিখুন, সব পণ্যে বসবে') + '। তারপর "সম্পূর্ণ স্টক ও খরচ সেভ করুন" চাপুন।</p>' : '') : '';
+    syncPer(); renderStagedBatches(); recalculatePurchaseCosting(); hints();
   }
   function addCurrent() {
     const it = current(); if (!it) return false;
-    lot.push(it); clearProduct(); draw(); return true;
+    lot.push(it); pricing = false; clearProduct(); draw(); return true;
   }
   addBtn.onclick = () => { if (addCurrent()) $('purchase-item-name').focus(); };
-  doneBtn.onclick = () => { if (($('purchase-item-name').value.trim() || stagedBatches.length) && !addCurrent()) return; pricing = true; draw(); };
+  doneBtn.onclick = () => { if (($('purchase-item-name').value.trim() || stagedBatches.length) && !addCurrent()) return; pricing = true; adopt(); draw(); };
+  listEl.onchange = e => { if (e.target.hasAttribute('data-sep')) { sep = e.target.checked; draw(); } };
   listEl.oninput = e => { const d = e.target.dataset; if (d.f) { lot[d.i][d.f] = Number(e.target.value) || 0; hints(); } };
   listEl.onclick = e => { const k = e.target.dataset.k; if (k !== undefined && confirm('লট থেকে এই পণ্য বাদ দেবেন?')) { lot.splice(Number(k), 1); draw(); } };
   COST.concat('cost-staff-pct').forEach(id => $(id).addEventListener('input', hints));
@@ -9020,8 +9053,11 @@ window.somiBold = function (b) {
   const save = saveFullPurchaseBatch;
   saveFullPurchaseBatch = function () {
     if (!lot.length) return save.apply(this, arguments);
+    const gb = num('cost-buy-price'), gs = num('cost-fixed-sell-price');
+    const keep = () => { if (gb) $('cost-buy-price').value = gb; if (gs) { $('cost-fixed-sell-price').value = gs; $('cost-fixed-sell-price').dataset.manual = '1'; } };
     if (($('purchase-item-name').value.trim() || stagedBatches.length) && !addCurrent()) return;
-    if (lot.some(i => i.buy <= 0 || i.sell <= 0)) { pricing = true; draw(); showToast('লটের প্রতিটা পণ্যের ক্রয়মূল্য ও বিক্রয়মূল্য দিন', 'error'); return; }
+    if (!sep) lot.forEach(i => { i.buy = gb || i.buy; i.sell = gs || i.sell; });
+    if (lot.some(i => i.buy <= 0 || i.sell <= 0)) { pricing = true; draw(); keep(); recalculatePurchaseCosting(); showToast(sep ? 'লটের প্রতিটা পণ্যের ক্রয়মূল্য ও বিক্রয়মূল্য দিন' : '৩ নম্বর ঘরে ক্রয়মূল্য ও বিক্রয়মূল্য দিন', 'error'); return; }
     const date = $('purchase-date').value, staff = $('cost-staff-pct').value;
     const total = lot.reduce((a, i) => a + i.pcs, 0), all = COST.map(num);
     const left = all.slice(); let pcsLeft = total;
@@ -9039,7 +9075,7 @@ window.somiBold = function (b) {
       save.apply(this, arguments);
       if ((appState.purchases || []).length === n) failed.push(q);
     });
-    lot = failed.map(q => q.it); clearProduct();
+    lot = failed.map(q => q.it); pricing = !!lot.length; per.value = ''; clearProduct(); if (failed.length && !sep) keep();
     COST.forEach((id, j) => { $(id).value = failed.reduce((a, q) => a + q.share[j], 0); });
     $('purchase-date').value = date;
     draw();
@@ -9056,7 +9092,7 @@ window.somiBold = function (b) {
     if (!ready) return;
     const empty = !lot.length && !stagedBatches.length && !$('purchase-item-name').value.trim();
     const f = {}; FIELDS.forEach(id => { if ($(id)) f[id] = $(id).value; });
-    const data = {lot, batches: stagedBatches, pricing, f};
+    const data = {lot, batches: stagedBatches, pricing, sep, f};
     const sig = empty ? '' : JSON.stringify(data, (k, v) => v instanceof Blob ? v.name + ':' + v.size : v);
     if (sig === lastSig) return;
     lastSig = sig;
@@ -9068,12 +9104,12 @@ window.somiBold = function (b) {
     try {
       const d = await store('readonly', o => o.get('lot'));
       if (d && !lot.length && !stagedBatches.length && !$('purchase-item-name').value.trim()) {
-        lot = d.lot || []; stagedBatches = d.batches || []; pricing = !!d.pricing;
+        lot = d.lot || []; stagedBatches = d.batches || []; pricing = !!d.pricing; sep = !!d.sep;
         Object.entries(d.f || {}).forEach(([id, v]) => { if ($(id)) $(id).value = v; });
         if ($('cost-fixed-sell-price').value) $('cost-fixed-sell-price').dataset.manual = '1';
         renderStagedBatches(); recalculatePurchaseCosting();
         if (d.f && d.f['cost-fixed-sell-price']) $('cost-fixed-sell-price').value = d.f['cost-fixed-sell-price'];
-        draw(); showToast('আগের অসমাপ্ত লটের খসড়া ফিরিয়ে আনা হয়েছে', 'success');
+        if (pricing && !sep) adopt(); draw(); showToast('আগের অসমাপ্ত লটের খসড়া ফিরিয়ে আনা হয়েছে', 'success');
       }
     } catch (e) { console.error(e); }
     ready = true;
