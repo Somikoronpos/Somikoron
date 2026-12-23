@@ -2193,9 +2193,9 @@ if (fileEl) fileEl.value = '';
                 const isSelected = color === selectedPOSColor;
                 const totalColorStock = matching.filter(i => i.color === color).reduce((s, x) => s + x.qty, 0);
                 return `
-                    <button type="button" onclick="selectPOSColor(decodeURIComponent('${encKey(color)}'))" class="px-3.5 py-2 rounded-xl text-xs font-bold transition-all border flex items-center gap-2 ${isSelected ? 'bg-slate-900 text-white border-slate-900 shadow-sm' : 'bg-slate-50 text-slate-800 border-slate-200 hover:bg-white'}">
+                    <button type="button" onclick="selectPOSColor(decodeURIComponent('${encKey(color)}'))" class="px-3.5 py-2 rounded-xl text-xs font-bold transition-all border flex items-center gap-2 ${isSelected ? 'somi-sel text-slate-900' : 'bg-slate-50 text-slate-800 border-slate-200 hover:bg-white'}">
                         <span>${color}</span>
-                        <span class="text-[10px] px-1.5 py-0.5 rounded-full ${isSelected ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-600'}">${totalColorStock} পিস</span>
+                        <span class="text-[10px] px-1.5 py-0.5 rounded-full ${isSelected ? 'somi-cnt' : 'bg-slate-200 text-slate-600'}">${totalColorStock} পিস</span>
                     </button>
                 `;
             }).join('');
@@ -7814,7 +7814,7 @@ async function paintOcc() {
 }
 
 /* ---------- ক্যাটাগরি ও রং ---------- */
-const COL = {PINK:'#f4a6c0','DEEP PINK':'#d6336c',KHAKI:'#b8a77a','DEEP BLUE':'#1f3a8a','LIGHT BLUE':'#9cc9ee',VIOLATE:'#7c4dbe',VIOLET:'#7c4dbe',PURPLE:'#6b3fa0',GREY:'#8e8e93',GRAY:'#8e8e93','PARISIAN BLUE':'#4f7cac',GREEN:'#3a7d44',OLIVE:'#6b7b3a',PEACH:'#ffc4a3',BLACK:'#111111',WHITE:'#ffffff',RED:'#c92a2a',MAROON:'#7a1f2b',YELLOW:'#f5d000',BROWN:'#6f4e37',BEIGE:'#d9c6a5',CREAM:'#f5ecd2',NAVY:'#1b2550','NAVY BLUE':'#1b2550',BLUE:'#2f6fd0','SKY BLUE':'#7ec8e3',ORANGE:'#e25822',INDIGO:'#2b2070',CORAL:'#f49c8a',ORCHID:'#e6a0d2',LAVENDER:'#d5c9e0',TAUPE:'#b7ab98',TANGERINE:'#f08a5d','LEAF GREEN':'#56813f',AQUA:'#6cc4d8',TURQUOISE:'#1ea6dc','LIGHT PURPLE':'#8d6ae0','HOT PINK':'#ee36b4','LIME GREEN':'#5ccf3c',MAGENTA:'#c1277c',NUDE:'#c2a18a','DARK OLIVE':'#3c4a24',CHOCOLATE:'#4b2e20','CORNFLOWER BLUE':'#6fa0e0',CHARCOAL:'#58595c','OCEAN BLUE':'#2588c9',LILAC:'#b6a6c6','ROYAL BLUE':'#4a49c0',MAUVE:'#d696ba','DUSTY PINK':'#df958a','STEEL BLUE':'#5f87ae',EMERALD:'#04795f','DUSTY BLUE':'#7da1c0'};
+const COL = {TEAL:'#0f8b8d',PINK:'#f4a6c0','DEEP PINK':'#d6336c',KHAKI:'#b8a77a','DEEP BLUE':'#1f3a8a','LIGHT BLUE':'#9cc9ee',VIOLATE:'#7c4dbe',VIOLET:'#7c4dbe',PURPLE:'#6b3fa0',GREY:'#8e8e93',GRAY:'#8e8e93','PARISIAN BLUE':'#4f7cac',GREEN:'#3a7d44',OLIVE:'#6b7b3a',PEACH:'#ffc4a3',BLACK:'#111111',WHITE:'#ffffff',RED:'#c92a2a',MAROON:'#7a1f2b',YELLOW:'#f5d000',BROWN:'#6f4e37',BEIGE:'#d9c6a5',CREAM:'#f5ecd2',NAVY:'#1b2550','NAVY BLUE':'#1b2550',BLUE:'#2f6fd0','SKY BLUE':'#7ec8e3',ORANGE:'#e25822',INDIGO:'#2b2070',CORAL:'#f49c8a',ORCHID:'#e6a0d2',LAVENDER:'#d5c9e0',TAUPE:'#b7ab98',TANGERINE:'#f08a5d','LEAF GREEN':'#56813f',AQUA:'#6cc4d8',TURQUOISE:'#1ea6dc','LIGHT PURPLE':'#8d6ae0','HOT PINK':'#ee36b4','LIME GREEN':'#5ccf3c',MAGENTA:'#c1277c',NUDE:'#c2a18a','DARK OLIVE':'#3c4a24',CHOCOLATE:'#4b2e20','CORNFLOWER BLUE':'#6fa0e0',CHARCOAL:'#58595c','OCEAN BLUE':'#2588c9',LILAC:'#b6a6c6','ROYAL BLUE':'#4a49c0',MAUVE:'#d696ba','DUSTY PINK':'#df958a','STEEL BLUE':'#5f87ae',EMERALD:'#04795f','DUSTY BLUE':'#7da1c0'};
 const DEPS = [['women','উইমেন্স'],['men','মেন্স'],['kids','কিডস'],['other','অন্যান্য']];
 const SUBS = [['tops','টপস'],['bottoms','বটমস'],['sleepwear','স্লিপওয়্যার'],['intimates','ইন্টিমেটস ও আন্ডারওয়্যার'],['lounge','লাউঞ্জ'],['accessories','অ্যাক্সেসরিজ']];
 const opts = (l, v, first) => `<option value="">${first}</option>` + l.map(x => `<option value="${x[0]}"${x[0] === v ? ' selected' : ''}>${x[1]}</option>`).join('');
@@ -8827,7 +8827,7 @@ window.somiBold = function (b) {
 <script id="somi-pos-visual">
 /* POS: অনলাইন শপের মতো রঙের গোল বিন্দু + প্রতিটা কালারের ছবি */
 (function () {
-  const COL = {PINK:'#f4a6c0','DEEP PINK':'#d6336c',KHAKI:'#b8a77a','DEEP BLUE':'#1f3a8a','LIGHT BLUE':'#9cc9ee',VIOLATE:'#7c4dbe',VIOLET:'#7c4dbe',PURPLE:'#6b3fa0',GREY:'#8e8e93',GRAY:'#8e8e93','PARISIAN BLUE':'#4f7cac',GREEN:'#3a7d44',OLIVE:'#6b7b3a',PEACH:'#ffc4a3',BLACK:'#111111',WHITE:'#ffffff',RED:'#c92a2a',MAROON:'#7a1f2b',YELLOW:'#f5d000',BROWN:'#6f4e37',BEIGE:'#d9c6a5',CREAM:'#f5ecd2',NAVY:'#1b2550','NAVY BLUE':'#1b2550',BLUE:'#2f6fd0','SKY BLUE':'#7ec8e3',ORANGE:'#e25822',INDIGO:'#2b2070',CORAL:'#f49c8a',ORCHID:'#e6a0d2',LAVENDER:'#d5c9e0',TAUPE:'#b7ab98',TANGERINE:'#f08a5d','LEAF GREEN':'#56813f',AQUA:'#6cc4d8',TURQUOISE:'#1ea6dc','LIGHT PURPLE':'#8d6ae0','HOT PINK':'#ee36b4','LIME GREEN':'#5ccf3c',MAGENTA:'#c1277c',NUDE:'#c2a18a','DARK OLIVE':'#3c4a24',CHOCOLATE:'#4b2e20','CORNFLOWER BLUE':'#6fa0e0',CHARCOAL:'#58595c','OCEAN BLUE':'#2588c9',LILAC:'#b6a6c6','ROYAL BLUE':'#4a49c0',MAUVE:'#d696ba','DUSTY PINK':'#df958a','STEEL BLUE':'#5f87ae',EMERALD:'#04795f','DUSTY BLUE':'#7da1c0'};
+  const COL = {TEAL:'#0f8b8d',PINK:'#f4a6c0','DEEP PINK':'#d6336c',KHAKI:'#b8a77a','DEEP BLUE':'#1f3a8a','LIGHT BLUE':'#9cc9ee',VIOLATE:'#7c4dbe',VIOLET:'#7c4dbe',PURPLE:'#6b3fa0',GREY:'#8e8e93',GRAY:'#8e8e93','PARISIAN BLUE':'#4f7cac',GREEN:'#3a7d44',OLIVE:'#6b7b3a',PEACH:'#ffc4a3',BLACK:'#111111',WHITE:'#ffffff',RED:'#c92a2a',MAROON:'#7a1f2b',YELLOW:'#f5d000',BROWN:'#6f4e37',BEIGE:'#d9c6a5',CREAM:'#f5ecd2',NAVY:'#1b2550','NAVY BLUE':'#1b2550',BLUE:'#2f6fd0','SKY BLUE':'#7ec8e3',ORANGE:'#e25822',INDIGO:'#2b2070',CORAL:'#f49c8a',ORCHID:'#e6a0d2',LAVENDER:'#d5c9e0',TAUPE:'#b7ab98',TANGERINE:'#f08a5d','LEAF GREEN':'#56813f',AQUA:'#6cc4d8',TURQUOISE:'#1ea6dc','LIGHT PURPLE':'#8d6ae0','HOT PINK':'#ee36b4','LIME GREEN':'#5ccf3c',MAGENTA:'#c1277c',NUDE:'#c2a18a','DARK OLIVE':'#3c4a24',CHOCOLATE:'#4b2e20','CORNFLOWER BLUE':'#6fa0e0',CHARCOAL:'#58595c','OCEAN BLUE':'#2588c9',LILAC:'#b6a6c6','ROYAL BLUE':'#4a49c0',MAUVE:'#d696ba','DUSTY PINK':'#df958a','STEEL BLUE':'#5f87ae',EMERALD:'#04795f','DUSTY BLUE':'#7da1c0'};
   const cache = {};
   let custom = {}, taxDone = false, tries = 0;
   const ck = c => String(c == null ? '' : c).trim().replace(/\s+/g, ' ').toLowerCase();
@@ -9025,5 +9025,9 @@ window.somiDescSave = function (b) {
   showToast('বিবরণ সেভ হয়েছে', 'success');
 };
 </script>
+<style>
+#pos-color-pills button.somi-sel{background:#fff4e6 !important;color:#1f2a44 !important;border:2px solid #ea7a1a !important;box-shadow:0 0 0 3px rgba(234,122,26,.18)}
+#pos-color-pills .somi-cnt{background:#ea7a1a;color:#fff}
+</style>
 </body>
 </html>
