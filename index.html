@@ -8822,5 +8822,108 @@ window.somiBold = function (b) {
   };
 })();
 </script>
+<script id="somi-pos-visual">
+/* POS: অনলাইন শপের মতো রঙের গোল বিন্দু + প্রতিটা কালারের ছবি */
+(function () {
+  const COL = {PINK:'#f4a6c0','DEEP PINK':'#d6336c',KHAKI:'#b8a77a','DEEP BLUE':'#1f3a8a','LIGHT BLUE':'#9cc9ee',VIOLATE:'#7c4dbe',VIOLET:'#7c4dbe',PURPLE:'#6b3fa0',GREY:'#8e8e93',GRAY:'#8e8e93','PARISIAN BLUE':'#4f7cac',GREEN:'#3a7d44',OLIVE:'#6b7b3a',PEACH:'#ffc4a3',BLACK:'#111111',WHITE:'#ffffff',RED:'#c92a2a',MAROON:'#7a1f2b',YELLOW:'#f5d000',BROWN:'#6f4e37',BEIGE:'#d9c6a5',CREAM:'#f5ecd2',NAVY:'#1b2550','NAVY BLUE':'#1b2550',BLUE:'#2f6fd0','SKY BLUE':'#7ec8e3',ORANGE:'#e25822',INDIGO:'#2b2070',CORAL:'#f49c8a',ORCHID:'#e6a0d2',LAVENDER:'#d5c9e0',TAUPE:'#b7ab98',TANGERINE:'#f08a5d','LEAF GREEN':'#56813f',AQUA:'#6cc4d8',TURQUOISE:'#1ea6dc','LIGHT PURPLE':'#8d6ae0','HOT PINK':'#ee36b4','LIME GREEN':'#5ccf3c',MAGENTA:'#c1277c',NUDE:'#c2a18a','DARK OLIVE':'#3c4a24',CHOCOLATE:'#4b2e20','CORNFLOWER BLUE':'#6fa0e0',CHARCOAL:'#58595c','OCEAN BLUE':'#2588c9',LILAC:'#b6a6c6','ROYAL BLUE':'#4a49c0',MAUVE:'#d696ba','DUSTY PINK':'#df958a','STEEL BLUE':'#5f87ae',EMERALD:'#04795f','DUSTY BLUE':'#7da1c0'};
+  const cache = {};
+  let custom = {}, taxDone = false, tries = 0;
+  const ck = c => String(c == null ? '' : c).trim().replace(/\s+/g, ' ').toLowerCase();
+  const hex = c => { const k = String(c || '').trim().toUpperCase(); const h = custom[k] || COL[k] || ''; return /^#[0-9a-f]{3,8}$/i.test(h) ? h : ''; };
+  const dot = (c, z) => hex(c) ? `<span title="${somiEsc(c)}" style="display:inline-block;flex:none;width:${z}px;height:${z}px;border-radius:50%;border:1px solid #94a3b8;background:${hex(c)}"></span>` : '';
+  const argOf = b => { const m = (b.getAttribute('onclick') || '').match(/decodeURIComponent\('([^']*)'\)/); try { return m ? decodeURIComponent(m[1]) : null; } catch (e) { return null; } };
+  const ivOf = k => { const it = Object.values((appState.shop && appState.shop.items) || {}).find(x => x && x.k === k); return (it && it.iv) || 0; };
+
+  function itemDots() {
+    document.querySelectorAll('#pos-item-pills button').forEach(b => {
+      const k = argOf(b); if (k === null) return;
+      const old = b.querySelector('.pv-dots'); if (old) old.remove();
+      const cols = [...new Set(appState.inventory.filter(i => itemKeyOf(i) === k).map(i => i.color))].filter(hex);
+      if (!cols.length) return;
+      const html = `<span class="pv-dots" style="display:inline-flex;gap:3px;align-items:center;vertical-align:middle;margin-left:6px">${cols.slice(0, 6).map(c => dot(c, 12)).join('')}${cols.length > 6 ? '<span style="font-size:10px">+' + (cols.length - 6) + '</span>' : ''}</span>`;
+      const count = [...b.querySelectorAll('span')].find(s => s.textContent.trim().startsWith('('));
+      if (count) count.insertAdjacentHTML('beforebegin', html); else b.insertAdjacentHTML('beforeend', html);
+    });
+  }
+
+  function load(k) {
+    const api = window.__onl, iv = ivOf(k);
+    if (!iv || !api || !api.ready()) return null;
+    if (cache[k] && cache[k].iv === iv) return cache[k];
+    const e = cache[k] = { iv, map: null };
+    const db = api.db();
+    (async () => {
+      const d = await db.doc('pfull/' + pidFor(k)).get();
+      const x = d.exists ? d.data() : {};
+      let imgs = (x.imgs || []).slice();
+      for (let i = 1; i < (x.n || 1); i++) { const p = await db.doc('pfull/' + pidFor(k) + 'x' + i).get(); if (p.exists) imgs = imgs.concat(p.data().imgs || []); }
+      const map = {};
+      (x.cols || []).forEach((c, i) => { if (c && imgs[i] && !map[ck(c)]) map[ck(c)] = imgs[i]; });
+      e.map = map;
+      if (selectedPOSItem === k) colorPics(k);
+    })().catch(err => { delete cache[k]; console.warn('POS photo', err); });
+    return e;
+  }
+  const pidFor = k => { const s = (appState.shop && appState.shop.items) || {}; return Object.keys(s).find(p => s[p] && s[p].k === k); };
+
+  function zoom(src, label) {
+    const o = document.createElement('div');
+    o.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,.88);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px;cursor:zoom-out';
+    o.innerHTML = `<img alt="" style="max-width:100%;max-height:85vh;border-radius:12px;background:#fff"><b style="color:#fff"></b>`;
+    o.querySelector('img').src = src; o.querySelector('b').textContent = label;
+    o.onclick = () => o.remove(); document.body.appendChild(o);
+  }
+
+  function colorPics(k) {
+    const wrap = document.getElementById('pos-color-pills'); if (!wrap) return;
+    const old = document.getElementById('pv-preview'); if (old) old.remove();
+    const entry = load(k), map = entry && entry.map;
+    let missing = 0;
+    wrap.querySelectorAll('button').forEach(b => {
+      const c = argOf(b); if (c === null) return;
+      b.querySelectorAll('.pv').forEach(n => n.remove());
+      const src = map && map[ck(c)];
+      let html = '';
+      if (src) html = `<img class="pv" alt="" style="width:48px;height:48px;object-fit:cover;border-radius:8px;background:#fff">`;
+      else if (!hex(c) && (map || !ivOf(k))) { missing++; html = '<span class="pv" style="width:48px;height:48px;border:1px dashed #94a3b8;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;font-size:9px">ছবি নেই</span>'; }
+      b.insertAdjacentHTML('afterbegin', html + (hex(c) ? '<span class="pv">' + dot(c, 16) + '</span>' : ''));
+      if (src) b.querySelector('img.pv').src = src;
+    });
+    const sel = map && map[ck(selectedPOSColor)];
+    if (!sel && !missing) return;
+    const box = document.createElement('div');
+    box.id = 'pv-preview'; box.className = 'flex items-center gap-3 mt-3';
+    if (sel) {
+      box.innerHTML = '<img alt="" title="বড় করে দেখুন" style="width:140px;height:140px;object-fit:contain;border-radius:12px;border:1px solid #e2e8f0;background:#fff;cursor:zoom-in"><span class="text-xs font-bold text-slate-600"></span>';
+      const im = box.querySelector('img'); im.src = sel; im.onclick = () => zoom(sel, selectedPOSColor);
+      box.querySelector('span').textContent = selectedPOSColor + ' (ছবিতে চাপলে বড় হবে)';
+    }
+    if (missing && window.__onl) {
+      const t = document.createElement('button');
+      t.type = 'button'; t.className = 'px-3 py-2 rounded-lg border border-amber-300 bg-amber-50 text-amber-800 text-xs font-bold';
+      t.textContent = '🖼 ছবিতে কালারের নাম বসান';
+      t.onclick = () => window.__onl.manage(k);
+      box.appendChild(t);
+    }
+    wrap.after(box);
+  }
+
+  function paint() {
+    try { itemDots(); if (selectedPOSItem) colorPics(selectedPOSItem); } catch (e) { console.error(e); }
+  }
+  function boot() {
+    const api = window.__onl;
+    if (api && api.ready()) {
+      paint();
+      if (!taxDone) { taxDone = true; api.db().doc('catalog/tax').get().then(d => { custom = (d.exists && d.data().col) || {}; paint(); }).catch(() => { taxDone = false; }); }
+    } else if (tries++ < 60) setTimeout(boot, 1000);
+  }
+  const colorsFn = renderPOSColorsForItem;
+  renderPOSColorsForItem = function (k) { const r = colorsFn.apply(this, arguments); try { colorPics(k); } catch (e) { console.error(e); } return r; };
+  const selFn = renderPOSSelector;
+  renderPOSSelector = function () { const r = selFn.apply(this, arguments); paint(); return r; };
+  paint(); boot();
+})();
+</script>
 </body>
 </html>
