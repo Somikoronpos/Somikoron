@@ -2004,7 +2004,7 @@ if (fileEl) fileEl.value = '';
                 const pdEl = document.getElementById('purchase-date');
                 const pd = (pdEl && pdEl.value) || new Date().toISOString().slice(0, 10);
                 appState.purchases = appState.purchases || [];
-                appState.purchases.unshift({ id: 'pu' + Date.now(), date: pd, name: itemName, brand: brand, pcs: totalPcs, buyPrice: buyPrice, total: Math.round(buyPrice * totalPcs * 100) / 100, landedCost: landedCost });
+                appState.purchases.unshift({ id: 'pu' + Date.now() + Math.random().toString(36).slice(2, 6), date: pd, name: itemName, brand: brand, pcs: totalPcs, buyPrice: buyPrice, total: Math.round(buyPrice * totalPcs * 100) / 100, landedCost: landedCost });
                 appState.inventory.forEach(inv => { if (!inv.purchaseDate && inv.landedCost === landedCost && inv.name.toLowerCase() === itemName.toLowerCase()) inv.purchaseDate = pd; });
             }
             saveState();
@@ -4819,7 +4819,7 @@ saveFullPurchaseBatch = function () {
     const r = _sp.apply(this, arguments);
     if ((appState.purchases || []).length > n0) {
         const p = appState.purchases[0];
-        U().push({ id: 'fu' + Date.now(), date: p.date, cat: 'পণ্য ক্রয়', amount: Math.round(((Number(p.total) || 0) + tr) * 100) / 100, note: p.name + ' (' + p.pcs + ' পিস)', ref: p.id, auto: true });
+        U().push({ id: 'fu' + Date.now() + Math.random().toString(36).slice(2, 6), date: p.date, cat: 'পণ্য ক্রয়', amount: Math.round(((Number(p.total) || 0) + tr) * 100) / 100, note: p.name + ' (' + p.pcs + ' পিস)', ref: p.id, auto: true });
         saveState(); const b = balance(); try { renderDashboard(); } catch (e) {}
         toast(b.usable < 0 ? 'সাবধান: ফান্ড ব্যালেন্স ঋণাত্মক — ' + M(b.usable) : 'ফান্ড থেকে ' + M(U()[U().length - 1].amount) + ' কাটা হলো — ব্যবহারযোগ্য ব্যালেন্স এখন ' + M(b.usable), b.usable < 0 ? 'warning' : 'info');
     }
@@ -7868,6 +7868,8 @@ window.somiTaxAdd = (name, brand) => {
   };
   draw();
   window.somiTaxSel = () => ({d: taxSel.d, c: taxSel.c});
+  window.somiTaxGet = () => Object.assign({}, taxSel);
+  window.somiTaxSet = o => Object.assign(taxSel, o);
 const sbox = document.createElement('div'); tbox.appendChild(sbox);
 const drawSty = () => {
   if (!taxSel.d || !taxSel.c) { taxSel.s = ''; sbox.innerHTML = ''; return; }
@@ -8923,6 +8925,70 @@ window.somiBold = function (b) {
   const selFn = renderPOSSelector;
   renderPOSSelector = function () { const r = selFn.apply(this, arguments); paint(); return r; };
   paint(); boot();
+})();
+</script>
+<script>
+/* এক লটে অনেক পণ্য: গাড়ি ভাড়া ও অন্যান্য খরচ সব পিসে ভাগ হয় */
+(function () {
+  const $ = id => document.getElementById(id), num = id => Number($(id).value) || 0;
+  const h = s => String(s || '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const COST = ['cost-transport', 'cost-utility', 'cost-other'];
+  let lot = [];
+  const saveBtn = document.querySelector('[onclick="saveFullPurchaseBatch()"]'); if (!saveBtn) return;
+  const box = document.createElement('div'); box.className = 'space-y-2';
+  box.innerHTML = '<button type="button" class="w-full border-2 border-amber-400 text-amber-300 font-bold py-2 rounded-xl text-sm">➕ এই পণ্য লটে রেখে পরের পণ্য</button><div class="text-xs text-slate-200 space-y-1"></div>';
+  saveBtn.before(box);
+  const [addBtn, listEl] = box.children;
+  const pieces = b => b.reduce((a, x) => a + x.sizes.reduce((n, s) => n + (Number(s.qty) || 0), 0), 0);
+  function current() {
+    const it = {name: $('purchase-item-name').value.trim(), brand: $('purchase-brand').value.trim(), buy: num('cost-buy-price'), sell: num('cost-fixed-sell-price'), tax: window.somiTaxGet ? somiTaxGet() : null, batches: stagedBatches, pcs: getTotalStagedPieces()};
+    const err = !it.name ? 'আইটেমের নাম লিখুন' : !it.pcs ? 'কালার/সাইজ ও পিস যোগ করুন' : (it.buy <= 0 || it.sell <= 0) ? 'ক্রয়মূল্য ও বিক্রয়মূল্য লিখুন' : (it.tax && (!it.tax.d || !it.tax.c)) ? 'ক্যাটাগরি সিলেক্ট করুন' : '';
+    if (err) { showToast(err, 'error'); return null; }
+    return it;
+  }
+  function clearProduct() {
+    stagedBatches = [];
+    ['purchase-item-name', 'purchase-brand', 'cost-buy-price', 'cost-fixed-sell-price'].forEach(id => { $(id).value = ''; });
+    delete $('cost-fixed-sell-price').dataset.manual;
+    if (window.somiTaxReset) somiTaxReset();
+    renderStagedBatches(); recalculatePurchaseCosting();
+  }
+  function draw() {
+    const n = lot.reduce((a, i) => a + i.pcs, 0);
+    listEl.innerHTML = lot.length ? '<p class="font-bold text-amber-300">লটে আছে ' + lot.length + 'টি পণ্য, ' + n + ' পিস</p>' +
+      lot.map((i, k) => '<p>' + h(i.name) + (i.brand ? ' · ' + h(i.brand) : '') + ' · ' + i.pcs + ' পিস · ৳' + i.buy + ' <button type="button" data-k="' + k + '">✕</button></p>').join('') +
+      '<p class="text-slate-400">গাড়ি ভাড়া ওপরের ঘরে পুরো লটের জন্য একবার লিখুন, তারপর সেভ করুন।</p>' : '';
+  }
+  addBtn.onclick = () => { const it = current(); if (!it) return; lot.push(it); clearProduct(); draw(); $('purchase-item-name').focus(); };
+  listEl.onclick = e => { const k = e.target.dataset.k; if (k !== undefined && confirm('লট থেকে এই পণ্য বাদ দেবেন?')) { lot.splice(Number(k), 1); draw(); } };
+  window.addEventListener('beforeunload', e => { if (lot.length) { e.preventDefault(); e.returnValue = ''; } });
+  const save = saveFullPurchaseBatch;
+  saveFullPurchaseBatch = function () {
+    if (!lot.length) return save.apply(this, arguments);
+    if ($('purchase-item-name').value.trim() || stagedBatches.length) { const it = current(); if (!it) return; lot.push(it); }
+    const date = $('purchase-date').value, staff = $('cost-staff-pct').value;
+    const total = lot.reduce((a, i) => a + i.pcs, 0), all = COST.map(num);
+    const left = all.slice(); let pcsLeft = total;
+    /* পিস অনুযায়ী ভাগ; শেষ পণ্যে বাকি পয়সা, যাতে যোগফল মিলে যায় */
+    const queue = lot.map(it => { const share = left.map(v => Math.round(v * it.pcs / pcsLeft * 100) / 100); share.forEach((v, j) => { left[j] -= v; }); pcsLeft -= it.pcs; return {it, share}; });
+    const failed = [];
+    queue.forEach(q => {
+      const it = q.it, n = (appState.purchases || []).length;
+      $('purchase-date').value = date; $('cost-staff-pct').value = staff;
+      $('purchase-item-name').value = it.name; $('purchase-brand').value = it.brand;
+      $('cost-buy-price').value = it.buy; $('cost-fixed-sell-price').value = it.sell;
+      COST.forEach((id, j) => { $(id).value = q.share[j]; });
+      if (it.tax && window.somiTaxSet) somiTaxSet(it.tax);
+      stagedBatches = it.batches;
+      save.apply(this, arguments);
+      if ((appState.purchases || []).length === n) failed.push(q);
+    });
+    lot = failed.map(q => q.it); clearProduct();
+    COST.forEach((id, j) => { $(id).value = failed.reduce((a, q) => a + q.share[j], 0); });
+    $('purchase-date').value = date;
+    draw();
+    if (!lot.length) showToast('পুরো লট সেভ হয়েছে: ' + total + ' পিস', 'success');
+  };
 })();
 </script>
 </body>
