@@ -1760,7 +1760,10 @@ function szRank(x) {
 function ck(c) { return String(c == null ? '' : c).trim().replace(/\s+/g, ' ').toLowerCase(); }
 function szCanon(z) { var u = String(z == null ? '' : z).trim().toUpperCase().replace(/[\s-]+/g, ''), m = u.match(/^(X{2,})([SL])$/); if (m) u = m[1].length + 'X' + m[2]; return u; }
 function szKey(z, m) { return szCanon(z) + '|' + String(m || '').trim().toUpperCase(); }
-function colorsOf(p) { var seen = {}, out = []; p.v.forEach(function (v) { var k = ck(v.c); if (!seen[k]) { seen[k] = 1; out.push(v.c); } }); return out; }
+function colorsOf(p) { var seen = {}, out = []; p.v.forEach(function (v) { var k = ck(v.c); if (!seen[k]) { seen[k] = 1; out.push(v.c); } });
+  /* স্টক শেষ হওয়া ডিজাইন কোড (CHECK-F-1 ইত্যাদি) আর দেখাবে না */
+  var live = out.filter(function (c) { return !/-\d+$/.test(String(c || '')) || p.v.some(function (v) { return ck(v.c) === ck(c) && stockOf(v.i) > 0; }); });
+  return live.length ? live : out; }
 function bySize(a, b) { return szRank(a.s) - szRank(b.s) || szCanon(a.s).localeCompare(szCanon(b.s), undefined, { numeric: true }) || String(a.m || '').localeCompare(String(b.m || ''), undefined, { numeric: true }); }
 function pickDefault() {
   var vs = sel.p.v.filter(function (v) { return ck(v.c) === ck(sel.color); }).sort(bySize);

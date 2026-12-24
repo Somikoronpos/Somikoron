@@ -1784,16 +1784,13 @@ body:not(.somi-dark) .tab-content tbody tr:hover{background:#fffaf2}
         function addColorBatchToStaging() {
             let color = document.getElementById('matrix-color-input').value.trim();
 const fileEl = document.getElementById('batch-photo'), photo = fileEl && fileEl.files[0];
-if (photo && !color) {
-  /* ছবিসহ প্রতিটা ডিজাইনের স্টক আলাদা রাখতে একটা নম্বর */
-  const nm = document.getElementById('purchase-item-name').value.trim().toLowerCase(), br = document.getElementById('purchase-brand').value.trim();
-  if (!nm) { showToast('আগে আইটেমের নাম লিখুন', 'warning'); return; }
-  const used = appState.inventory.filter(v => v.name.toLowerCase() === nm && (v.brand || '') === br).concat(stagedBatches).map(v => v.color);
-  let k = 1; while (used.includes('ডিজাইন ' + k)) k++;
-  color = 'ডিজাইন ' + k;
-}
+    if (photo && !color && !(window.somiAutoOn && somiAutoOn())) { showToast('কালার/ডিজাইনের নাম লিখুন, অথবা "অটো কোড" টিক দিন', 'warning'); return; }
+    if (photo && window.somiAutoOn && somiAutoOn() && (!color || color === window.__autoCode)) {
+      color = somiMakeCode();
+      if (!color) { showToast('ছবির কোড বানাতে আগে উপরে ক্যাটাগরি সিলেক্ট করুন (অথবা কালারের নাম লিখুন)', 'warning'); return; }
+    }
 
-            const selectedSizes = [];
+    const selectedSizes = [];
             appState.customSizes.forEach((sz, idx) => {
                 const chk = document.getElementById(`sz-chk-${idx}`);
                 const qty = parseInt(document.getElementById(`sz-qty-${idx}`).value) || 0;
@@ -2009,7 +2006,8 @@ if (fileEl) fileEl.value = '';
                 appState.purchases.unshift({ id: 'pu' + Date.now() + Math.random().toString(36).slice(2, 6), date: pd, name: itemName, brand: brand, pcs: totalPcs, buyPrice: buyPrice, total: Math.round(buyPrice * totalPcs * 100) / 100, landedCost: landedCost });
                 appState.inventory.forEach(inv => { if (!inv.purchaseDate && inv.landedCost === landedCost && inv.name.toLowerCase() === itemName.toLowerCase()) inv.purchaseDate = pd; });
             }
-            saveState();
+            if (window.somiCodeKeep) somiCodeKeep(stagedBatches.map(b => b.color));
+    saveState();
 
             // Reset Form
             { const pdEl = document.getElementById('purchase-date'); if (pdEl) pdEl.value = new Date().toISOString().slice(0, 10); window.__expToday = null; if (typeof applyAutoPct === 'function') setTimeout(applyAutoPct, 0); }
@@ -9357,6 +9355,83 @@ window.somiDescSave = function (b) {
     w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>4x6 Label</title><style>' + CSS + '</style></head><body>' + list.map(label).join('') + '</body></html>');
     w.document.close(); w.focus(); setTimeout(async () => { try { await w.document.fonts.ready; fit(w.document); } catch (e) { console.error(e); } w.print(); }, 500);
   };
+})();
+</script>
+<script>
+/* ছবির অটো কোড: CHECK-F-1, CHECK-S-1, TOPS-SOLID-1 ... একবার ব্যবহার হওয়া নম্বর আর ফেরত আসে না */
+(function () {
+  const $ = id => document.getElementById(id);
+  const DES = {'চেক': 'CHECK', 'প্রিন্টেড': 'PRINT', 'স্ট্রাইপ': 'STRIPE', 'সলিড': 'SOLID'};
+  const SUBN = {tops: 'TOPS', bottoms: 'BOTTOMS', sleepwear: 'SLEEPWEAR', intimates: 'INTIMATES', lounge: 'LOUNGE', accessories: 'ACCESSORIES'};
+  const RE = /^(.+)-(\d+)$/;
+  const clean = x => String(x || '').trim().replace(/[\s.\/'"\\]+/g, '-').toUpperCase();
+  function prefix() {
+    const t = window.somiTaxGet ? somiTaxGet() : {};
+    if (!t.d || !t.c) return '';
+    const btn = [...document.querySelectorAll('#tax-box [data-c]')].find(b => b.dataset.c === t.c), name = btn ? btn.textContent.trim() : '';
+    const des = t.s ? (DES[t.s] || clean(t.s)) : '';
+    if (t.c === 'shirt' || name.includes('শার্ট')) return (des || 'SHIRT') + (t.h === 'ফুল হাতা' ? '-F' : t.h === 'হাফ হাতা' ? '-S' : '');
+    const sub = SUBN[t.c] || clean(name) || 'ITEM';
+    return des ? sub + '-' + des : sub;
+  }
+  function allColors() {
+    const l = (appState.inventory || []).map(v => v.color);
+    (appState.sales || []).forEach(s => (s.items || []).forEach(x => l.push(x.color)));
+    stagedBatches.forEach(b => l.push(b.color));
+    return l;
+  }
+  window.somiMakeCode = () => {
+    const pre = prefix(); if (!pre) return '';
+    let max = (appState.codeSeq || {})[pre] || 0;
+    allColors().forEach(c => { const m = String(c || '').toUpperCase().match(RE); if (m && m[1] === pre) max = Math.max(max, +m[2]); });
+    return pre + '-' + (max + 1);
+  };
+  window.somiCodeKeep = list => {
+    const seq = (appState.codeSeq = appState.codeSeq || {});
+    list.forEach(c => { const m = String(c || '').toUpperCase().match(RE); if (m) seq[m[1]] = Math.max(seq[m[1]] || 0, +m[2]); });
+  };
+  const box = $('matrix-color-input'), file = $('batch-photo');
+  if (box && file) {
+    const lab = document.createElement('label');
+    lab.style.cssText = 'display:flex;align-items:center;gap:8px;margin:6px 0;font-size:13px;font-weight:700;color:#3730a3;cursor:pointer';
+    lab.innerHTML = '<input type="checkbox" id="auto-code-chk" style="width:18px;height:18px"> অটো কোড (টিক থাকলে কোড নিজে বসবে)';
+    file.insertAdjacentElement('afterend', lab);
+    const chk = lab.firstElementChild;
+    try { chk.checked = localStorage.getItem('somiAutoCode') !== '0'; } catch (e) { chk.checked = true; }
+    window.somiAutoOn = () => chk.checked;
+    chk.addEventListener('change', () => {
+      try { localStorage.setItem('somiAutoCode', chk.checked ? '1' : '0'); } catch (e) {}
+      if (chk.checked) fill();
+      else if (box.value === window.__autoCode) { box.value = ''; box.dispatchEvent(new Event('input', {bubbles: true})); }
+    });
+    const fill = () => {
+      if (!chk.checked || !file.files[0] || (box.value.trim() && box.value !== window.__autoCode)) return;
+      const c = somiMakeCode();
+      if (!c) { showToast('আগে উপরে ক্যাটাগরি সিলেক্ট করুন', 'warning'); return; }
+      if (box.value === c) return;
+      box.value = window.__autoCode = c; box.dispatchEvent(new Event('input', {bubbles: true}));
+    };
+    ['click', 'focus'].forEach(e => box.addEventListener(e, fill));
+    file.addEventListener('change', fill);
+    const tb = $('tax-box'); if (tb) tb.addEventListener('click', () => setTimeout(() => { if (box.value && box.value === window.__autoCode) fill(); }, 50));
+  }
+  const esc = x => String(x == null ? '' : x).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+  const tb = $('tax-box'); if (!tb) return;
+  const rec = document.createElement('details');
+  rec.className = 'rounded-xl border border-indigo-200 bg-white p-3 my-2';
+  rec.innerHTML = '<summary class="text-sm font-bold text-slate-800 cursor-pointer">📊 ডিজাইন কোড রেকর্ড (স্টক ও বিক্রি)</summary><div style="max-height:360px;overflow:auto"></div>';
+  tb.insertAdjacentElement('afterend', rec);
+  rec.addEventListener('toggle', () => {
+    if (!rec.open) return;
+    const M = {}, get = (c, n) => { const code = String(c || '').toUpperCase(), m = code.match(RE); if (!m) return null; return M[code] = M[code] || {code, pre: m[1], no: +m[2], name: n || '', stock: 0, sold: 0}; };
+    (appState.inventory || []).forEach(v => { const r = get(v.color, v.name); if (r) r.stock += Number(v.qty) || 0; });
+    (appState.sales || []).forEach(s => { if (/cancel|বাতিল/i.test(s.orderStatus || '')) return; (s.items || []).forEach(x => { const r = get(x.color, x.name); if (r) r.sold += (Number(x.qty) || 0) - (Number(x.returnedQty) || 0); }); });
+    const G = {}; Object.values(M).forEach(r => (G[r.pre] = G[r.pre] || []).push(r));
+    rec.lastElementChild.innerHTML = Object.keys(G).sort().map(k => {
+      const l = G[k].sort((a, b) => a.no - b.no), sum = f => l.reduce((a, r) => a + r[f], 0);
+      return `<p class="text-xs font-bold text-indigo-800 mt-3">${esc(k)} — কোড ${l.length}টি · বিক্রি ${sum('sold')} পিস · স্টকে ${sum('stock')} পিস</p><table class="w-full text-xs text-slate-700"><tr class="text-left"><th>কোড</th><th>আইটেম</th><th>বিক্রি</th><th>স্টক</th></tr>${l.map(r => `<tr class="border-t"><td class="font-bold">${esc(r.code)}</td><td>${esc(r.name)}</td><td>${r.sold}</td><td>${r.stock > 0 ? r.stock : '<b class="text-rose-600">স্টক শেষ</b>'}</td></tr>`).join('')}</table>`;
+    }).join('') || '<p class="text-xs text-slate-500 mt-2">এখনো কোনো কোড নেই।</p>';
+  });
 })();
 </script>
 </body>
