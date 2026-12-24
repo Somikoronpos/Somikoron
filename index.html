@@ -387,7 +387,7 @@ body:not(.somi-dark) .tab-content tbody tr:hover{background:#fffaf2}
                                 <i class="fa-solid fa-users text-indigo-600"></i>
                                 <span>পার্টনারদের ইনভেস্টমেন্ট, ব্যক্তিগত তথ্য ও লভ্যাংশ</span>
                             </h2>
-                            <p class="text-xs text-slate-500">ওনারদের তথ্য অ্যাডমিন প্যানেল → মেম্বার লিস্ট থেকে যোগ/এডিট হয়। এখানে তথ্য ফিক্সড — ইনভেস্টমেন্ট শুধু নিচের ফান্ড খাতা থেকে যোগ হবে</p>
+                            <p class="text-xs text-slate-500">ওনারদের তথ্য অ্যাডমিন প্যানেল → মেম্বার লিস্ট থেকে যোগ/এডিট হয়। এখানে তথ্য ফিক্সড — ইনভেস্টমেন্ট শুধু উপরের ফান্ড খাতা থেকে যোগ হবে</p>
                         </div>
                         <div class="flex items-center gap-2">
                             
@@ -5235,7 +5235,7 @@ const SUBS = {
     daily: [['cash', 'দৈনিক ক্যাশ মিলান'], ['period', 'মাসিক/বার্ষিক হিসাব'], ['people', 'কে কত বিক্রি করেছে'], ['closed', 'Closed হিসাব']]
 };
 const RES = {
-    dashboard: (c, t) => t.includes('বর্তমান স্টক মূল্য') ? 'kpi' : (c.id === 'fund-card' ? 'fund' : c.id === 'fb-card' ? 'balance' : c.id === 'rp-card' ? 'report' : (t.includes('প্রফিট বণ্টন সেটিংস') || t.startsWith('পার্টনারদের')) ? 'partners' : null),
+    dashboard: (c, t) => t.includes('বর্তমান স্টক মূল্য') ? 'kpi' : ((c.id === 'fund-card' || c.id === 'wd-card') ? 'fund' : c.id === 'fb-card' ? 'balance' : c.id === 'rp-card' ? 'report' : (t.includes('প্রফিট বণ্টন সেটিংস') || t.startsWith('পার্টনারদের')) ? 'partners' : null),
     inventory: (c, t) => t.includes('নতুন প্রোডাক্ট ক্রয়') ? 'purchase' : t.includes('বর্তমান স্টক তালিকা') ? 'stock' : null,
     history: (c, t) => t.includes('বিজনেস রিপোর্ট ডাউনলোড') ? 'export' : c.id === 'pdf-report-area' ? 'orders' : null,
     daily: (c, t) => (/তারিখ:/.test(t) || t.includes('ক্যাশ মিলান')) ? 'cash' : t.includes('কে কত বিক্রি') ? 'people' : t.includes('Closed') ? 'closed' : (t.includes('মাসিক হিসাব') || t.includes('বার্ষিক হিসাব')) ? 'period' : null
@@ -8838,7 +8838,7 @@ window.somiBold = function (b) {
     if (!c) { c = document.createElement('div'); c.id = 'pb-card'; c.className = 'bg-white rounded-2xl border border-slate-200 p-4 space-y-3'; after.after(c); }
     c.style.display = admin() ? '' : 'none';
     window.pbCanDel = admin;
-    const wd = el('wd-box'); if (wd && c.nextElementSibling !== wd) wd.before(c);
+    const slot = el('pb-slot') || el('wd-box'); if (slot && c.nextElementSibling !== slot) slot.before(c);
     if (c.contains(document.activeElement)) return;
     const L = (appState.payBy || []).slice().sort((a, b) => (b.date + b.id).localeCompare(a.date + a.id));
     const sums = {}; L.forEach(e => { const s = sums[e.name] = sums[e.name] || {}; s[e.cat] = (s[e.cat] || 0) + e.amount; });
@@ -9499,6 +9499,28 @@ window.somiDescSave = function (b) {
       return `<p class="text-xs font-bold text-indigo-800 mt-3">${esc(k)} — কোড ${l.length}টি · বিক্রি ${sum('sold')} পিস · স্টকে ${sum('stock')} পিস</p><table class="w-full text-xs text-slate-700"><tr class="text-left"><th>কোড</th><th>আইটেম</th><th>বিক্রি</th><th>স্টক</th></tr>${l.map(r => `<tr class="border-t"><td class="font-bold">${esc(r.code)}</td><td>${esc(r.name)}</td><td>${r.sold}</td><td>${r.stock > 0 ? r.stock : '<b class="text-rose-600">স্টক শেষ</b>'}</td></tr>`).join('')}</table>`;
     }).join('') || '<p class="text-xs text-slate-500 mt-2">এখনো কোনো কোড নেই।</p>';
   });
+})();
+</script>
+<script>
+/* ড্যাশবোর্ডের ক্রম: মাসিক স্টেটমেন্ট → ফান্ড খাতা → পার্টনার তথ্য → টাকা উত্তোলন → প্রফিট রিপোর্ট */
+(function () {
+  const tab = document.getElementById('tab-dashboard'); if (!tab) return;
+  const $ = id => document.getElementById(id);
+  function arrange() {
+    const fund = $('fund-card'), wd = $('wd-box');
+    if (fund && wd && fund.contains(wd)) {
+      const slot = document.createElement('div'); slot.id = 'pb-slot'; wd.before(slot);
+      const card = document.createElement('div'); card.id = 'wd-card';
+      card.className = 'bg-white rounded-2xl border border-slate-200/80 shadow-sm p-3 mt-6';
+      wd.classList.remove('border-t'); card.appendChild(wd); tab.appendChild(card);
+    }
+    const partners = [...tab.children].find(c => !c.id.startsWith('somi') && (c.textContent || '').includes('পার্টনারদের ইনভেস্টমেন্ট, ব্যক্তিগত তথ্য'));
+    const list = [$('somi-stmt-box'), fund, partners, $('wd-card'), $('rp-card')].filter(c => c && c.parentElement === tab);
+    if (partners) partners.classList.add('mt-6');
+    for (let i = 1; i < list.length; i++) if (list[i - 1].nextElementSibling !== list[i]) list[i - 1].after(list[i]);
+  }
+  new MutationObserver(arrange).observe(tab, {childList: true});
+  arrange(); window.addEventListener('load', arrange);
 })();
 </script>
 </body>
