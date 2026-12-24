@@ -2531,28 +2531,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') { navigator.
 boot();
 })();
 </script>
-<script id="somi-eqchip">
-/* সমীকরণ-দাম: প্রতিটা ছাড়ের কার্ডে "আগের দাম − সাশ্রয় = এখনকার দাম" */
-(function () {
-  var BN = '০১২৩৪৫৬৭৮৯';
-  function en(s) { return String(s).replace(/[০-৯]/g, function (d) { return BN.indexOf(d); }); }
-  function num(t) { var m = en(t).replace(/,/g, '').match(/\d+(\.\d+)?/); return m ? Number(m[0]) : NaN; }
-  function fmt(n, b) { var x = Math.round(n).toLocaleString('en-IN'); return '৳' + (b ? x.replace(/\d/g, function (d) { return BN[d]; }) : x); }
-  function deco() {
-    try {
-      document.querySelectorAll('.card .cp').forEach(function (cp) {
-        if (cp.dataset.eq) return; var w = cp.querySelector('.was'); if (!w) return; cp.dataset.eq = '1';
-        var cur = num(cp.firstChild ? cp.firstChild.textContent : ''), was = num(w.textContent); if (!(cur > 0 && was > cur)) return;
-        var b = /[০-৯]/.test(cp.textContent), d = document.createElement('div'); d.className = 'eqchip';
-        d.innerHTML = '<span>' + fmt(was, b) + '</span><i>−</i><span>' + fmt(was - cur, b) + '</span><i>=</i><b>' + fmt(cur, b) + '</b>';
-        cp.parentNode.insertBefore(d, cp.nextSibling);
-      });
-    } catch (e) {}
-  }
-  var t; new MutationObserver(function () { clearTimeout(t); t = setTimeout(deco, 150); }).observe(document.body, { childList: true, subtree: true });
-  setTimeout(deco, 300);
-})();
-</script>
+
 <style id="somi-pill">
 header .hdr-act .hbtn:not(.cartb),header .hmb,[onclick="wlTog()"],#sortsel{background:#fff !important;color:#1e293b !important;border:2px solid var(--bc,#4f46e5) !important;border-radius:999px !important;box-shadow:0 2px 0 var(--bc,#4f46e5)}
 header [data-act="track"]{--bc:#0d9488}header #walbtn{--bc:#d97706}header #accbtn{--bc:#7c3aed}header .hmb{--bc:#1e293b}[onclick="wlTog()"]{--bc:#e11d48}
