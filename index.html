@@ -3558,7 +3558,7 @@ function social(){
   const dayKey=t=>{const d=new Date(t);return d.getFullYear()+'-'+d.getMonth()+'-'+d.getDate()};
   const dayLabel=t=>{const n=Date.now();if(dayKey(t)===dayKey(n))return 'আজ';if(dayKey(t)===dayKey(n-864e5))return 'গতকাল';return new Date(t).toLocaleDateString('bn-BD',{weekday:'long',day:'numeric',month:'long',year:'numeric'})};
   const withDays=(msgs,fn)=>{let last='';return msgs.map(m=>{const k=dayKey(m.t);let h='';if(k!==last){last=k;h=`<div class="text-center my-2"><span class="inline-block bg-slate-200 text-slate-600 text-[10px] font-bold px-3 py-0.5 rounded-full">${E(dayLabel(m.t))}</span></div>`}return h+fn(m)}).join('')};
-  const d=document.createElement('div');d.className='fixed right-4 z-50';d.style.cssText='bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:2147483000';
+  const d=document.createElement('div');d.className='fixed right-4 z-50';d.id='chat-fab';d.style.cssText='bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:2147483000';
   d.innerHTML=`<div id="ch-box" class="hidden w-80 max-w-[92vw] bg-white rounded-2xl border shadow-2xl mb-2 overflow-hidden flex flex-col" style="height:27rem"><div id="ch-head" class="px-3 py-2 bg-indigo-600 text-white text-xs font-bold flex items-center gap-2"></div><div id="ch-sub" class="p-2 border-b"><input id="ch-q" oninput="chQ(this.value)" placeholder="🔎 নাম দিয়ে খুঁজুন" class="w-full border rounded-lg px-2 py-1 text-xs"></div><div id="ch-body" class="flex-1 overflow-y-auto p-2 text-xs"></div><div id="ch-foot" class="hidden flex border-t"><input id="ch-in" oninput="chTyping()" maxlength="500" class="flex-1 px-2 py-2 text-xs outline-none" placeholder="মেসেজ লিখুন..." onkeydown="if(event.key==='Enter')chSend()"><button onclick="chSend()" class="px-3 text-indigo-600 font-bold text-xs">পাঠান</button></div></div><button onclick="chToggle()" id="ch-btn" class="ml-auto block bg-indigo-600 text-white rounded-full px-4 py-2 text-xs font-bold shadow-lg relative">💬 চ্যাট</button>`;
   document.body.appendChild(d);
   const $c=id=>document.getElementById(id);
@@ -9516,7 +9516,7 @@ window.somiDescSave = function (b) {
     }
     const partners = [...tab.children].find(c => !c.id.startsWith('somi') && (c.textContent || '').includes('পার্টনারদের ইনভেস্টমেন্ট, ব্যক্তিগত তথ্য'));
     const kpi = [...tab.children].find(c => !c.id.startsWith('somi') && (c.textContent || '').includes('বর্তমান স্টক মূল্য'));
-    const list = [kpi, $('somi-insights-box'), fund, $('fb-card'), $('somi-stmt-box'), partners, $('wd-card'), $('rp-card')].filter(c => c && c.parentElement === tab);
+    const list = [kpi, $('db-tabs'), $('somi-insights-box'), fund, $('fb-card'), $('somi-stmt-box'), partners, $('wd-card'), $('rp-card')].filter(c => c && c.parentElement === tab);
     if (kpi && tab.firstElementChild !== kpi) tab.prepend(kpi);
     ['somi-insights-box', 'fb-card', 'somi-stmt-box'].forEach(id => { if ($(id)) $(id).classList.add('mt-6'); });
     if (partners) partners.classList.add('mt-6');
@@ -9524,6 +9524,86 @@ window.somiDescSave = function (b) {
   }
   new MutationObserver(arrange).observe(tab, {childList: true});
   arrange(); window.addEventListener('load', arrange);
+})();
+</script>
+<style>
+.db-off{display:none !important}
+#db-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:20px}
+#db-tabs button{padding:10px;border-radius:14px;border:1px solid #e2e8f0;background:#fff;color:#1f2a44;font-weight:800;font-size:14px}
+#db-tabs button.on{background:#1f2a44;color:#fff;box-shadow:inset 0 -3px 0 #ea7a1a}
+.db-short tr:nth-child(n+7){display:none}
+.db-btn{display:block;margin:8px 0;padding:7px 14px;border-radius:10px;background:#fff3e4;color:#9a3f08;border:1px solid #f4cf9f;font-weight:800;font-size:12px}
+.db-shut{display:none !important}
+#sm-btn{font-size:0 !important;width:38px;height:38px;padding:0 !important;left:auto !important;right:8px !important;bottom:calc(58px + env(safe-area-inset-bottom,0px)) !important;border-radius:50% !important}
+#sm-btn::after{content:"📊";font-size:17px}
+#chat-fab{right:8px !important}
+#chat-fab>button{font-size:11px !important;padding:7px 10px !important}
+#tab-dashboard{padding-bottom:110px}
+@media (max-width:640px){
+#fund-sum-table table,#fund-sum-table tbody,#fund-sum-table tr,#fund-sum-table td,#somi-stmt-box table,#somi-stmt-box tbody,#somi-stmt-box tr,#somi-stmt-box td{display:block;width:100%}
+#fund-sum-table tr:first-child,#somi-stmt-box thead{display:none}
+#fund-sum-table tr,#somi-stmt-box tbody tr{border:1px solid #e2e8f0;border-radius:12px;padding:6px 10px;margin-bottom:8px}
+#fund-sum-table td,#somi-stmt-box td{display:flex;justify-content:space-between;gap:10px;padding:3px 0;text-align:right}
+#fund-sum-table td[data-l]::before,#somi-stmt-box td[data-l]::before{content:attr(data-l);color:#64748b;font-weight:600;text-align:left}
+}
+</style>
+<script>
+/* ড্যাশবোর্ড: তিন ভাগ, ছোট তালিকা, বাটনে খোলা ফর্ম, মোবাইলে কার্ড */
+(function () {
+  const tab = document.getElementById('tab-dashboard'); if (!tab) return;
+  const $ = id => document.getElementById(id), open = {}, all = {};
+  let cur = 'today'; try { cur = localStorage.getItem('somiDbTab') || 'today'; } catch (e) {}
+  const bar = document.createElement('div'); bar.id = 'db-tabs';
+  [['today', '📋 আজ'], ['fund', '💰 ফান্ড'], ['partner', '👥 পার্টনার']].forEach(([k, t]) => {
+    const b = document.createElement('button'); b.type = 'button'; b.dataset.k = k; b.textContent = t;
+    b.onclick = () => { cur = k; try { localStorage.setItem('somiDbTab', k); } catch (e) {} apply(); };
+    bar.appendChild(b);
+  });
+  function button(before, id, text, click) {
+    let b = $(id);
+    if (!b) { b = document.createElement('button'); b.type = 'button'; b.id = id; b.className = 'db-btn'; }
+    if (b.nextElementSibling !== before) before.before(b);
+    if (b.textContent !== text) b.textContent = text;
+    b.onclick = click; return b;
+  }
+  function fold(box, key, label) {
+    if (!box) return;
+    const b = button(box, 'db-f-' + key, open[key] ? '✖ ফর্ম বন্ধ করুন' : label, () => { open[key] = !open[key]; apply(); });
+    b.classList.toggle('db-shut', box.style.display === 'none');
+    box.classList.toggle('db-shut', !open[key]);
+  }
+  function shorten(table, key) {
+    if (!table) return;
+    const n = table.querySelectorAll('tr').length - 1, q = table.closest('#fund-card, #fb-card'), searching = q && [...q.querySelectorAll('input')].some(i => /খুঁজুন/.test(i.placeholder) && i.value);
+    table.classList.toggle('db-short', n > 5 && !all[key] && !searching);
+    if (n > 5) button(table, 'db-m-' + key, all[key] ? '▲ কম দেখুন' : '▼ সব দেখুন (' + n + 'টি)', () => { all[key] = !all[key]; apply(); });
+    else if ($('db-m-' + key)) $('db-m-' + key).remove();
+  }
+  function labels(table) {
+    if (!table) return;
+    const rows = [...table.querySelectorAll('tr')], head = rows[0] ? [...rows[0].children].map(c => c.textContent.trim()) : [];
+    rows.slice(1).forEach(r => [...r.children].forEach((td, i) => { if (head[i] && td.colSpan === 1) td.dataset.l = head[i]; }));
+  }
+  function apply() {
+    const kids = [...tab.children], partners = kids.find(c => !c.id.startsWith('somi') && c !== bar && (c.textContent || '').includes('পার্টনারদের ইনভেস্টমেন্ট, ব্যক্তিগত তথ্য'));
+    const G = {today: [$('somi-insights-box')], fund: [$('fund-card'), $('fb-card'), $('wd-card')], partner: [$('somi-stmt-box'), partners, $('rp-card')]};
+    Object.keys(G).forEach(k => G[k].forEach(el => el && el.classList.toggle('db-off', k !== cur)));
+    const first = kids.find(c => c !== bar && (c.textContent || '').includes('বর্তমান স্টক মূল্য') && !c.id.startsWith('somi'));
+    if (first && first.nextElementSibling !== bar) first.after(bar); else if (!first && !bar.parentElement) tab.prepend(bar);
+    [...bar.children].forEach(b => b.classList.toggle('on', b.dataset.k === cur));
+    const date = $('fund-date'), use = $('fu-date');
+    fold(date && date.closest('div'), 'add', '➕ টাকা জমা দিন');
+    fold($('pb-card'), 'pocket', '➕ পকেট থেকে খরচ লিখুন');
+    fold(use && use.closest('div'), 'use', '➕ ফান্ড থেকে খরচ যোগ করুন');
+    shorten(document.querySelector('#fund-log table'), 'log');
+    shorten([...document.querySelectorAll('#fb-card table')].find(t => [...t.querySelectorAll('th')].some(h => h.textContent.trim() === 'খাত')), 'use');
+    labels(document.querySelector('#fund-sum-table table')); labels(document.querySelector('#somi-stmt-box table'));
+  }
+  let wait = 0;
+  const later = () => { if (!wait) wait = setTimeout(() => { wait = 0; apply(); }, 30); };
+  new MutationObserver(later).observe(tab, {childList: true, subtree: true});
+  tab.addEventListener('input', later);
+  apply(); window.addEventListener('load', apply);
 })();
 </script>
 </body>
