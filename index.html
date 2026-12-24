@@ -9245,7 +9245,21 @@ window.somiDescSave = function (b) {
     return r;
   };
 
-  window.lotPayer = (id, v) => { const l = (appState.lots || []).find(x => x.id === id); if (l) { l.payer = v.trim(); saveState(); showToast('সেভ হয়েছে', 'success'); } };
+  window.lotDel = k => {
+      if (!isAdmin()) return;
+      const items = (appState.purchases || []).filter(p => (p.lotId || 'd' + p.date) === k); if (!items.length) return;
+      const ids = new Set(items.map(p => p.id)), money = (appState.fundUse || []).filter(e => e.auto && ids.has(e.ref)), back = Math.round(money.reduce((a, e) => a + (Number(e.amount) || 0), 0) * 100) / 100;
+      if (!confirm('এই লট ইতিহাস থেকে মুছবেন? (' + items.length + 'টি পণ্য, ' + items.reduce((a, p) => a + (Number(p.pcs) || 0), 0) + ' পিস)\n\nস্টকের পিস বদলাবে না।\n' + (back ? '⚠ ফান্ডে ৳' + back + ' ফেরত যোগ হবে।' : 'ফান্ডের টাকা বদলাবে না।'))) return;
+      appState.purchases = appState.purchases.filter(p => !ids.has(p.id));
+      appState.fundUse = (appState.fundUse || []).filter(e => !(e.auto && ids.has(e.ref)));
+      appState.lots = (appState.lots || []).filter(l => l.id !== k);
+      saveState(); render(); try { renderDashboard(); } catch (e) {}
+    };
+    window.lotRowDel = id => {
+      if (!isAdmin() || !confirm('ডুপ্লিকেট ক্রয় এন্ট্রিটা মুছবেন?\nস্টক ও ফান্ডের টাকা বদলাবে না।')) return;
+      appState.purchases = appState.purchases.filter(p => p.id !== id); saveState(); render();
+    };
+    window.lotPayer = (id, v) => { const l = (appState.lots || []).find(x => x.id === id); if (l) { l.payer = v.trim(); saveState(); showToast('সেভ হয়েছে', 'success'); } };
 
   let shown = 30, lastHtml = '';
   window.lotMore = () => { shown += 30; render(); };
@@ -9267,9 +9281,9 @@ window.somiDescSave = function (b) {
         const pcs = items.reduce((a, p) => a + (Number(p.pcs) || 0), 0), goods = items.reduce((a, p) => a + (Number(p.total) || 0), 0);
         const car = items.reduce((a, p) => a + (fund[p.id] != null ? Math.max(0, fund[p.id] - (Number(p.total) || 0)) : 0), 0);
         const d = String(items[0].date || '').split('-').reverse().join('/');
-        return '<div class="rounded-xl border border-slate-200 p-3 text-xs text-slate-700 space-y-2"><div class="flex flex-wrap justify-between gap-2"><b class="text-sm">' + h(d) + (l ? '' : ' <span class="font-normal text-[11px] text-slate-500">(আগের এন্ট্রি, দিন হিসেবে)</span>') + '</b><b>' + items.length + 'টি পণ্য · ' + pcs + ' পিস</b></div>' +
+        return '<div class="rounded-xl border border-slate-200 p-3 text-xs text-slate-700 space-y-2"><div class="flex flex-wrap justify-between gap-2"><b class="text-sm">' + h(d) + (l ? '' : ' <span class="font-normal text-[11px] text-slate-500">(আগের এন্ট্রি, দিন হিসেবে)</span>') + '</b><b>' + items.length + 'টি পণ্য · ' + pcs + ' পিস</b><button type="button" onclick="lotDel(\'' + h(k) + '\')" class="rounded-lg bg-rose-100 text-rose-700 font-bold px-2 py-1">🗑 মুছুন</button></div>' +
           '<div class="overflow-x-auto"><table class="w-full"><tr class="bg-slate-50 font-bold"><th class="p-1.5 text-left">পণ্য</th><th class="p-1.5 text-right">পিস</th><th class="p-1.5 text-right">ক্রয়মূল্য</th><th class="p-1.5 text-right">মোট</th></tr>' +
-          items.map(p => '<tr class="border-t"><td class="p-1.5">' + h(p.name) + (p.brand ? ' · ' + h(p.brand) : '') + '</td><td class="p-1.5 text-right">' + h(p.pcs) + '</td><td class="p-1.5 text-right">' + tk(p.buyPrice) + '</td><td class="p-1.5 text-right">' + tk(p.total) + '</td></tr>').join('') + '</table></div>' +
+          items.map(p => '<tr class="border-t"><td class="p-1.5">' + h(p.name) + (p.brand ? ' · ' + h(p.brand) : '') + (fund[p.id] == null && items.some(q => q !== p && fund[q.id] != null && q.name === p.name && q.brand === p.brand && q.pcs === p.pcs && q.total === p.total) ? ' <button type="button" onclick="lotRowDel(\'' + h(p.id) + '\')" class="rounded bg-rose-100 text-rose-700 font-bold px-2 py-0.5">ডুপ্লিকেট 🗑 মুছুন</button>' : '') + '</td><td class="p-1.5 text-right">' + h(p.pcs) + '</td><td class="p-1.5 text-right">' + tk(p.buyPrice) + '</td><td class="p-1.5 text-right">' + tk(p.total) + '</td></tr>').join('') + '</table></div>' +
           '<p>পণ্যের দাম: <b>' + tk(goods) + '</b> · গাড়ি ভাড়া: <b>' + tk(car) + '</b>' + (l && l.utility ? ' · ইউটিলিটি: <b>' + tk(l.utility) + '</b>' : '') + (l && l.other ? ' · অন্যান্য: <b>' + tk(l.other) + '</b>' : '') + '</p>' +
           (l ? '<label class="flex flex-wrap items-center gap-2">কে টাকা দিল: <input value="' + h(l.payer) + '" list="payer-list" onchange="lotPayer(\'' + h(l.id) + '\', this.value)" class="border border-slate-300 rounded-lg px-2 py-1" placeholder="লিখুন"></label>' + (l.by ? '<p class="text-slate-500">এন্ট্রি করেছেন: ' + h(l.by) + '</p>' : '') : '') + '</div>';
       }).join('') + (keys.length > shown ? '<button onclick="lotMore()" class="w-full border border-slate-300 rounded-lg py-2 text-xs font-bold">আরও দেখুন</button>' : '') : '<p class="text-xs text-slate-500">এখনো কোনো ক্রয় সেভ হয়নি।</p>');
