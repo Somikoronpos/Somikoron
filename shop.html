@@ -679,7 +679,7 @@ window.somiAllHov = function (k) {
 };
 function styOf(d, c) {
   var l = [];
-  P.forEach(function (p) { var x = (TAX.p || {})[p.k] || {}; if (x.d === d && x.c === c && x.s && x.s !== 'ক্যাজুয়াল' && l.indexOf(x.s) < 0 && !(shop().hideOos && pStock(p) <= 0)) l.push(x.s); });
+  P.forEach(function (p) { txAll(p).forEach(function (x) { if (x.d === d && x.c === c && x.s && x.s !== 'ক্যাজুয়াল' && l.indexOf(x.s) < 0) l.push(x.s); }); });
   return l;
 }
 function styLinks(d, c) {
@@ -1152,7 +1152,12 @@ function applyColorImgs() {
   showImgs(uniq(a.length ? a.concat(b) : sel.all));
 }
 var io = ('IntersectionObserver' in window) ? new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { io.unobserve(e.target); hydrate(e.target); } }); }, {rootMargin: '250px'}) : null;
-function hydrate(el) { thumb(el.dataset.pid, +el.dataset.iv).then(function (t) { if (t) el.innerHTML = '<img alt="" src="' + t + '">'; }); }
+function hydrate(el) {
+  var p = el.dataset.f && P.filter(function (x) { return x.k === el.dataset.pid; })[0];
+  if (p) { var want = colorsOf(p).filter(function (c) { return colMatch(p, c); }).map(ck); fulls(p.k, +el.dataset.iv).then(function (im) { var cols = im.cols || []; for (var i = 0; i < im.length; i++) if (cols[i] && want.indexOf(ck(cols[i])) >= 0) { el.innerHTML = '<img alt="" src="' + im[i] + '">'; return; } plain(el); }); return; }
+  plain(el);
+}
+function plain(el) { thumb(el.dataset.pid, +el.dataset.iv).then(function (t) { if (t) el.innerHTML = '<img alt="" src="' + t + '">'; }); }
 function lazy(root) { root.querySelectorAll('.ph[data-iv]').forEach(function (el) { if (+el.dataset.iv) { if (io) io.observe(el); else hydrate(el); } }); }
 
 /* ---------- catalog loading ---------- */
@@ -1349,11 +1354,22 @@ function boot() {
 /* ---------- home ---------- */
 function cats() { var s = {}; P.forEach(function (p) { if (p.c) s[p.c] = 1; }); return Object.keys(s); }
 var TAX = {}, CIMG = {}, dep = '', sub = '', sty = '', brf = '', menuOpen = false, styT = '', styH = '';
+/* একই পণ্যের ভেতরে প্রতিটা ডিজাইন কোডের আলাদা ডিজাইন/হাতা: আগে কোড (CHECK-F-1), তারপর সেভ করা তথ্য, শেষে পণ্যের তথ্য */
+function txc(p, c) {
+  var base = (TAX.p || {})[p.k] || {}, o = {d: base.d, c: base.c, s: base.s, t: base.t, h: base.h}, own = (base.cd || {})[ck(c)] || {};
+  ['s', 't', 'h'].forEach(function (k) { if (own[k]) o[k] = own[k]; });
+  var m = ck(c).match(/^(check|print|stripe|solid)(?:-(f|s))?-\d+$/);
+  if (m) { o.s = {check: 'চেক', print: 'প্রিন্টেড', stripe: 'স্ট্রাইপ', solid: 'সলিড'}[m[1]]; if (m[2]) o.h = m[2] === 'f' ? 'ফুল হাতা' : 'হাফ হাতা'; }
+  return o;
+}
+function txAll(p) { return p.v.filter(function (v) { return !shop().hideOos || stockOf(v.i) > 0; }).map(function (v) { return txc(p, v.c); }); }
+function filtering() { return !!(sty || styT || styH); }
+function colMatch(p, c) { var x = txc(p, c); return (!sty || x.s === sty) && (!styT || typeOf(x) === styT) && (!styH || x.h === styH); }
 function typeOf(x) { return x.t || (x.s === 'ক্যাজুয়াল' ? 'ক্যাজুয়াল' : ''); }
 function shirtChips() {
   var row = function (k, title, get, cur) {
     var l = [];
-    P.forEach(function (p) { var x = (TAX.p || {})[p.k] || {}, v = get(x); if (x.d === dep && x.c === sub && v && l.indexOf(v) < 0 && !(shop().hideOos && pStock(p) <= 0)) l.push(v); });
+    P.forEach(function (p) { txAll(p).forEach(function (x) { var v = get(x); if (x.d === dep && x.c === sub && v && l.indexOf(v) < 0) l.push(v); }); });
     return l.length ? '<div class="chips" data-noi18n style="padding:6px 0 0;align-items:center"><b style="font-size:13px">' + title + '</b>' + l.map(function (v) { return '<button type="button" class="chip' + (cur === v ? ' on' : '') + '" data-k="' + k + '" data-v="' + esc(v) + '" onclick="somiAttr(this)">' + esc(window.somiTr(v)) + '</button>'; }).join('') + '</div>' : '';
   };
   return row('t', LL('ধরন:', 'Type:'), typeOf, styT) + row('h', LL('হাতা:', 'Sleeve:'), function (x) { return x.h || ''; }, styH);
@@ -1419,7 +1435,7 @@ window.somiBrand = function (el) {
 function styHtml() {
   if (!dep || !sub) return '';
   var l = [];
-  P.forEach(function (p) { var x = (TAX.p || {})[p.k] || {}; if (x.d === dep && x.c === sub && x.s && x.s !== 'ক্যাজুয়াল' && l.indexOf(x.s) < 0 && !(shop().hideOos && pStock(p) <= 0)) l.push(x.s); });
+  P.forEach(function (p) { txAll(p).forEach(function (x) { if (x.d === dep && x.c === sub && x.s && x.s !== 'ক্যাজুয়াল' && l.indexOf(x.s) < 0) l.push(x.s); }); });
   return '<div class="stys" data-noi18n>' + l.map(function (n) {
     var img = CIMG[dep + '_' + sub + '_' + n], name = sub === 'shirt' && n.indexOf('শার্ট') < 0 ? n + ' শার্ট' : n;
     return '<button type="button" class="sty' + (sty === n ? ' on' : '') + '" data-n="' + esc(n) + '" onclick="somiSty(this.dataset.n)">' + (/^data:image\//.test(img || '') ? '<img alt="" src="' + img + '">' : '') + '<span>' + esc(window.somiTr(name)) + '</span></button>';
@@ -1686,9 +1702,7 @@ function visible() {
     if (colF && !p.v.some(function (v) { return v.c === colF && stockOf(v.i) > 0; })) return false;
     if (dep && tx.d !== dep) return false;
     if (sub && tx.c !== sub) return false;
-    if (sty && tx.s !== sty) return false;
-    if (styT && typeOf(tx) !== styT) return false;
-    if (styH && tx.h !== styH) return false;
+    if (filtering() && !p.v.some(function (v) { return colMatch(p, v.c) && (!hide || stockOf(v.i) > 0); })) return false;
     if (brf && String(p.b || '').trim().toLowerCase() !== brf) return false;
     if (q && (p.n + ' ' + (p.b || '') + ' ' + (p.c || '')).toLowerCase().indexOf(q) < 0) return false;
     if (hide && pStock(p) <= 0) return false;
@@ -1711,7 +1725,7 @@ function render() {
     if (sa > 0) { var sn = sa >= 1000 ? Math.floor(sa / 1000) + 'K+' : String(sa); sr.push(LL(bn(sn) + ' বিক্রি', sn + ' sold')); }
     if (rt && rt[1] > 0) sr.push('<span class="rs">★</span> ' + bn(rt[0]) + ' (' + bn(rt[1]) + ')');
     return '<button class="card" data-act="open" data-p="' + esc(p.k) + '">' + (isOf ? '<span class="ofb">🏷 ' + esc(oname(offerOn(p))) + '</span>' : '') + (st <= 0 ? '<span class="oos">স্টক শেষ</span>' : (st <= 3 ? '<span class="low">মাত্র ' + bn(st) + ' পিস</span>' : '')) +
-      '<div class="ph" data-pid="' + esc(p.k) + '" data-iv="' + (p.iv | 0) + '">🛍️</div>' + (st > 0 ? '<span class="qa" role="button" tabindex="0" data-act="qadd" data-p="' + esc(p.k) + '" aria-label="' + LL('কার্টে যোগ করুন', 'Add to cart') + '"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20.5" r="1.3"/><circle cx="18" cy="20.5" r="1.3"/><path d="M1.5 2.5h3.4l2.4 11.6a2 2 0 0 0 2 1.6h8.2a2 2 0 0 0 2-1.5l1.5-7.4H5.6"/><path d="M14 5.5v5M11.5 8h5"/></svg></span>' : '') +
+      '<div class="ph"' + (filtering() ? ' data-f="1"' : '') + ' data-pid="' + esc(p.k) + '" data-iv="' + (p.iv | 0) + '">🛍️</div>' + (st > 0 ? '<span class="qa" role="button" tabindex="0" data-act="qadd" data-p="' + esc(p.k) + '" aria-label="' + LL('কার্টে যোগ করুন', 'Add to cart') + '"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20.5" r="1.3"/><circle cx="18" cy="20.5" r="1.3"/><path d="M1.5 2.5h3.4l2.4 11.6a2 2 0 0 0 2 1.6h8.2a2 2 0 0 0 2-1.5l1.5-7.4H5.6"/><path d="M14 5.5v5M11.5 8h5"/></svg></span>' : '') +
       '<div class="ci"><div class="cn">' + bLogo(p.b) + (isOf ? '<span class="tg">Sale</span>' : '') + esc(p.n) + '</div>' + (sr.length ? '<div class="sr" data-noi18n>' + sr.join(' <i>|</i> ') + '</div>' : '') + spBadge(p) + dots(p) + (p.b ? '<div class="cb">' + esc(p.b) + '</div>' : '') +
       '<div class="cp' + (isOf ? ' r' : '') + '">' + (lo === hi ? money(lo) : money(lo) + ' – ' + money(hi)) + (isOf ? ' <s class="was">' + money(olo) + '</s>' : '') + (pcn > 0 ? ' <span class="pcb2">-' + bn(pcn) + '%</span>' : '') + '</div>' + (shop().fd && st > 0 ? '<div class="fsd" data-noi18n>🚚 ' + LL('সিটিতে ফ্রি ডেলিভারি', 'Free delivery in city') + '</div>' : '') + '</div></button>';
   }).join('') + '</div>';
@@ -1763,7 +1777,9 @@ function szKey(z, m) { return szCanon(z) + '|' + String(m || '').trim().toUpperC
 function colorsOf(p) { var seen = {}, out = []; p.v.forEach(function (v) { var k = ck(v.c); if (!seen[k]) { seen[k] = 1; out.push(v.c); } });
   /* স্টক শেষ হওয়া ডিজাইন কোড (CHECK-F-1 ইত্যাদি) আর দেখাবে না */
   var live = out.filter(function (c) { return !/-\d+$/.test(String(c || '')) || p.v.some(function (v) { return ck(v.c) === ck(c) && stockOf(v.i) > 0; }); });
-  return live.length ? live : out; }
+  var r = live.length ? live : out;
+  if (filtering()) { var f = r.filter(function (c) { return colMatch(p, c); }); if (f.length) return f; }
+  return r; }
 function bySize(a, b) { return szRank(a.s) - szRank(b.s) || szCanon(a.s).localeCompare(szCanon(b.s), undefined, { numeric: true }) || String(a.m || '').localeCompare(String(b.m || ''), undefined, { numeric: true }); }
 function pickDefault() {
   var vs = sel.p.v.filter(function (v) { return ck(v.c) === ck(sel.color); }).sort(bySize);

@@ -7887,9 +7887,10 @@ window.somiTaxAdd = (name, brand) => {
   const {d, c, s, t, h} = taxSel;
   if (!d) return;
   if (!db) { toast('অনলাইনে লগইন নেই, ক্যাটাগরি সেভ হয়নি', 'warning'); return; }
+  const cd = {}; stagedBatches.forEach(b => { cd[String(b.color).trim().replace(/\s+/g, ' ').toLowerCase()] = {s, t, h}; });
   setTimeout(() => {
     const p = {};
-    groups().filter(g => g.name.toLowerCase() === name.toLowerCase() && (g.brand || '').toLowerCase() === (brand || '').toLowerCase()).forEach(g => { p[g.pid] = {d, c, s, t, h}; });
+    groups().filter(g => g.name.toLowerCase() === name.toLowerCase() && (g.brand || '').toLowerCase() === (brand || '').toLowerCase()).forEach(g => { p[g.pid] = {d, c, s, t, h, cd}; });
     taxRef().set({p}, {merge: true}).catch(taxFail);
   }, 0);
 };
