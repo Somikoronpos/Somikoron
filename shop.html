@@ -1428,8 +1428,8 @@ function brandHtml(d, c) {
   if (!l.length) return '';
   return '<div class="brs" data-noi18n><b>' + LL('ব্র্যান্ড দেখে কিনুন', 'Shop By Brand') + '</b><div class="brg">' + l.map(function (n) {
     var g = CIMG['brand_' + n.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, '_')];
-    return '<button type="button" class="br' + (brf === n.toLowerCase() ? ' on' : '') + '" data-d="' + esc(d) + '" data-c="' + esc(c || '') + '" data-b="' + esc(n) + '" onclick="somiBrand(this)">' +
-      (/^data:image\//.test(g || '') ? '<i><img alt="" src="' + g + '"></i>' : '<i class="tx">' + esc(n) + '</i>') + '<span>' + esc(n) + '</span></button>';
+    return '<button type="button" class="br' + (brf === n.toLowerCase() ? ' on' : '') + '" data-d="' + esc(d) + '" data-c="' + esc(c || '') + '" data-b="' + esc(n) + '" aria-label="' + esc(n) + '" title="' + esc(n) + '" onclick="somiBrand(this)">' +
+      (/^data:image\//.test(g || '') ? '<i><img alt="" src="' + g + '"></i>' : '<i class="tx">' + esc(n) + '</i>') + '</button>';
   }).join('') + '</div></div>';
 }
 window.somiBrand = function (el) {
