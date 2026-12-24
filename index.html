@@ -9502,7 +9502,7 @@ window.somiDescSave = function (b) {
 })();
 </script>
 <script>
-/* ড্যাশবোর্ডের ক্রম: মাসিক স্টেটমেন্ট → ফান্ড খাতা → পার্টনার তথ্য → টাকা উত্তোলন → প্রফিট রিপোর্ট */
+/* ড্যাশবোর্ডের ক্রম: সারাংশ কার্ড → আজকের কাজ ও স্টক → ফান্ড খাতা → ফান্ড ব্যালেন্স → মাসিক স্টেটমেন্ট → পার্টনার তথ্য → টাকা উত্তোলন → প্রফিট রিপোর্ট */
 (function () {
   const tab = document.getElementById('tab-dashboard'); if (!tab) return;
   const $ = id => document.getElementById(id);
@@ -9515,7 +9515,10 @@ window.somiDescSave = function (b) {
       wd.classList.remove('border-t'); card.appendChild(wd); tab.appendChild(card);
     }
     const partners = [...tab.children].find(c => !c.id.startsWith('somi') && (c.textContent || '').includes('পার্টনারদের ইনভেস্টমেন্ট, ব্যক্তিগত তথ্য'));
-    const list = [$('somi-stmt-box'), fund, partners, $('wd-card'), $('rp-card')].filter(c => c && c.parentElement === tab);
+    const kpi = [...tab.children].find(c => !c.id.startsWith('somi') && (c.textContent || '').includes('বর্তমান স্টক মূল্য'));
+    const list = [kpi, $('somi-insights-box'), fund, $('fb-card'), $('somi-stmt-box'), partners, $('wd-card'), $('rp-card')].filter(c => c && c.parentElement === tab);
+    if (kpi && tab.firstElementChild !== kpi) tab.prepend(kpi);
+    ['somi-insights-box', 'fb-card', 'somi-stmt-box'].forEach(id => { if ($(id)) $(id).classList.add('mt-6'); });
     if (partners) partners.classList.add('mt-6');
     for (let i = 1; i < list.length; i++) if (list[i - 1].nextElementSibling !== list[i]) list[i - 1].after(list[i]);
   }
