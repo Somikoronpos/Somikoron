@@ -4800,18 +4800,22 @@ window.fuAdd = function () {
 const INVS = () => ((appState.records || {}).invoices || []);
 const invText = v => [v.shop, v.no ? '#' + v.no : '', v.pcs ? v.pcs + ' পিস' : '', (v.items || []).map(i => i.name + ' ×' + i.pcs).join(', '), 'মোট ' + M(v.amount)].filter(Boolean).join(' · ');
 const safe = x => String(x == null ? '' : x).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+/* এক ইনভয়েস একাধিক এন্ট্রিতে লিংক করা যায়, ইনভয়েসের টাকা না মেলা পর্যন্ত */
+const invUsed = id => Math.round(U().filter(e => e.invoiceId === id).reduce((a, e) => a + (Number(e.amount) || 0), 0) * 100) / 100;
+const invLeft = v => Math.round(((Number(v.amount) || 0) - invUsed(v.id)) * 100) / 100;
 function invOptions() {
-  const used = new Set(U().map(e => e.invoiceId).filter(Boolean));
-  return '<option value="">— ইনভয়েস (ঐচ্ছিক) —</option>' + INVS().filter(v => !used.has(v.id)).sort((a, b) => String(b.date).localeCompare(String(a.date))).map(v => `<option value="${safe(v.id)}">${safe(v.date + ' · ' + invText(v))}</option>`).join('');
+  return '<option value="">— ইনভয়েস (ঐচ্ছিক) —</option>' + INVS().filter(v => invLeft(v) > 0).sort((a, b) => String(b.date).localeCompare(String(a.date))).map(v => `<option value="${safe(v.id)}">${safe('বাকি মেলাতে ' + M(invLeft(v)) + ' · ' + v.date + ' · ' + invText(v))}</option>`).join('');
 }
 window.fuInvPick = sel => {
   const v = INVS().find(x => x.id === sel.value); if (!v) return;
-  $('fu-date').value = v.date; $('fu-cat').value = 'পণ্য ক্রয়'; $('fu-amt').value = Number(v.paid != null ? v.paid : v.amount) || ''; $('fu-note').value = invText(v);
+  $('fu-date').value = v.date; $('fu-cat').value = 'পণ্য ক্রয়'; const paid = Number(v.paid != null ? v.paid : v.amount) || 0, rest = Math.min(invLeft(v), Math.max(0, paid - invUsed(v.id)));
+  $('fu-amt').value = rest > 0 ? rest : ''; $('fu-note').value = invText(v);
 };
 window.fuLink = (id, invId) => { const e = U().find(x => x.id === id); if (!e) return; e.invoiceId = invId; saveState(); document.activeElement.blur(); somiRefresh(); };
 function invCell(e) {
   const v = INVS().find(x => x.id === e.invoiceId);
-  if (v) return `<span class="block text-[11px] text-indigo-700 font-bold">🧾 ${safe(invText(v))} <button type="button" onclick="fuLink('${safe(e.id)}', '')" title="লিংক সরান">✖</button></span>`;
+  const left = v ? invLeft(v) : 0;
+  if (v) return `<span class="block text-[11px] text-indigo-700 font-bold">🧾 ${safe(invText(v))} <span class="${left === 0 ? 'text-emerald-700' : 'text-rose-600'}">· ${left === 0 ? '✅ টাকা মিলেছে' : left > 0 ? 'আরও ' + M(left) + ' লিংক বাকি' : M(-left) + ' বেশি লিংক হয়েছে'}</span> <button type="button" onclick="fuLink('${safe(e.id)}', '')" title="লিংক সরান">✖</button></span>`;
   if (e.cat !== 'পণ্য ক্রয়' || !INVS().length) return '';
   return `<select class="block text-[11px] border border-slate-300 rounded" onchange="if (this.value) fuLink('${safe(e.id)}', this.value)">${invOptions().replace('— ইনভয়েস (ঐচ্ছিক) —', '🔗 ইনভয়েস লিংক করুন')}</select>`;
 }
