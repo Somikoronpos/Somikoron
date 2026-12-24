@@ -1373,7 +1373,7 @@ function typeOf(x) { return x.t || (x.s === 'ক্যাজুয়াল' ? '
 function shirtChips() {
   var row = function (k, title, get, cur) {
     var l = [];
-    P.forEach(function (p) { txAll(p).forEach(function (x) { var v = get(x); if (x.d === dep && x.c === sub && v && l.indexOf(v) < 0) l.push(v); }); });
+    P.forEach(function (p) { if (inBrand(p)) txAll(p).forEach(function (x) { var v = get(x); if (x.d === dep && x.c === sub && v && l.indexOf(v) < 0) l.push(v); }); });
     return l.length ? '<div class="chips" data-noi18n style="padding:6px 0 0;align-items:center"><b style="font-size:13px">' + title + '</b>' + l.map(function (v) { return '<button type="button" class="chip' + (cur === v ? ' on' : '') + '" data-k="' + k + '" data-v="' + esc(v) + '" onclick="somiAttr(this)">' + esc(window.somiTr(v)) + '</button>'; }).join('') + '</div>' : '';
   };
   return row('t', LL('ধরন:', 'Type:'), typeOf, styT) + row('h', LL('হাতা:', 'Sleeve:'), function (x) { return x.h || ''; }, styH);
@@ -1436,17 +1436,25 @@ window.somiBrand = function (el) {
   var k = el.dataset.b.toLowerCase(), next = brf === k ? '' : k;
   somiDGo(el.dataset.d, el.dataset.c); brf = next; render();
 };
+function inBrand(p) { return !brf || String(p.b || '').trim().toLowerCase() === brf; }
+/* ডিজাইন বাটন: ব্র্যান্ড বাছা থাকলে শুধু ঐ ব্র্যান্ডে যেগুলো আছে, ক্যাটাগরি অনুযায়ী আলাদা */
 function styHtml() {
-  if (!dep || !sub) return '';
-  var l = [];
-  P.forEach(function (p) { txAll(p).forEach(function (x) { if (x.d === dep && x.c === sub && x.s && x.s !== 'ক্যাজুয়াল' && l.indexOf(x.s) < 0) l.push(x.s); }); });
-  return '<div class="stys" data-noi18n>' + l.map(function (n) {
-    var img = CIMG[dep + '_' + sub + '_' + n], name = sub === 'shirt' && n.indexOf('শার্ট') < 0 ? n + ' শার্ট' : n;
-    return '<button type="button" class="sty' + (sty === n ? ' on' : '') + '" data-n="' + esc(n) + '" onclick="somiSty(this.dataset.n)">' + (/^data:image\//.test(img || '') ? '<img alt="" src="' + img + '">' : '') + '<span>' + esc(window.somiTr(name)) + '</span></button>';
-  }).join('') + '</div>';
+  if (!dep || (!sub && !brf)) return '';
+  var g = {}, order = [];
+  P.forEach(function (p) { if (!inBrand(p)) return; txAll(p).forEach(function (x) {
+    if (x.d !== dep || !x.c || (sub && x.c !== sub) || !x.s || x.s === 'ক্যাজুয়াল') return;
+    if (!g[x.c]) { g[x.c] = []; order.push(x.c); }
+    if (g[x.c].indexOf(x.s) < 0) g[x.c].push(x.s);
+  }); });
+  return order.map(function (c) {
+    var head = !sub && order.length > 1 ? '<b style="display:block;font-size:13px;margin-top:6px">' + esc(window.somiTr(((allSubs(dep).filter(function (a) { return a[0] === c; })[0]) || [c, c])[1])) + '</b>' : '';
+    return head + '<div class="stys" data-noi18n>' + g[c].map(function (n) {
+      var img = CIMG[dep + '_' + c + '_' + n], name = c === 'shirt' && n.indexOf('শার্ট') < 0 ? n + ' শার্ট' : n;
+      return '<button type="button" class="sty' + (sty === n && sub === c ? ' on' : '') + '" data-c="' + esc(c) + '" data-n="' + esc(n) + '" onclick="somiSty(this.dataset.n, this.dataset.c)">' + (/^data:image\//.test(img || '') ? '<img alt="" src="' + img + '">' : '') + '<span>' + esc(window.somiTr(name)) + '</span></button>';
+    }).join('') + '</div>';
+  }).join('');
 }
-window.somiMenu = function () { menuOpen = !menuOpen; render(); };
-window.somiSty = function (n) { sty = sty === n ? '' : n; render(); };
+window.somiSty = function (n, c) { var off = sty === n && sub === c; if (c) sub = c; sty = off ? '' : n; menuOpen = false; render(); };
 window.somiPick = function (d, c) { sty = ''; styT = ''; styH = ''; brf = ''; dep = d; sub = c; menuOpen = !!d && !c; render(); };
 
 /* ===== রিভিউ ফিল্টার • কিনেছেন / আরও কিনেছেন • ওয়ালেট, কয়েন ও কুপন সেন্টার ===== */

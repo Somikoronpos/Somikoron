@@ -1815,8 +1815,9 @@ const fileEl = document.getElementById('batch-photo'), photo = fileEl && fileEl.
                     else existingColor.sizes.push(s);
                 });
  if (photo) existingColor.photo = photo;
+        if (window.somiTaxGet) existingColor.tx = somiTaxGet();
             } else {
-                stagedBatches.push({ color, sizes: selectedSizes, photo: photo || null });
+                stagedBatches.push({ color, sizes: selectedSizes, photo: photo || null, tx: window.somiTaxGet ? somiTaxGet() : null });
             }
 
             // Reset color & checkboxes for next color entry
@@ -7517,6 +7518,27 @@ async function addPhotosNow(pid, k, files, color) {
     showToast('ছবি সেভ হয়েছে (মোট ' + imgs.length + 'টি, POS + অনলাইন শপ)' + (skipped ? ' — ' + skipped + 'টি বাদ, সর্বোচ্চ ' + MAXIMG + 'টি' : ''), skipped ? 'warning' : 'success'); return true;
   } catch (e) { toastE('ছবি সেভ হয়নি: ' + (e.code || e.message) + ' — Rules এ pimg/pfull যোগ করেছেন?'); return false; }
 }
+/* কোড রিসেট: ডিলিট করা মালের পুরনো কোড-ছবি মুছে নম্বর ১ থেকে শুরু */
+window.somiResetCodes = async () => {
+  const code = /-\d+$/, norm = c => String(c || '').trim().toUpperCase();
+  const have = new Set((appState.inventory || []).map(v => norm(v.color)));
+  const snap = await db.collection('pfull').get();
+  for (const d of snap.docs) {
+    const x = d.data(); if (!x.cols) continue;
+    let imgs = (x.imgs || []).slice();
+    for (let i = 1; i < (x.n || 1); i++) { const e = await db.doc('pfull/' + d.id + 'x' + i).get(); if (e.exists) imgs = imgs.concat(e.data().imgs || []); }
+    const keep = imgs.map((_, i) => !(code.test(x.cols[i] || '') && !have.has(norm(x.cols[i]))));
+    if (keep.every(Boolean)) continue;
+    const left = imgs.filter((_, i) => keep[i]), cols = imgs.map((_, i) => x.cols[i] || '').filter((_, i) => keep[i]);
+    const it = item(d.id); it.pn = x.n || 1;
+    if (!left.length) { await wipePhotos(d.id); continue; }
+    const v = Date.now(), th = squareJpeg(await loadImg(left[0]), 400, .8);
+    await writeAllImgs(d.id, left, v, cols); await db.doc('pimg/' + d.id).set({v, th});
+    it.iv = v; thumbCache[d.id] = {iv: v, th};
+    if (it.k && appState.itemPhotos) appState.itemPhotos[it.k] = fitJpeg(await loadImg(left[0]), 200, .7);
+  }
+  appState.codeSeq = {}; saveState(); publishSoon();
+};
 async function wipePhotos(pid) {
   const it0 = item(pid);
   try { for (let i = 1; i < (it0.pn || 1); i++) { try { await db.doc('pfull/' + pid + 'x' + i).delete(); } catch (e) {} } await db.doc('pfull/' + pid).delete(); await db.doc('pimg/' + pid).delete(); } catch (e) {}
@@ -7887,7 +7909,7 @@ window.somiTaxAdd = (name, brand) => {
   const {d, c, s, t, h} = taxSel;
   if (!d) return;
   if (!db) { toast('অনলাইনে লগইন নেই, ক্যাটাগরি সেভ হয়নি', 'warning'); return; }
-  const cd = {}; stagedBatches.forEach(b => { cd[String(b.color).trim().replace(/\s+/g, ' ').toLowerCase()] = {s, t, h}; });
+  const cd = {}; stagedBatches.forEach(b => { cd[String(b.color).trim().replace(/\s+/g, ' ').toLowerCase()] = b.tx ? {s: b.tx.s || s, t: b.tx.t || t, h: b.tx.h || h} : {s, t, h}; });
   setTimeout(() => {
     const p = {};
     groups().filter(g => g.name.toLowerCase() === name.toLowerCase() && (g.brand || '').toLowerCase() === (brand || '').toLowerCase()).forEach(g => { p[g.pid] = {d, c, s, t, h, cd}; });
@@ -7975,8 +7997,7 @@ async function paintTax() {
   catch (e) { el.textContent = 'ক্যাটাগরি লোড করা যায়নি।'; return; }
   customSubs = tax.subs || {};
   const gs = groups(), cols = [...new Set((appState.inventory || []).map(i => String(i.color || '').trim().toUpperCase()).filter(Boolean))];
-  el.innerHTML = `<p class="text-sm font-bold text-slate-700">🗂️ পণ্যের ক্যাটাগরি</p><div style="max-height:260px;overflow:auto" class="space-y-2">${gs.map(g => { const x = (tax.p || {})[g.pid] || {}; return `<div data-pid="${g.pid}"><p class="text-xs font-bold">${esc(g.name)} <span class="text-slate-400">${esc(g.brand)}</span></p><div class="grid grid-cols-2 gap-1"><select data-k="d" class="${INP}">${opts(DEPS, x.d, 'কার জন্য?')}</select><select data-k="c" class="${INP}">${opts(subsFor(x.d), x.c, 'ক্যাটাগরি')}</select><select data-k="s" class="${INP}">${opts([...new Set(STY.concat(tax.sty || []))].map(n => [esc(n), esc(n)]), x.s, 'ডিজাইন')}</select><select data-k="t" class="${INP}">${opts([...new Set(SHT.concat(tax.ty || []))].map(n => [esc(n), esc(n)]), x.t, 'শার্টের ধরন')}</select><select data-k="h" class="${INP}">${opts(SLV.map(n => [n, n]), x.h, 'হাতা')}</select></div></div>`; }).join('')}</div>
-  <p class="text-sm font-bold text-slate-700">🎨 রঙের গোল বিন্দু</p><div class="flex flex-wrap gap-2">${cols.map(c => `<label class="text-[11px] font-bold flex items-center gap-1"><input type="color" data-col="${esc(c)}" value="${esc((tax.col || {})[c] || COL[c] || '#cccccc')}" style="width:28px;height:28px">${esc(c)}</label>`).join('')}</div>
+  el.innerHTML = `<p class="text-sm font-bold text-slate-700">🎨 রঙের গোল বিন্দু</p><div class="flex flex-wrap gap-2">${cols.map(c => `<label class="text-[11px] font-bold flex items-center gap-1"><input type="color" data-col="${esc(c)}" value="${esc((tax.col || {})[c] || COL[c] || '#cccccc')}" style="width:28px;height:28px">${esc(c)}</label>`).join('')}</div>
   <p class="text-sm font-bold text-slate-700">🖼️ ক্যাটাগরির ছবি (চারকোনা)</p>${DEPS.flatMap(d => subsFor(d[0]).map(c => { const k = d[0] === 'women' && !img['women_' + c[0]] ? c[0] : d[0] + '_' + c[0]; return `<div class="space-y-1"><p class="text-[11px] font-bold">${d[1]} › ${esc(c[1])}${img[k] ? ' ✅ নতুন ছবি আছে' : ''}</p><input type="file" accept="image/*" data-ci="${esc(k)}" class="${INP}"></div>`; })).join('')}
   ${Object.entries(customSubs).map(([k, v]) => `<button type="button" data-ds="${esc(k)}" class="${BTN} bg-rose-100 text-rose-700">✕ ${esc(v.n)}</button>`).join(' ')}`;
   el.querySelectorAll('[data-ds]').forEach(b => b.onclick = () => { if (confirm('এই সাব-ট্যাব মুছবেন?')) taxRef().update({['subs.' + b.dataset.ds]: firebase.firestore.FieldValue.delete()}).then(paintTax, taxFail); });
@@ -9422,13 +9443,26 @@ window.somiDescSave = function (b) {
   rec.className = 'rounded-xl border border-indigo-200 bg-white p-3 my-2';
   rec.innerHTML = '<summary class="text-sm font-bold text-slate-800 cursor-pointer">📊 ডিজাইন কোড রেকর্ড (স্টক ও বিক্রি)</summary><div style="max-height:360px;overflow:auto"></div>';
   tb.insertAdjacentElement('afterend', rec);
+  const rb = document.createElement('button');
+  rb.type = 'button'; rb.className = 'mt-3 rounded-lg bg-rose-100 text-rose-700 text-xs font-bold px-3 py-2'; rb.textContent = '🔄 কোড রিসেট (আবার ১ থেকে)';
+  rec.appendChild(rb);
+  rb.addEventListener('click', async () => {
+    if (stagedBatches.length) { showToast('আগে যোগ করা আইটেমগুলো সেভ করুন বা বাদ দিন', 'warning'); return; }
+    const left = [...new Set((appState.inventory || []).map(v => String(v.color || '').toUpperCase()).filter(c => RE.test(c)))];
+    const msg = left.length ? 'স্টকে এখনো ' + left.length + 'টি কোড আছে (' + left.slice(0, 6).join(', ') + ')। এগুলোর পরের নম্বর থেকে শুরু হবে। ১ থেকে চাইলে আগে এগুলো ডিলিট করুন। তবু রিসেট করবেন?' : 'ডিলিট করা মালের পুরনো কোড-ছবি মুছে যাবে, নতুন কোড ১ থেকে শুরু হবে। রিসেট করবেন?';
+    if (!confirm(msg)) return;
+    rb.disabled = true;
+    try { await somiResetCodes(); showToast('কোড রিসেট হয়েছে', 'success'); rec.open = false; }
+    catch (e) { showToast('রিসেট হয়নি: ' + (e.code || e.message), 'error'); }
+    rb.disabled = false;
+  });
   rec.addEventListener('toggle', () => {
     if (!rec.open) return;
     const M = {}, get = (c, n) => { const code = String(c || '').toUpperCase(), m = code.match(RE); if (!m) return null; return M[code] = M[code] || {code, pre: m[1], no: +m[2], name: n || '', stock: 0, sold: 0}; };
     (appState.inventory || []).forEach(v => { const r = get(v.color, v.name); if (r) r.stock += Number(v.qty) || 0; });
     (appState.sales || []).forEach(s => { if (/cancel|বাতিল/i.test(s.orderStatus || '')) return; (s.items || []).forEach(x => { const r = get(x.color, x.name); if (r) r.sold += (Number(x.qty) || 0) - (Number(x.returnedQty) || 0); }); });
     const G = {}; Object.values(M).forEach(r => (G[r.pre] = G[r.pre] || []).push(r));
-    rec.lastElementChild.innerHTML = Object.keys(G).sort().map(k => {
+    rec.querySelector('div').innerHTML = Object.keys(G).sort().map(k => {
       const l = G[k].sort((a, b) => a.no - b.no), sum = f => l.reduce((a, r) => a + r[f], 0);
       return `<p class="text-xs font-bold text-indigo-800 mt-3">${esc(k)} — কোড ${l.length}টি · বিক্রি ${sum('sold')} পিস · স্টকে ${sum('stock')} পিস</p><table class="w-full text-xs text-slate-700"><tr class="text-left"><th>কোড</th><th>আইটেম</th><th>বিক্রি</th><th>স্টক</th></tr>${l.map(r => `<tr class="border-t"><td class="font-bold">${esc(r.code)}</td><td>${esc(r.name)}</td><td>${r.sold}</td><td>${r.stock > 0 ? r.stock : '<b class="text-rose-600">স্টক শেষ</b>'}</td></tr>`).join('')}</table>`;
     }).join('') || '<p class="text-xs text-slate-500 mt-2">এখনো কোনো কোড নেই।</p>';
