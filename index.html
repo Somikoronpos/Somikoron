@@ -3725,7 +3725,7 @@ function ensureCard() {
       <div class="flex flex-wrap items-end gap-2 border-t pt-3">
         <label class="text-[11px] font-bold text-slate-600">তারিখ<input id="fund-date" type="date" class="block ${I}"></label>
         <label class="text-[11px] font-bold text-slate-600">পার্টনার<select id="fund-partner" class="block ${I}"></select></label>
-        <label class="text-[11px] font-bold text-slate-600">ধরন<select id="fund-type" class="block ${I}"><option value="">— ধরন বাছুন —</option><option value="deposit">ইনভেস্টমেন্ট</option></select></label>
+        <label class="text-[11px] font-bold text-slate-600">ধরন<select id="fund-type" class="block ${I}"><option value="">— ধরন বাছুন —</option><option value="deposit">ফান্ডে নগদ জমা</option></select></label>
         <label class="text-[11px] font-bold text-slate-600">টাকা<input id="fund-amt" type="number" min="1" class="block w-28 ${I}"></label>
         <label class="text-[11px] font-bold text-slate-600">নোট<input id="fund-note" type="text" class="block w-40 ${I}"></label>
         <button onclick="fundAdd()" class="bg-indigo-600 text-white px-3 py-1.5 rounded-lg text-xs font-bold">যোগ করুন</button>
@@ -3763,14 +3763,22 @@ window.renderFund = function () {
     const sum = (pid, f) => L.filter(f).reduce((s, e) => s + (String(e.pid) === String(pid) ? e.amount : 0), 0);
     const th = 'py-2 px-3 text-left', td = 'py-2 px-3';
     $('fund-sum').innerHTML = `<p class="text-xs mb-2 text-slate-600">চলতি প্রফিট (প্রফিট ভাগের পর): <b>${M(k.tp)}</b> &nbsp;|&nbsp; প্রফিট থেকে ফান্ডে পুনঃবিনিয়োগ: <b>${M(fundReinvested())}</b></p>
-    <table class="w-full text-xs"><tr class="bg-slate-50 font-bold text-slate-600"><th class="${th}">পার্টনার</th><th class="${th}">বর্তমান ইনভেস্টমেন্ট</th><th class="${th}">মোট জমা</th><th class="${th}">মূলধন উত্তোলন</th><th class="${th}">লভ্যাংশ নিয়েছে</th><th class="${th}">এখন প্রাপ্য লাভ</th></tr>` +
-    k.rows.map(r => { const id = r.p.id, w = sum(id, e => e.type === 'profit_withdraw') + cashouts().reduce((s, e) => s + (e.shares.find(x => String(x.pid) === String(id)) || { amount: 0 }).amount, 0);
-        return `<tr class="border-t"><td class="${td} font-bold">${esc(r.p.name)}</td><td class="${td}">${M(r.p.investment)}</td><td class="${td}">${M(sum(id, e => e.type === 'deposit'))}</td><td class="${td}">${M(sum(id, e => e.type === 'capital_withdraw'))}</td><td class="${td}">${M(w)}</td><td class="${td} font-bold text-emerald-700">${M(r.avail)}</td></tr>`; }).join('') + '</table>';
-    const rows = L.slice().sort((a, b) => (b.date + b.id).localeCompare(a.date + a.id));
+    <div id="fund-sum-table"></div>`;
+  {
+    const PB = appState.payBy || [], paid = id => PB.filter(e => String(e.pid) === String(id)).reduce((a, e) => a + (Number(e.amount) || 0), 0);
+    const R = k.rows.map(r => { const id = r.p.id, inv = Number(r.p.investment) || 0, dep = sum(id, e => e.type === 'deposit'), out = sum(id, e => e.type === 'capital_withdraw'), pb = paid(id), w = sum(id, e => e.type === 'profit_withdraw') + cashouts().reduce((a, e) => a + (e.shares.find(x => String(x.pid) === String(id)) || { amount: 0 }).amount, 0);
+      return { r, inv, dep, out, pb, w, old: Math.round((inv + out - dep - pb) * 100) / 100 }; });
+    const old = R.some(x => Math.abs(x.old) >= 1), c = v => `<td class="${td}">${M(v)}</td>`, t = key => R.reduce((a, x) => a + x[key], 0);
+    $('fund-sum-table').innerHTML = `<table class="w-full text-xs"><tr class="bg-slate-50 font-bold text-slate-600">${['পার্টনার', 'নগদ জমা', 'পকেট থেকে খরচ'].concat(old ? ['আগের হিসাব'] : []).concat(['মূলধন উত্তোলন', 'এখন ইনভেস্টমেন্ট', 'লভ্যাংশ নিয়েছে', 'প্রাপ্য লাভ']).map(h => `<th class="${th}">${h}</th>`).join('')}</tr>` +
+      R.map(x => `<tr class="border-t"><td class="${td} font-bold">${esc(x.r.p.name)}</td>${c(x.dep)}${c(x.pb)}${old ? c(x.old) : ''}${c(x.out)}<td class="${td} font-bold">${M(x.inv)}</td>${c(x.w)}<td class="${td} font-bold text-emerald-700">${M(x.r.avail)}</td></tr>`).join('') +
+      `<tr class="border-t-2 font-bold bg-slate-50"><td class="${td}">মোট</td>${c(t('dep'))}${c(t('pb'))}${old ? c(t('old')) : ''}${c(t('out'))}${c(t('inv'))}${c(t('w'))}${c(R.reduce((a, x) => a + x.r.avail, 0))}</tr></table><p class="text-[11px] text-slate-500 mt-1">এখন ইনভেস্টমেন্ট = নগদ জমা + পকেট থেকে খরচ${old ? ' + আগের হিসাব' : ''} − মূলধন উত্তোলন</p>`;
+  }
+  const rows = L.concat((appState.payBy || []).map(e => Object.assign({}, e, {type: 'pocket'}))).sort((a, b) => (b.date + b.id).localeCompare(a.date + a.id));
     $('fund-log').innerHTML = rows.length ? `<table class="w-full text-xs"><tr class="bg-slate-50 font-bold text-slate-600"><th class="${th}">তারিখ</th><th class="${th}">ধরন</th><th class="${th}">পার্টনার / বিবরণ</th><th class="${th}">টাকা</th><th class="${th}">নোট</th><th class="${th}">অবস্থা</th><th class="${th}"></th></tr>` + rows.map(e => {
         const who = e.type === 'cashout' ? 'লাভ ' + M(e.profit) + ' → ' + e.shares.map(s => esc(s.name) + ' ' + M(s.amount)).join(', ') + ' | ফান্ডে ' + M(e.reinvest) : esc(e.name);
         const amt = e.type === 'cashout' ? M(e.profit) : (e.type === 'deposit' ? '+' : '−') + M(e.amount);
-        return `<tr class="border-t"><td class="${td}">${dt(e.date)}</td><td class="${td} font-bold">${TL[e.type]}</td><td class="${td}">${who}</td><td class="${td} font-bold ${e.type === 'deposit' ? 'text-emerald-700' : 'text-rose-700'}">${amt}</td><td class="${td}">${esc(e.note || '')}</td><td class="${td}">${window.wdStatusCell ? wdStatusCell(e) : ''}</td><td class="${td} whitespace-nowrap"><button onclick="somiEdit('fund','${e.id}')" title="এডিট" class="text-slate-400 hover:text-indigo-600 mr-1"><i class="fa-solid fa-pen"></i></button><button onclick="fundDel('${e.id}')" class="text-slate-400 hover:text-rose-600"><i class="fa-solid fa-trash"></i></button></td></tr>`;
+        if (e.type === 'pocket') return `<tr class="border-t"><td class="${td}">${dt(e.date)}</td><td class="${td} font-bold">পকেট থেকে খরচ</td><td class="${td}">${esc(e.name)}</td><td class="${td} font-bold text-emerald-700">+${M(e.amount)}</td><td class="${td}">${esc(e.cat + (e.note ? ' · ' + e.note : ''))}</td><td class="${td}"></td><td class="${td}">${window.pbCanDel && pbCanDel() ? `<button type="button" onclick="pbDel('${esc(e.id)}')">🗑️</button>` : ''}</td></tr>`;
+      return `<tr class="border-t"><td class="${td}">${dt(e.date)}</td><td class="${td} font-bold">${TL[e.type]}</td><td class="${td}">${who}</td><td class="${td} font-bold ${e.type === 'deposit' ? 'text-emerald-700' : 'text-rose-700'}">${amt}</td><td class="${td}">${esc(e.note || '')}</td><td class="${td}">${window.wdStatusCell ? wdStatusCell(e) : ''}</td><td class="${td} whitespace-nowrap"><button onclick="somiEdit('fund','${e.id}')" title="এডিট" class="text-slate-400 hover:text-indigo-600 mr-1"><i class="fa-solid fa-pen"></i></button><button onclick="fundDel('${e.id}')" class="text-slate-400 hover:text-rose-600"><i class="fa-solid fa-trash"></i></button></td></tr>`;
     }).join('') + '</table>' : '<p class="text-xs text-slate-400">এখনো কোনো লেনদেন নেই</p>';
 };
 window.fundAdd = function (o) {
@@ -4786,15 +4794,34 @@ function balance() {
 }
 window.fuAdd = function () {
     const date = $('fu-date').value, a = Number($('fu-amt').value) || 0; if (!date || a <= 0 || !$('fu-cat').value) { toast('তারিখ, খাত ও টাকা দিন', 'warning'); return; }
-    U().push({ id: 'fu' + Date.now(), date, cat: $('fu-cat').value, amount: a, note: $('fu-note').value.trim() });
+    U().push({ id: 'fu' + Date.now(), date, cat: $('fu-cat').value, amount: a, note: $('fu-note').value.trim(), invoiceId: ($('fu-inv') || {}).value || '' });
     saveState(); const b = balance(); somiRefresh(); toast(b.usable < 0 ? 'সাবধান: ফান্ড ব্যালেন্স ঋণাত্মক (' + M(b.usable) + ') হয়ে গেছে' : 'ব্যবহার যোগ হয়েছে — ব্যবহারযোগ্য ব্যালেন্স এখন ' + M(b.usable), b.usable < 0 ? 'warning' : 'success');
 };
+const INVS = () => ((appState.records || {}).invoices || []);
+const invText = v => [v.shop, v.no ? '#' + v.no : '', v.pcs ? v.pcs + ' পিস' : '', (v.items || []).map(i => i.name + ' ×' + i.pcs).join(', '), 'মোট ' + M(v.amount)].filter(Boolean).join(' · ');
+const safe = x => String(x == null ? '' : x).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+function invOptions() {
+  const used = new Set(U().map(e => e.invoiceId).filter(Boolean));
+  return '<option value="">— ইনভয়েস (ঐচ্ছিক) —</option>' + INVS().filter(v => !used.has(v.id)).sort((a, b) => String(b.date).localeCompare(String(a.date))).map(v => `<option value="${safe(v.id)}">${safe(v.date + ' · ' + invText(v))}</option>`).join('');
+}
+window.fuInvPick = sel => {
+  const v = INVS().find(x => x.id === sel.value); if (!v) return;
+  $('fu-date').value = v.date; $('fu-cat').value = 'পণ্য ক্রয়'; $('fu-amt').value = Number(v.paid != null ? v.paid : v.amount) || ''; $('fu-note').value = invText(v);
+};
+window.fuLink = (id, invId) => { const e = U().find(x => x.id === id); if (!e) return; e.invoiceId = invId; saveState(); document.activeElement.blur(); somiRefresh(); };
+function invCell(e) {
+  const v = INVS().find(x => x.id === e.invoiceId);
+  if (v) return `<span class="block text-[11px] text-indigo-700 font-bold">🧾 ${safe(invText(v))} <button type="button" onclick="fuLink('${safe(e.id)}', '')" title="লিংক সরান">✖</button></span>`;
+  if (e.cat !== 'পণ্য ক্রয়' || !INVS().length) return '';
+  return `<select class="block text-[11px] border border-slate-300 rounded" onchange="if (this.value) fuLink('${safe(e.id)}', this.value)">${invOptions().replace('— ইনভয়েস (ঐচ্ছিক) —', '🔗 ইনভয়েস লিংক করুন')}</select>`;
+}
 window.fuDel = id => { if (!confirm('এই ব্যবহার এন্ট্রি মুছবেন? (ব্যালেন্স আবার বাড়বে)')) return; appState.fundUse = U().filter(e => e.id !== id); saveState(); somiRefresh(); };
 function renderBalance() {
     const fc = $('fund-card'); if (!fc) return;
     let c = $('fb-card');
     if (!c) { c = document.createElement('div'); c.id = 'fb-card'; c.className = 'bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden'; fc.insertAdjacentElement('afterend', c); }
     const b = balance(), neg = b.usable < 0, list = U().slice().sort((x, y) => (y.date + y.id).localeCompare(x.date + x.id));
+    if (c.contains(document.activeElement) && document.activeElement.tagName !== 'BUTTON') return;
     const row = (l, v, cls, sub) => `<tr class="border-t"><td class="${TD} ${cls || ''}">${l}${sub ? `<span class="block text-[10px] font-normal text-slate-500">${sub}</span>` : ''}</td><td class="${TD} text-right font-bold ${cls || ''}">${v}</td></tr>`;
     c.innerHTML = `<div class="px-5 py-3 bg-slate-50 border-b border-slate-100 font-bold text-sm text-slate-800">ফান্ড ব্যালেন্স — ইনভেস্টমেন্ট থেকে কত খরচ হলো, কত বাকি</div><div class="p-4 space-y-3">
       <div class="rounded-2xl p-4 ${neg ? 'bg-rose-50 border border-rose-300' : 'bg-emerald-50 border border-emerald-300'}"><div class="text-[11px] font-bold ${neg ? 'text-rose-700' : 'text-emerald-700'}">ব্যবহারযোগ্য ব্যালেন্স (নতুন পণ্য কেনা/খরচের জন্য)</div><div class="text-3xl font-bold ${neg ? 'text-rose-700' : 'text-emerald-700'}">${M(b.usable)}</div><div class="text-[11px] text-slate-600">= মোট ইনভেস্টমেন্ট ${M(b.fundTotal)} − ফান্ড থেকে ব্যবহার ${M(b.used)}</div></div>
@@ -4805,9 +4832,9 @@ function renderBalance() {
         ${row('+ বিক্রি থেকে পাওয়া নগদ (Paid অর্ডার)', M(b.paid), '', 'আনুমানিক')}${row('− লভ্যাংশ হিসেবে দেওয়া', M(b.pay))}
         ${row('আনুমানিক মোট হাতে নগদ', M(b.cash), b.cash < 0 ? 'text-rose-700' : 'text-indigo-700', '= ওনারদের ইনভেস্টমেন্ট ' + M(b.pInv) + ' + বিক্রির নগদ − ফান্ড ব্যবহার − লভ্যাংশ দেওয়া')}
       </table></div>
-      <div class="flex flex-wrap items-end gap-2 border-t pt-3"><label class="text-[11px] font-bold text-slate-600">তারিখ<input id="fu-date" type="date" class="block ${IN}"></label><label class="text-[11px] font-bold text-slate-600">কীসের জন্য<select id="fu-cat" class="block ${IN}"><option value="">— বাছুন —</option>${USE_CATS.map(k => `<option>${k}</option>`).join('')}</select></label><label class="text-[11px] font-bold text-slate-600">টাকা<input id="fu-amt" type="number" min="1" class="block w-28 ${IN}"></label><label class="text-[11px] font-bold text-slate-600">নোট<input id="fu-note" class="block w-40 ${IN}"></label><button onclick="fuAdd()" class="${BTN}">ফান্ড থেকে ব্যবহার যোগ করুন</button></div>
+      <div class="flex flex-wrap items-end gap-2 border-t pt-3"><label class="text-[11px] font-bold text-slate-600">তারিখ<input id="fu-date" type="date" class="block ${IN}"></label><label class="text-[11px] font-bold text-slate-600">কীসের জন্য<select id="fu-cat" class="block ${IN}"><option value="">— বাছুন —</option>${USE_CATS.map(k => `<option>${k}</option>`).join('')}</select></label><label class="text-[11px] font-bold text-slate-600">ইনভয়েস লিংক<select id="fu-inv" onchange="fuInvPick(this)" class="block ${IN}">${invOptions()}</select></label><label class="text-[11px] font-bold text-slate-600">টাকা<input id="fu-amt" type="number" min="1" class="block w-28 ${IN}"></label><label class="text-[11px] font-bold text-slate-600">নোট<input id="fu-note" class="block w-40 ${IN}"></label><button onclick="fuAdd()" class="${BTN}">ফান্ড থেকে ব্যবহার যোগ করুন</button></div>
       <p class="text-[11px] text-slate-500">নতুন প্রোডাক্ট ক্রয় সেভ করলে (ক্রয়মূল্য × পিস + ট্রান্সপোর্ট) অটো এখানে কেটে যায়। শোরুম অ্যাডভান্স/ডেকোরেশন ইত্যাদি এখান থেকে নিজে যোগ করুন।</p>
-      ${list.length ? `<div class="overflow-x-auto"><table class="w-full text-xs"><tr class="bg-slate-50 font-bold text-slate-600"><th class="${TH}">তারিখ</th><th class="${TH}">খাত</th><th class="${TH}">টাকা</th><th class="${TH}">নোট</th><th class="${TH}"></th></tr>${list.slice(0, 60).map(e => `<tr class="border-t"><td class="${TD}">${dt(e.date)}</td><td class="${TD} font-bold">${esc(e.cat)}${e.auto ? ' <span class="text-[10px] text-indigo-600">(অটো)</span>' : ''}</td><td class="${TD} font-bold text-rose-700">− ${M(e.amount)}</td><td class="${TD}">${esc(e.note || '')}</td><td class="${TD} whitespace-nowrap"><button onclick="somiEdit('use','${e.id}')" title="এডিট" class="text-slate-400 hover:text-indigo-600 mr-1"><i class="fa-solid fa-pen"></i></button><button onclick="fuDel('${e.id}')" class="text-slate-400 hover:text-rose-600"><i class="fa-solid fa-trash"></i></button></td></tr>`).join('')}</table></div>` : '<p class="text-xs text-slate-400">এখনো কোনো ব্যবহার নেই</p>'}</div>`;
+      ${list.length ? `<div class="overflow-x-auto"><table class="w-full text-xs"><tr class="bg-slate-50 font-bold text-slate-600"><th class="${TH}">তারিখ</th><th class="${TH}">খাত</th><th class="${TH}">টাকা</th><th class="${TH}">নোট</th><th class="${TH}"></th></tr>${list.slice(0, 60).map(e => `<tr class="border-t"><td class="${TD}">${dt(e.date)}</td><td class="${TD} font-bold">${esc(e.cat)}${e.auto ? ' <span class="text-[10px] text-indigo-600">(অটো)</span>' : ''}</td><td class="${TD} font-bold text-rose-700">− ${M(e.amount)}</td><td class="${TD}">${esc(e.note || '')}${invCell(e)}</td><td class="${TD} whitespace-nowrap"><button onclick="somiEdit('use','${e.id}')" title="এডিট" class="text-slate-400 hover:text-indigo-600 mr-1"><i class="fa-solid fa-pen"></i></button><button onclick="fuDel('${e.id}')" class="text-slate-400 hover:text-rose-600"><i class="fa-solid fa-trash"></i></button></td></tr>`).join('')}</table></div>` : '<p class="text-xs text-slate-400">এখনো কোনো ব্যবহার নেই</p>'}</div>`;
 }
 function lockedNote() {
     const c = $('partners-cards-container'); if (!c) return; const lk = (appState.partners || []).filter(p => p.locked);
@@ -8806,13 +8833,14 @@ window.somiBold = function (b) {
     let c = el('pb-card');
     if (!c) { c = document.createElement('div'); c.id = 'pb-card'; c.className = 'bg-white rounded-2xl border border-slate-200 p-4 space-y-3'; after.after(c); }
     c.style.display = admin() ? '' : 'none';
+    window.pbCanDel = admin;
+    const wd = el('wd-box'); if (wd && c.nextElementSibling !== wd) wd.before(c);
     if (c.contains(document.activeElement)) return;
     const L = (appState.payBy || []).slice().sort((a, b) => (b.date + b.id).localeCompare(a.date + a.id));
     const sums = {}; L.forEach(e => { const s = sums[e.name] = sums[e.name] || {}; s[e.cat] = (s[e.cat] || 0) + e.amount; });
-    c.innerHTML = `<p class="font-bold text-sm text-slate-800">💳 কে কত খরচ দিলেন</p>
-      ${Object.entries(sums).map(([n, s]) => `<p class="text-xs text-slate-700"><b>${h(n)}</b>: মোট ${tk(Object.values(s).reduce((a, b) => a + b, 0))} (${Object.entries(s).map(([k, v]) => h(k) + ' ' + tk(v)).join(', ')})</p>`).join('')}
+    c.innerHTML = `<p class="font-bold text-sm text-slate-800">💳 কেউ নিজের পকেট থেকে খরচ দিলে এখানে লিখুন</p><p class="text-[11px] text-slate-600">টাকাটা তার ইনভেস্টমেন্টে নিজে থেকেই যোগ হবে, উপরে আবার "নগদ জমা" দেবেন না।</p>
       <p class="text-[11px] text-slate-500">পণ্যের দাম ও ট্রান্সপোর্ট ফান্ড থেকে কাটা হয় ক্রয় সেভ করার সময়, তাই ক্রয় ফর্মেও সেগুলো লিখবেন।</p><div id="pb-new" class="space-y-2 border-t pt-2"><input type="date" data-d value="${today()}" class="${IN}">${rowHtml()}<button type="button" data-save class="bg-indigo-600 text-white rounded-lg px-4 py-2 text-xs font-bold">খরচ যোগ করুন</button></div>
-      <div style="max-height:260px;overflow:auto">${L.map(e => `<div class="flex justify-between gap-2 border-t py-1 text-xs text-slate-700"><span>${h(e.date)} · <b>${h(e.name)}</b> · ${h(e.cat)}${e.note ? ' · ' + h(e.note) : ''}</span><span>${tk(e.amount)} <button type="button" onclick="pbDel('${e.id}')">🗑️</button></span></div>`).join('')}</div>`;
+      `;
     c.querySelector('[data-save]').onclick = () => {
       const f = el('pb-new'), list = read(f), date = f.querySelector('[data-d]').value;
       if (!date || !list.length || !list[0].pid) { showToast('তারিখ, নাম ও টাকা দিন', 'error'); return; }
