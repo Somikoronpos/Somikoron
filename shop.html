@@ -663,6 +663,20 @@ var store = {
 
 /* ---------- state ---------- */
 var db = null, meta = null, P = [], V = {}, cart = ls.get('somi_cart', []), cat = '', query = '';
+var VW = {};
+/* পণ্য ভিউ: প্রতিবার পণ্য খুললে গোনা হয়; স্টাফ লিংকে (src=staff) গোনা হয় না */
+function countView(k) {
+  if (!db || SRC === 'staff') return;
+  VW[k] = (VW[k] || 0) + 1;
+  var u = {}; u[k] = firebase.firestore.FieldValue.increment(1);
+  db.doc('views/all').set(u, {merge: true}).catch(function () {});
+}
+/* পপুলার = সবচেয়ে বেশি ভিউ পাওয়া ১০টি পণ্য (অন্তত ৫ ভিউ) */
+function popSet() {
+  var o = {};
+  P.filter(function (p) { return VW[p.k] >= 5; }).sort(function (a, b) { return VW[b.k] - VW[a.k]; }).slice(0, 10).forEach(function (p) { o[p.k] = 1; });
+  return o;
+}
 var sel = null, form = ls.get('somi_form', {name:'', phone:'', address:'', loc:'ctg_city', note:''});
 function lsg(k) { try { return JSON.parse(localStorage.getItem(k)) || []; } catch (e) { return []; } }
 function lss(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
@@ -1340,7 +1354,7 @@ function boot() {
       });
     }
     cget('catalog/banner', function (d) { OCC = d; ntc(); occ(); });
-    function fresh() { cget('catalog/tax', function (d) { TAX = d || {}; if (meta) render(); }, 30000);
+    function fresh() { cget('views/all', function (d) { VW = d || {}; if (meta) render(); }, 60000); cget('catalog/tax', function (d) { TAX = d || {}; if (meta) render(); }, 30000);
     cget('catalog/catimg', function (d) { CIMG = d || {}; if (meta) render(); }, 30000); }
     fresh();
     document.addEventListener('visibilitychange', function () { if (!document.hidden) fresh(); });
@@ -1727,8 +1741,11 @@ function render() {
   if (location.hash.indexOf('#track') === 0) return;
   try { var wb = $('walbtn'); if (wb) wb.style.display = (meta && ((meta.cn && meta.cn.on) || (meta.cc && meta.cc.length))) ? '' : 'none'; } catch (e) {}
   var cs = cats(), list = visible(), s = shop();
-  if (sortM) list = list.slice().sort(function (a, b) { var f = function (p) { return p.v.reduce(function (m, v) { return Math.min(m, priceOf(p, v)); }, 1e12); }; return sortM === 'lo' ? f(a) - f(b) : f(b) - f(a); });
-  var h = menuHtml() + (dep || sub || colF ? '' : bannerHtml() + flashHtml() + fdStrip() + '<div id="trendsec">' + dealsHtml() + '</div>' + rvHtml()) + '<div style="padding:0 12px 4px;display:flex;justify-content:space-between;gap:8px"><button type="button" onclick="wlTog()" style="padding:6px 12px;border-radius:10px;border:1px solid #cbd5e1;font-size:13px;background:' + (wlOnly ? '#fee2e2' : '#fff') + '">❤️ পছন্দের (' + bn(wl.length) + ')</button>' + filterBtn() + '<select id="sortsel" style="padding:6px 10px;border-radius:10px;border:1px solid #cbd5e1;font-size:13px"><option value="">সাজান: ডিফল্ট</option><option value="lo"' + (sortM === 'lo' ? ' selected' : '') + '>দাম: কম → বেশি</option><option value="hi"' + (sortM === 'hi' ? ' selected' : '') + '>দাম: বেশি → কম</option></select></div>';
+  var POP = popSet();
+  if (sortM === 'onlypop') list = list.filter(function (p) { return POP[p.k]; });
+  if (sortM === 'pop' || sortM === 'onlypop') list = list.slice().sort(function (a, b) { return (VW[b.k] || 0) - (VW[a.k] || 0); });
+  else if (sortM) list = list.slice().sort(function (a, b) { var f = function (p) { return p.v.reduce(function (m, v) { return Math.min(m, priceOf(p, v)); }, 1e12); }; return sortM === 'lo' ? f(a) - f(b) : f(b) - f(a); });
+  var h = menuHtml() + (dep || sub || colF ? '' : bannerHtml() + flashHtml() + fdStrip() + '<div id="trendsec">' + dealsHtml() + '</div>' + rvHtml()) + '<div style="padding:0 12px 4px;display:flex;justify-content:space-between;gap:8px"><button type="button" onclick="wlTog()" style="padding:6px 12px;border-radius:10px;border:1px solid #cbd5e1;font-size:13px;background:' + (wlOnly ? '#fee2e2' : '#fff') + '">❤️ পছন্দের (' + bn(wl.length) + ')</button>' + filterBtn() + '<select id="sortsel" style="padding:6px 10px;border-radius:10px;border:1px solid #cbd5e1;font-size:13px"><option value="">সাজান: ডিফল্ট</option><option value="pop"' + (sortM === 'pop' ? ' selected' : '') + '>' + LL('👁 বেশি ভিউ আগে', '👁 Most viewed') + '</option><option value="onlypop"' + (sortM === 'onlypop' ? ' selected' : '') + '>' + LL('🔥 শুধু পপুলার', '🔥 Popular only') + '</option><option value="lo"' + (sortM === 'lo' ? ' selected' : '') + '>দাম: কম → বেশি</option><option value="hi"' + (sortM === 'hi' ? ' selected' : '') + '>দাম: বেশি → কম</option></select></div>';
   if (cs.length) h += '<div class="chips"><button class="chip' + (cat ? '' : ' on') + '" data-act="cat" data-c="">সব</button>' + cs.map(function (c) { return '<button class="chip' + (cat === c ? ' on' : '') + '" data-act="cat" data-c="' + esc(c) + '">' + esc(c) + '</button>'; }).join('') + '</div>';
   if (!list.length) h += '<div class="empty">কোনো পণ্য পাওয়া যায়নি</div>';
   else h += '<div class="grid">' + list.map(function (p) {
@@ -1736,9 +1753,10 @@ function render() {
     var pcn = isOf && olo > lo ? Math.round((1 - lo / olo) * 100) : 0, sa = meta && meta.sa ? (meta.sa[p.k] | 0) : 0, rt = meta && meta.rt ? meta.rt[p.k] : null, sr = [];
     if (sa > 0) { var sn = sa >= 1000 ? Math.floor(sa / 1000) + 'K+' : String(sa); sr.push(LL(bn(sn) + ' বিক্রি', sn + ' sold')); }
     if (rt && rt[1] > 0) sr.push('<span class="rs">★</span> ' + bn(rt[0]) + ' (' + bn(rt[1]) + ')');
+    if (VW[p.k]) sr.push('👁 ' + LL(bn(VW[p.k]) + ' ভিউ', VW[p.k] + ' views'));
     return '<button class="card" data-act="open" data-p="' + esc(p.k) + '">' + (isOf ? '<span class="ofb">🏷 ' + esc(oname(offerOn(p))) + '</span>' : '') + (st <= 0 ? '<span class="oos">স্টক শেষ</span>' : '') +
       '<div class="ph"' + (filtering() ? ' data-f="1"' : '') + ' data-pid="' + esc(p.k) + '" data-iv="' + (p.iv | 0) + '">🛍️</div>' + (st > 0 ? '<span class="qa" role="button" tabindex="0" data-act="qadd" data-p="' + esc(p.k) + '" aria-label="' + LL('কার্টে যোগ করুন', 'Add to cart') + '"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20.5" r="1.3"/><circle cx="18" cy="20.5" r="1.3"/><path d="M1.5 2.5h3.4l2.4 11.6a2 2 0 0 0 2 1.6h8.2a2 2 0 0 0 2-1.5l1.5-7.4H5.6"/><path d="M14 5.5v5M11.5 8h5"/></svg></span>' : '') +
-      '<div class="ci"><div class="cn">' + bLogo(p.b) + (isOf ? '<span class="tg">Sale</span>' : '') + esc(p.n) + '</div>' + (sr.length ? '<div class="sr" data-noi18n>' + sr.join(' <i>|</i> ') + '</div>' : '') + spBadge(p) + dots(p) + (p.b ? '<div class="cb">' + esc(p.b) + '</div>' : '') +
+      '<div class="ci"><div class="cn">' + bLogo(p.b) + (isOf ? '<span class="tg">Sale</span>' : '') + (POP[p.k] ? '<span class="tg" data-noi18n>🔥 ' + LL('পপুলার', 'Popular') + '</span>' : '') + esc(p.n) + '</div>' + (sr.length ? '<div class="sr" data-noi18n>' + sr.join(' <i>|</i> ') + '</div>' : '') + spBadge(p) + dots(p) + (p.b ? '<div class="cb">' + esc(p.b) + '</div>' : '') +
       '<div class="cp' + (isOf ? ' r' : '') + '">' + (lo === hi ? money(lo) : money(lo) + ' – ' + money(hi)) + (isOf ? ' <s class="was">' + money(olo) + '</s>' : '') + (pcn > 0 ? ' <span class="pcb2">-' + bn(pcn) + '%</span>' : '') + '</div>' + (shop().fd && st > 0 ? '<div class="fsd" data-noi18n>🚚 ' + LL('সিটিতে ফ্রি ডেলিভারি', 'Free delivery in city') + '</div>' : '') + '</div></button>';
   }).join('') + '</div>';
   h += rvBlock(revAll(), 'h');
@@ -1763,7 +1781,7 @@ function closeSheet() { $('sheet').innerHTML = ''; document.body.style.overflow 
 /* ---------- product sheet ---------- */
 function openProduct(pid) {
   var p = P.filter(function (x) { return x.k === pid; })[0]; if (!p) return;
-  rvAdd(pid); rvF = 'all';
+  rvAdd(pid); rvF = 'all'; countView(pid);
   var colors = colorsOf(p);
   var c0 = colors.filter(function (c) { return p.v.some(function (v) { return ck(v.c) === ck(c) && stockOf(v.i) > 0; }); })[0] || colors[0];
   sel = {p: p, color: c0, vid: null, qty: 1, imgs: [], at: 0};
@@ -1973,6 +1991,7 @@ function drawProduct() {
   var h = '<div class="sh"><b>' + esc(p.n) + '</b><button class="x" data-act="closeSheet">✕</button></div><div id="gal"></div>';
   if (p.b) h += '<div class="mini">' + bLogo(p.b) + esc(p.b) + '</div>';
   h += '<div class="cp" style="font-size:20px;margin:4px 0">' + (cur ? money(priceOf(p, cur)) + (offerOn(p) ? ' <s class="was" style="font-size:14px">' + money(cur.p) + '</s> <span class="ofb2">🏷 ' + esc(oname(offerOn(p))) + '' + (offerOn(p).e ? ' • ' + LL(fdate(offerOn(p).e) + ' পর্যন্ত', 'Until ' + fdate(offerOn(p).e)) + cdown(offerOn(p).e) : '') + '</span>' : '') : '') + '</div>';
+  if (VW[p.k]) h += '<div class="mini" data-noi18n>' + (popSet()[p.k] ? '<b>🔥 ' + LL('পপুলার', 'Popular') + '</b> · ' : '') + '👁 ' + LL(bn(VW[p.k]) + ' বার দেখা হয়েছে', 'Viewed ' + VW[p.k] + ' times') + '</div>';
   h += extraRow(p, onlyNoSize) + buyersHtml(p);
   h += '<button type="button" class="btn alt" style="margin:6px 0" onclick="shareP(\'' + esc(p.k) + '\')">📤 শেয়ার করুন (WhatsApp / Facebook)</button>' + waBtn(p);
   if (p.d) h += '<p style="font-size:14px;color:#334155;margin:6px 0;white-space:pre-line">' + fmtDesc(p.d) + '</p>';
@@ -2350,7 +2369,14 @@ function drawTrack(id, o) {
   if (!cancelled) h += '<button class="btn alt" style="margin-top:14px" data-act="rebuy" data-id="' + esc(id) + '">🔁 আবার কিনুন (এই অর্ডারের পণ্য কার্টে)</button>';
   if (s.phone || s.wa) h += '<div class="row" style="margin-top:14px">' + (s.phone ? '<a class="btn alt" style="text-decoration:none" href="tel:' + esc(s.phone) + '">📞 কল করুন</a>' : '') + (s.wa ? '<a class="btn alt" style="text-decoration:none;margin-top:0" target="_blank" rel="noopener" href="https://wa.me/' + waNum(s.wa) + '?text=' + encodeURIComponent('অর্ডার ' + fmtCode(id) + ' সম্পর্কে জানতে চাই') + '">WhatsApp</a>' : '') + '</div>';
   $('app').innerHTML = h + '</div>';
-  window.__rv = window.__rv || 0;
+  window.__rv = window.__rv || 0;    if (location.hash.indexOf('&rv=1') > 0 && !o.rv) {
+      var st = $('stars'), b = document.createElement('div'); b.className = 'ban in';
+      b.innerHTML = (st ? '⭐ ধন্যবাদ! নিচে স্টার দিয়ে আপনার রিভিউ দিন।' : 'অর্ডারটি "ডেলিভারি সম্পন্ন" হিসেবে আপডেট হলে এখানে রিভিউ দিতে পারবেন।') +
+        (s.fb ? ' <a target="_blank" rel="noopener" href="' + esc(s.fb) + '">Facebook পেজেও রিভিউ দিন</a>' : '');
+      $('app').prepend(b);
+      if (st) st.scrollIntoView({block: 'center'});
+    }
+
 }
 
 /* ---------- routing ---------- */

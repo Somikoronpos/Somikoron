@@ -9364,6 +9364,16 @@ window.somiDescSave = function (b) {
     if (s.courierNote) out.push(['বিস্তারিত', s.courierNote]);
     return out;
   };
+  /* রিভিউ QR: অনলাইন অর্ডার → শপের রিভিউ পেজ; দোকানের বিক্রি → Facebook পেজ */
+  function reviewLink(s) {
+    let fb = String((((appState.shop || {}).cfg || {}).fb) || '').trim(), shop = '';
+    if (fb && !/^https?:\/\//i.test(fb)) fb = 'https://' + fb;
+    try { if (fb) fb = new URL(fb).href; } catch (e) { fb = ''; }
+    try { const u = new URL('shop.html', location.href); if (/^https?:$/.test(u.protocol)) shop = u.href; } catch (e) {}
+    if (s.onlineId && shop) return [shop + '#track=' + s.onlineId + '&rv=1', 'রিভিউ দিতে স্ক্যান করুন'];
+    if (fb) return [fb, 'Facebook-এ রিভিউ দিন'];
+    return shop ? [shop, 'অনলাইন শপ'] : null;
+  }
   function label(s) {
     const me = sender(), paid = s.paymentStatus === 'Paid';
     const code = trackOf(s), oc = orderCode(s);
@@ -9374,11 +9384,11 @@ window.somiDescSave = function (b) {
     const total = items.reduce((a, x) => a + x[0], 0);
     return '<div class="page"><div class="frame">' +
       '<div class="row top"><div>Sales Order</div><div>' + h(courier || 'Parcel') + '</div></div>' +
-      '<div class="bar">' + barcode(code) + '<b>' + (code === s.trackingNo ? 'Courier Tracking: ' : 'Tracking Number: ') + h(code) + '</b></div>' +
+      '<div class="bar">' + barcode(code) + '<b>' + (code === s.trackingNo ? 'Courier Tracking: ' : 'Tracking Number: ') + h(code) + '</b><div class="who">' + h(s.customer) + (s.phone && s.phone !== 'N/A' ? ' &nbsp;|&nbsp; ' + h(s.phone) : '') + '</div></div>' +
       '<div class="row mid"><div class="brand">সমীকরণ<small>SOMIKORON</small></div><div class="side"><div>' + h(s.location === 'shop_pickup' ? 'PICKUP' : 'DELIVERY') + '</div><div>' + h(me.weight || '—') + '</div><div>' + (paid ? 'PAID' : 'COD') + '</div><div>৳ ' + amount.toLocaleString('en-IN') + '</div></div></div>' +
       '<div class="one">' + window.somiRefLines(s).filter(([k]) => k !== 'ট্র্যাকিং নম্বর').concat([['ইনভয়েস নম্বর', s.invoiceId]]).map(([k, v]) => h(k) + ': <b>' + h(v) + '</b>').join('<br>') + '</div>' +
       '<div class="row dates"><div>Order: ' + h(day(s.iso)) + '</div><div>Print: ' + h(day(new Date().toISOString().slice(0, 10))) + '</div></div>' +
-      '<div class="row bottom"><div class="left"><div class="qr">' + qr((oc || s.invoiceId) + '\n' + (s.phone || '') + '\nTk ' + amount) + '</div></div>' +
+      '<div class="row bottom"><div class="left">' + (rv => rv ? '<div class="qr">' + qr(rv[0]) + '<small>' + rv[1] + '</small></div>' : '')(reviewLink(s)) + '</div>' +
       '<div class="right"><div class="rec"><b>প্রাপক:</b> <strong>' + h(s.customer) + '</strong><p>' + h(s.address && s.address !== 'N/A' ? s.address : s.locationLabel) + '</p><p class="ph">📱 ' + h(s.phone) + '</p></div>' +
       '<div class="snd"><b>প্রেরক:</b> ' + h(me.name) + '<p>' + h(me.addr) + '</p><p>' + h(me.phone) + '</p></div></div></div>' +
       '<div class="box" data-track="' + h(code) + '" data-inv="' + h(s.invoiceId) + '" data-who="' + h(s.customer) + '"><p class="cap">পণ্য: মোট ' + total + ' পিস</p><div class="items">' + list + '</div></div></div></div>';
@@ -9390,7 +9400,7 @@ window.somiDescSave = function (b) {
     '.bar{padding:2mm 4mm .5mm;text-align:center;font-size:11pt}.bar svg{display:block;width:100%;height:14mm;margin-bottom:.5mm}' +
     '.brand{flex:1.6;display:flex;flex-direction:column;justify-content:center;align-items:center;font-size:23pt;font-weight:800}.brand small{font-size:9pt;letter-spacing:2px}' +
     '.side{flex:1}.side div{text-align:center;font-weight:800;font-size:11pt;padding:.5mm;border-bottom:1px solid #000}.side div:last-child{border-bottom:0;font-size:15pt}' +
-    '.one{text-align:center;padding:1mm;font-size:8.5pt;line-height:1.35}.bottom{height:33mm;flex:none}.left{width:33mm;padding:2mm;display:flex;align-items:center;justify-content:center}.qr svg{display:block;width:27mm;height:27mm}' +
+    '.one{text-align:center;padding:1mm;font-size:8.5pt;line-height:1.35}.bottom{height:33mm;flex:none}.left{width:33mm;padding:2mm;display:flex;align-items:center;justify-content:center}.qr svg{display:block;width:25mm;height:25mm;margin:0 auto}.qr small{display:block;text-align:center;font-size:6.5pt;font-weight:800;margin-top:.8mm}.who{font-size:11pt;font-weight:800;overflow-wrap:anywhere}' +
     '.right{flex:1;display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere}.rec{flex:1;min-height:0;padding:1.5mm 2mm;font-size:10pt;line-height:1.25;overflow:hidden}.rec strong{font-size:1.2em}.ph{font-size:1.25em;font-weight:800}' +
     '.snd{border-top:2px solid #000;padding:1mm 2mm;font-size:7.5pt;line-height:1.25}' +
     '.box{flex:1;min-height:0;display:flex;flex-direction:column;padding:1.5mm 2mm}.cap{font-size:8pt;font-weight:800;border-bottom:1px solid #000;padding-bottom:.5mm;margin-bottom:.8mm}' +
@@ -9619,6 +9629,29 @@ window.somiDescSave = function (b) {
   new MutationObserver(later).observe(tab, {childList: true, subtree: true});
   tab.addEventListener('input', later);
   apply(); window.addEventListener('load', apply);
+})();
+</script>
+<script>
+/* অনলাইন ট্যাব: কোন পণ্য কতবার দেখা হয়েছে */
+(function () {
+  const tab = document.getElementById('tab-online'); if (!tab) return;
+  const esc = x => String(x).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const box = document.createElement('details');
+  box.className = 'bg-white rounded-2xl border border-slate-200 p-3 mb-3';
+  box.innerHTML = '<summary class="font-bold text-sm text-slate-800 cursor-pointer">👁 সবচেয়ে বেশি দেখা পণ্য</summary><div class="text-xs text-slate-700" style="max-height:360px;overflow:auto"></div>';
+  box.addEventListener('toggle', async () => {
+    if (!box.open) return;
+    const out = box.lastElementChild; out.textContent = 'লোড হচ্ছে...';
+    try {
+      const db = window.__onl.db();
+      const [v, cat] = await Promise.all([db.doc('views/all').get(), db.collection('catalog').get()]);
+      const names = {}; cat.docs.forEach(d => { const p = d.data().p; if (Array.isArray(p)) p.forEach(x => { names[x.k] = x.n; }); });
+      const rows = Object.entries(v.exists ? v.data() : {}).filter(([k]) => names[k]).sort((x, y) => y[1] - x[1]);
+      out.innerHTML = rows.length ? rows.map(([k, n], i) => '<div class="flex justify-between gap-3 border-t py-1"><span>' + (i + 1) + '. ' + esc(names[k]) + '</span><b>' + Number(n) + ' বার</b></div>').join('') : '<p class="mt-2">এখনো কোনো ভিউ জমা হয়নি।</p>';
+    } catch (e) { out.textContent = 'আনা যায়নি: ' + (e.code || e.message); }
+  });
+  const put = () => { if (tab.firstElementChild !== box) tab.prepend(box); };
+  new MutationObserver(put).observe(tab, {childList: true}); put();
 })();
 </script>
 </body>
