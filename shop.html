@@ -2613,5 +2613,17 @@ header .cartb{border-radius:999px !important}
 header #walbtn{box-sizing:border-box;background:linear-gradient(180deg,#f0fdf4,#dcfce7) !important;color:#14532d !important;border:2px solid #16a34a !important;border-radius:999px !important;padding:4px 12px !important;font-weight:800 !important;box-shadow:0 2px 0 #15803d}
 header #walbtn:active{transform:translateY(2px);box-shadow:none}
 </style>
+<style id="somi-hdr-align">
+/* মোবাইল হেডার: ওয়ালেট = ট্র্যাক অর্ডারের সমান চওড়া, ভাষা বাটন = কার্ট + লগইনের সমান */
+@media(max-width:899px){
+ header .hdr-r{display:grid;grid-template-columns:auto auto auto;gap:6px 5px;align-items:center}
+ header .hdr-r .hdr-lang,header .hdr-r .hdr-act{display:contents}
+ header .hdr-r #walbtn{grid-area:1/1;justify-self:stretch;height:34px;padding:0 8px !important;font-size:12px;line-height:1}
+ header .hdr-r .lsw{grid-area:1/2/2/4;justify-self:stretch;width:auto;height:34px;font-size:12.5px;line-height:26px}
+ header .hdr-r [data-act="track"]{grid-area:2/1;height:34px;white-space:nowrap}
+ header .hdr-r .cartb{grid-area:2/2}
+ header .hdr-r #accbtn{grid-area:2/3;justify-self:end}
+}
+</style>
 </body>
 </html>
