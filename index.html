@@ -8156,7 +8156,7 @@ window.smScan=async function(){if(!('BarcodeDetector' in window)){alert('এই 
  const o=document.createElement('div');o.style.cssText='position:fixed;inset:0;z-index:2147483200;background:#000';o.innerHTML='<video autoplay playsinline style="width:100%;height:100%;object-fit:cover"></video><button style="position:fixed;top:12px;right:16px;color:#fff;font-size:30px">✕</button>';document.body.appendChild(o);
  let stream;try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}})}catch(e){o.remove();alert('ক্যামেরার অনুমতি দিন');return}
  const v=o.querySelector('video');v.srcObject=stream;const det=new BarcodeDetector();let on=true;const stop=()=>{on=false;stream.getTracks().forEach(t=>t.stop());o.remove()};o.querySelector('button').onclick=stop;
- (async()=>{while(on){try{const r=await det.detect(v);if(r.length){let c=r[0].rawValue.split(/[,\n]/)[0];if(/^[A-Z0-9]{12}$/.test(c))c=c.replace(/(.{4})(?=.)/g,'$1-');stop();const i=document.querySelector('input[type=search],#pos-search,#search-input');if(i){i.value=c;i.dispatchEvent(new Event('input',{bubbles:true}));document.getElementById('sm-ov')&&(document.getElementById('sm-ov').style.display='none')}else alert('স্ক্যান: '+c);return}}catch(e){}await new Promise(r=>setTimeout(r,300))}})()};
+ (async()=>{while(on){try{const r=await det.detect(v);if(r.length){const c=r[0].rawValue;stop();const i=document.querySelector('input[type=search],#pos-search,#search-input');if(i){i.value=c;i.dispatchEvent(new Event('input',{bubbles:true}));document.getElementById('sm-ov')&&(document.getElementById('sm-ov').style.display='none')}else alert('স্ক্যান: '+c);return}}catch(e){}await new Promise(r=>setTimeout(r,300))}})()};
 /* অফলাইন: সার্ভিস ওয়ার্কার + অফলাইন বার */
 if('serviceWorker' in navigator&&/^https?:/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(()=>{});
 function net(){let b=$('sm-off');if(!navigator.onLine&&!b){b=document.createElement('div');b.id='sm-off';b.textContent='📴 ইন্টারনেট নেই — বিক্রি চালিয়ে যান, নেট এলে নিজে থেকে সিঙ্ক হবে';b.style.cssText='position:fixed;top:0;left:0;right:0;z-index:2147483300;background:#e11d48;color:#fff;text-align:center;font-size:12px;font-weight:700;padding:4px';document.body.appendChild(b)}else if(navigator.onLine&&b)b.remove()}
@@ -9347,14 +9347,8 @@ window.somiDescSave = function (b) {
     const q = qrcode(0, 'M'); q.addData(text.replace(/[^\x20-\x7e\n]/g, '')); q.make();
     return q.createSvgTag({cellSize: 4, margin: 0, scalable: true});
   }
-  /* উপরের কোড স্ক্যান করলে: অর্ডার নম্বর, নাম, মোবাইল। ১ডি বারকোডে এত তথ্য ২০৩ ডিপিআই প্রিন্টে পড়া যায় না, তাই QR */
+  /* উপরের বারকোড ও তার নিচের লেখায় একই নম্বর */
   const refNo = s => orderCode(s) || 'SMK-' + String(s.iso || '').replace(/-/g, '').slice(2) + '-' + String(s.invoiceId).replace(/^INV-/, '').replace(/-/g, '');
-  function scanCode(s) {
-    const no = refNo(s), name = String(s.customer || '').replace(/[,\s]+/g, ' ').trim(), phone = s.phone && s.phone !== 'N/A' ? String(s.phone).trim() : '';
-    if (!window.qrcode) return '';
-    const q = qrcode(0, 'M'); q.addData(unescape(encodeURIComponent([no, name, phone].filter(Boolean).join('\n')))); q.make();
-    return '<div class="sq">' + q.createSvgTag({cellSize: 4, margin: 0, scalable: true}) + '</div>';
-  }
   const day = d => String(d || '').split('-').reverse().join('/');
   /* অনলাইন অর্ডারের নম্বর (LEE6-5S3X-MZB9), অনলাইন না হলে ফাঁকা */
   const orderCode = s => s && s.onlineId ? String(s.onlineId).replace(/(.{4})(?=.)/g, '$1-') : '';
@@ -9392,7 +9386,7 @@ window.somiDescSave = function (b) {
     const total = items.reduce((a, x) => a + x[0], 0);
     return '<div class="page"><div class="frame">' +
       '<div class="row top"><div>Sales Order</div><div>' + h(courier || 'Parcel') + '</div></div>' +
-      '<div class="bar">' + scanCode(s) + '<b>' + (oc ? 'সমীকরণ অনলাইন অর্ডার ট্র্যাকিং নম্বর' : 'ট্র্যাকিং নম্বর') + ':<br><span style="font-size:14pt;white-space:nowrap">' + h(refNo(s)) + '</span></b></div>' +
+      '<div class="bar">' + barcode(refNo(s)) + '<b>' + (oc ? 'সমীকরণ অনলাইন অর্ডার ট্র্যাকিং নম্বর' : 'ট্র্যাকিং নম্বর') + ': ' + h(refNo(s)) + '</b></div>' +
       '<div class="row mid"><div class="brand">সমীকরণ<small>SOMIKORON</small></div><div class="side"><div>' + h(s.location === 'shop_pickup' ? 'PICKUP' : 'DELIVERY') + '</div><div>' + h(me.weight || '—') + '</div><div>' + (paid ? 'PAID' : 'COD') + '</div><div>৳ ' + amount.toLocaleString('en-IN') + '</div></div></div>' +
       '<div class="one">' + window.somiRefLines(s).filter(([k]) => k !== 'ট্র্যাকিং নম্বর' && k !== 'সমীকরণ অনলাইন অর্ডার নম্বর').concat([['ইনভয়েস নম্বর', s.invoiceId]]).map(([k, v]) => h(k) + ': <b>' + h(v) + '</b>').join('<br>') + '</div>' +
       '<div class="row dates"><div>Order: ' + h(day(s.iso)) + '</div><div>Print: ' + h(day(new Date().toISOString().slice(0, 10))) + '</div></div>' +
@@ -9405,8 +9399,7 @@ window.somiDescSave = function (b) {
     '.page{width:4in;height:5.96in;padding:3mm;overflow:hidden;break-after:page}.page:last-child{break-after:auto}' +
     '.frame{height:100%;border:2px solid #000;display:flex;flex-direction:column}.row{display:flex}.frame>div{border-bottom:2px solid #000}.frame>div:last-child{border-bottom:0}' +
     '.row>div+div{border-left:2px solid #000}.top>div,.dates>div{flex:1;text-align:center;padding:1mm;font-size:9pt}' +
-    '.bar{padding:2mm 2.5mm 1mm;text-align:center;font-size:9.5pt}.bar{display:flex;align-items:center;gap:3mm;text-align:left;line-height:1.5}.bar .sq{flex:none}.bar .sq svg{display:block;width:21mm;height:21mm}.bar>b{font-size:10.5pt}' +
-    '.brand{flex:1.6;display:flex;flex-direction:column;justify-content:center;align-items:center;font-size:23pt;font-weight:800}.brand small{font-size:9pt;letter-spacing:2px}' +
+    '.bar{padding:2mm 2.5mm 1mm;text-align:center;font-size:9.5pt}.bar{padding:2mm 2mm 1mm;text-align:center}.bar svg{display:block;width:calc(100% - 6mm);height:15mm;margin:0 auto 1mm}.bar b{display:block;white-space:nowrap;font-size:8.5pt}.brand{flex:1.6;display:flex;flex-direction:column;justify-content:center;align-items:center;font-size:23pt;font-weight:800}.brand small{font-size:9pt;letter-spacing:2px}' +
     '.side{flex:1}.side div{text-align:center;font-weight:800;font-size:11pt;padding:.5mm;border-bottom:1px solid #000}.side div:last-child{border-bottom:0;font-size:15pt}' +
     '.one{text-align:center;padding:1mm;font-size:8.5pt;line-height:1.35}.bottom{height:33mm;flex:none}.left{width:33mm;padding:2mm;display:flex;align-items:center;justify-content:center}.qr svg{display:block;width:25mm;height:25mm;margin:0 auto}.qr small{display:block;text-align:center;font-size:6.5pt;font-weight:800;margin-top:.8mm}.who{font-size:11pt;font-weight:800;overflow-wrap:anywhere}' +
     '.right{flex:1;display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere}.rec{flex:1;min-height:0;padding:1.5mm 2mm;font-size:10pt;line-height:1.25;overflow:hidden}.rec strong{font-size:1.2em}.ph{font-size:1.25em;font-weight:800}' +
