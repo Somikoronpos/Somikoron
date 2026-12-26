@@ -1994,7 +1994,7 @@ function drawProduct() {
   if (VW[p.k]) h += '<div class="mini" data-noi18n>' + (popSet()[p.k] ? '<b>🔥 ' + LL('পপুলার', 'Popular') + '</b> · ' : '') + '👁 ' + LL(bn(VW[p.k]) + ' বার দেখা হয়েছে', 'Viewed ' + VW[p.k] + ' times') + '</div>';
   h += extraRow(p, onlyNoSize) + buyersHtml(p);
   h += '<button type="button" class="btn alt" style="margin:6px 0" onclick="shareP(\'' + esc(p.k) + '\')">📤 শেয়ার করুন (WhatsApp / Facebook)</button>' + waBtn(p);
-  if (p.d) h += '<p style="font-size:14px;color:#334155;margin:6px 0;white-space:pre-line">' + fmtDesc(p.d) + '</p>';
+  var ds = LL(p.d || p.de, p.de || p.d); if (ds) h += '<p data-noi18n style="font-size:14px;color:#334155;margin:6px 0;white-space:pre-line">' + fmtDesc(ds) + '</p>';
   if (colors.length > 1 || (colors[0] && colors[0] !== '')) h += '<div class="lbl">রং</div><div class="opts">' + colors.map(function (c) { return '<button class="opt' + (ck(c) === ck(sel.color) ? ' on' : '') + '" data-act="color" data-c="' + esc(c) + '">' + dot(c, 16) + (hex(c) ? ' ' : '') + esc(c || 'অন্যান্য') + '</button>'; }).join('') + '</div>';
   h += extraHtml(p) + '<div id="szbox"></div>';
   if (!onlyNoSize) {

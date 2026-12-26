@@ -7048,7 +7048,7 @@ function buildCatalog() {
   const s = S(), prods = [], stock = {};
   groups().forEach(g => {
     const it = s.items[g.pid]; if (!it || !it.on) return;
-    const P0 = {k: g.pid, n: g.name, b: g.brand, c: it.cat || '', d: it.d || '', iv: it.iv || 0, vd: String(it.vid || '').slice(0, 300),
+    const P0 = {k: g.pid, n: g.name, b: g.brand, c: it.cat || '', d: it.d || '', de: it.de || '', iv: it.iv || 0, vd: String(it.vid || '').slice(0, 300),
       v: g.v.map(i => ({i: i.id, c: i.color || '', s: i.size || 'No Size', m: i.measure || '', p: Number(i.sellPrice) || 0}))};
     const off = onlineOffer(g.k); if (off) P0.of = {t: off.type, v: Number(off.value) || 0, f: off.from || '', e: off.to || '', n: String(off.name || '').slice(0, 40), ne: String(off.nameEn || somiBn2En(off.name || '')).slice(0, 40)};
     prods.push(P0);
@@ -7466,14 +7466,18 @@ function catalogHTML() {
   gs = gs.slice(0, catLimit);
   const cats = [...new Set(Object.values(s.items).map(i => i.cat).filter(Boolean))];
   const rows = gs.map(g => {
-    const it = s.items[g.pid] || {}, prices = g.v.map(i => Number(i.sellPrice) || 0), lo = Math.min(...prices), hi = Math.max(...prices);
+    const it = s.items[g.pid] || {};
+    /* আগের শুধু-ইংরেজি বিবরণ English ট্যাবে যাবে */
+    if (it.d && it.de === undefined && !/[\u0985-\u09B9]/.test(it.d)) { it.de = it.d; it.d = ''; }
+    const prices = g.v.map(i => Number(i.sellPrice) || 0), lo = Math.min(...prices), hi = Math.max(...prices);
     return `<div class="border border-slate-200 rounded-xl p-3 flex gap-3 ${it.on ? 'bg-emerald-50/40' : ''}">
       <div data-oth="${g.pid}" data-iv="${it.iv || 0}" class="w-16 h-16 rounded-lg bg-slate-100 overflow-hidden flex items-center justify-center text-slate-400 shrink-0 text-xl">📷</div>
       <div class="flex-1 min-w-0 space-y-1.5">
-        <div class="flex flex-wrap items-center gap-x-3 gap-y-1"><label class="flex items-center gap-1.5 font-bold text-sm cursor-pointer"><input type="checkbox" data-of="on" data-pid="${g.pid}" data-k="${esc(g.k)}" ${it.on ? 'checked' : ''}> অনলাইনে দেখাও</label><span class="font-bold text-sm truncate">${esc(g.name)}${g.brand ? ' • ' + esc(g.brand) : ''}</span><button type="button" onclick="somiDesc(this,'${g.pid}')" class="px-2.5 py-1 rounded-lg border border-indigo-200 bg-indigo-50 text-indigo-700 text-xs font-bold">${it.d ? '✏️ বিবরণ এডিট' : '➕ বিবরণ যোগ'}</button></div>
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-1"><label class="flex items-center gap-1.5 font-bold text-sm cursor-pointer"><input type="checkbox" data-of="on" data-pid="${g.pid}" data-k="${esc(g.k)}" ${it.on ? 'checked' : ''}> অনলাইনে দেখাও</label><span class="font-bold text-sm truncate">${esc(g.name)}${g.brand ? ' • ' + esc(g.brand) : ''}</span><button type="button" onclick="somiDesc(this,'${g.pid}')" class="px-2.5 py-1 rounded-lg border border-indigo-200 bg-indigo-50 text-indigo-700 text-xs font-bold">${it.d || it.de ? '✏️ বিবরণ এডিট' : '➕ বিবরণ যোগ'}</button></div>
         <p class="text-xs text-slate-500">স্টক ${g.qty} পিস • দাম ${lo === hi ? money(lo) : money(lo) + ' – ' + money(hi)} • ${g.v.length} টি ভ্যারিয়েন্ট (রং/সাইজ)</p>
-        <div data-dbox="${g.pid}" class="space-y-1" ${window.somiDescOpen === g.pid ? '' : 'hidden'}><div class="flex items-center gap-2 mb-1"><button type="button" onclick="somiBold(this)" class="px-2.5 py-0.5 rounded border border-slate-300 bg-white text-xs font-black" title="লেখা সিলেক্ট করে চাপুন">B বোল্ড</button><span class="text-[10px] text-slate-500">হেডিং/মূল লাইন সিলেক্ট করে B চাপুন → শপে বোল্ড দেখাবে, বাকি লেখা সাধারণ থাকবে</span></div>
-        <textarea data-of="d" data-pid="${g.pid}" data-k="${esc(g.k)}" rows="6" maxlength="10000" placeholder="বিবরণ (ঐচ্ছিক) — কাপড়, ফিটিং, ইত্যাদি" class="${INP}">${esc(it.d || '')}</textarea><button type="button" onpointerdown="event.preventDefault()" onclick="somiDescSave(this)" class="px-4 py-2 rounded-lg bg-emerald-600 text-white text-xs font-bold">✓ সেভ করুন</button></div>
+        <div data-dbox="${g.pid}" class="space-y-1" ${window.somiDescOpen === g.pid ? '' : 'hidden'}><div class="flex gap-1">${[['d', 'বাংলা'], ['de', 'English']].map(([f, n]) => `<button type="button" data-dtab="${f}" onclick="somiDescTabGo(this)" class="px-3 py-1 rounded-lg border text-xs font-bold ${(window.somiDescTab || 'd') === f ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-white border-slate-300 text-slate-600'}">${n}${it[f] ? ' ✓' : ''}</button>`).join('')}</div>
+        <div class="flex items-center gap-2 mb-1"><button type="button" onclick="somiBold(this)" class="px-2.5 py-0.5 rounded border border-slate-300 bg-white text-xs font-black" title="লেখা সিলেক্ট করে চাপুন">B বোল্ড</button><span class="text-[10px] text-slate-500">হেডিং/মূল লাইন সিলেক্ট করে B চাপুন → শপে বোল্ড দেখাবে, বাকি লেখা সাধারণ থাকবে</span></div>
+        ${['d', 'de'].map(f => `<textarea data-of="${f}" data-pid="${g.pid}" data-k="${esc(g.k)}" rows="6" maxlength="10000" placeholder="${f === 'd' ? 'বাংলা বিবরণ (ঐচ্ছিক) — কাপড়, ফিটিং, ইত্যাদি' : 'English description (optional) — fabric, fit, etc.'}" class="${INP}" ${(window.somiDescTab || 'd') === f ? '' : 'hidden'}>${esc(it[f] || '')}</textarea>`).join('')}<button type="button" onpointerdown="event.preventDefault()" onclick="somiDescSave(this)" class="px-4 py-2 rounded-lg bg-emerald-600 text-white text-xs font-bold">✓ সেভ করুন</button></div>
       </div></div>`;
   }).join('');
   return `<datalist id="onl-cats">${cats.map(c => `<option value="${esc(c)}">`).join('')}</datalist>
@@ -7870,7 +7874,7 @@ document.addEventListener('change', e => {
   const f = t.dataset.of, s = S();
   if (f === 'on') { item(t.dataset.pid, t.dataset.k).on = t.checked; saveState(); publishSoon(); renderOnline(); }
   else if (f === 'cat') { item(t.dataset.pid, t.dataset.k).cat = t.value.trim().slice(0, 30); saveState(); publishSoon(); }
-  else if (f === 'd') { item(t.dataset.pid, t.dataset.k).d = t.value.trim().slice(0, 10000); saveState(); publishSoon(); }
+  else if (f === 'd' || f === 'de') { item(t.dataset.pid, t.dataset.k)[f] = t.value.trim().slice(0, 10000); saveState(); publishSoon(); }
   else if (f === 'img') { if (t.files && t.files.length) addPhotos(t.dataset.pid, t.dataset.k, t.files); }
   else if (f === 'appr') { if (t.checked) s.approved[t.dataset.id] = true; else delete s.approved[t.dataset.id]; saveState(); publishSoon(); }
   else if (f === 'cfg') { s.cfg[t.dataset.k] = t.value.trim(); saveState(); publishSoon(); }
@@ -8545,7 +8549,7 @@ setInterval(()=>{const a=window.CUR_USER&&window.CUR_USER.role==='admin';let b=$
 
 <script>
 window.somiBold = function (b) {
-  var ta = b.parentElement.nextElementSibling; if (!ta || ta.tagName !== 'TEXTAREA') return;
+  var ta = b.parentElement.parentElement.querySelector('textarea:not([hidden])'); if (!ta) return;
   var st = ta.selectionStart, en = ta.selectionEnd, v = ta.value; if (st === en) { ta.focus(); return; }
   var sel = v.slice(st, en), bold = /^\*\*[\s\S]*\*\*$/.test(sel), nv = bold ? sel.slice(2, -2) : '**' + sel + '**';
   ta.value = v.slice(0, st) + nv + v.slice(en); ta.setSelectionRange(st, st + nv.length);
@@ -9199,13 +9203,21 @@ window.somiDesc = function (b, pid) {
   const own = b.closest('.flex-1').querySelector('[data-dbox]'), open = own.hidden;
   document.querySelectorAll('[data-dbox]').forEach(d => { d.hidden = true; });
   own.hidden = !open; window.somiDescOpen = open ? pid : '';
-  if (open) own.querySelector('textarea').focus();
+  if (open) own.querySelector('textarea:not([hidden])').focus();
+};
+window.somiDescTabGo = function (b) {
+  const box = b.closest('[data-dbox]'), f = b.dataset.dtab;
+  window.somiDescTab = f;
+  box.querySelectorAll('textarea').forEach(t => { t.hidden = t.dataset.of !== f; });
+  box.querySelectorAll('[data-dtab]').forEach(x => { const on = x === b; ['bg-indigo-600', 'border-indigo-600', 'text-white'].forEach(c => x.classList.toggle(c, on)); ['bg-white', 'border-slate-300', 'text-slate-600'].forEach(c => x.classList.toggle(c, !on)); });
+  box.querySelector('textarea:not([hidden])').focus();
 };
 window.somiDescSave = function (b) {
-  const box = b.closest('[data-dbox]'), ta = box.querySelector('textarea'), edit = box.parentElement.querySelector('[onclick^="somiDesc("]');
+  const box = b.closest('[data-dbox]'), tas = [...box.querySelectorAll('textarea')], edit = box.parentElement.querySelector('[onclick^="somiDesc("]');
   window.somiDescOpen = ''; box.hidden = true;
-  if (edit) edit.textContent = ta.value.trim() ? '✏️ বিবরণ এডিট' : '➕ বিবরণ যোগ';
-  ta.dispatchEvent(new Event('change', {bubbles: true}));
+  if (edit) edit.textContent = tas.some(t => t.value.trim()) ? '✏️ বিবরণ এডিট' : '➕ বিবরণ যোগ';
+  tas.forEach(t => t.dispatchEvent(new Event('change', {bubbles: true})));
+  box.querySelectorAll('[data-dtab]').forEach(x => { const has = tas.find(t => t.dataset.of === x.dataset.dtab).value.trim(); x.textContent = (x.dataset.dtab === 'd' ? 'বাংলা' : 'English') + (has ? ' ✓' : ''); });
   showToast('বিবরণ সেভ হয়েছে', 'success');
 };
 </script>
