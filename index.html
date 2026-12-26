@@ -9650,24 +9650,49 @@ window.somiDescSave = function (b) {
 })();
 </script>
 <script>
-/* অনলাইন ট্যাব: কোন পণ্য কতবার দেখা হয়েছে */
+/* অনলাইন ট্যাব: কোন পণ্যে কোন দিন কতবার ক্লিক হয়েছে (বার চার্ট) */
 (function () {
   const tab = document.getElementById('tab-online'); if (!tab) return;
   const esc = x => String(x).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const dayStr = ago => new Date(Date.now() + 6 * 3600000 - ago * 86400000).toISOString().slice(0, 10);
+  const pics = {};
   const box = document.createElement('details');
   box.className = 'bg-white rounded-2xl border border-slate-200 p-3 mb-3';
-  box.innerHTML = '<summary class="font-bold text-sm text-slate-800 cursor-pointer">👁 সবচেয়ে বেশি দেখা পণ্য</summary><div class="text-xs text-slate-700" style="max-height:360px;overflow:auto"></div>';
-  box.addEventListener('toggle', async () => {
-    if (!box.open) return;
-    const out = box.lastElementChild; out.textContent = 'লোড হচ্ছে...';
+  box.innerHTML = '<summary class="font-bold text-sm text-slate-800 cursor-pointer">📊 দিন অনুযায়ী পণ্যের ক্লিক</summary>' +
+    '<div class="flex gap-2 mt-2"><select class="border rounded-lg px-2 py-1 text-xs"><option value="7">শেষ ৭ দিন</option><option value="15">শেষ ১৫ দিন</option><option value="30">শেষ ৩০ দিন</option></select>' +
+    '<button type="button" class="px-3 py-1 rounded-lg bg-slate-100 text-xs font-bold">🔄 রিফ্রেশ</button></div>' +
+    '<div class="text-xs text-slate-700 mt-2" style="max-height:560px;overflow:auto"></div>';
+  const sel = box.querySelector('select'), out = box.lastElementChild;
+  const chart = (vals, days) => '<div style="display:flex;align-items:flex-end;gap:4px;overflow-x:auto;padding-top:4px">' + (max => vals.map((n, i) =>
+    '<div style="flex:1;min-width:26px;text-align:center"><b>' + n + '</b><div title="' + days[i] + '" style="height:' + (n ? Math.max(3, Math.round(n / max * 60)) : 1) + 'px;border-radius:4px 4px 0 0;background:' + (i === vals.length - 1 ? '#4f46e5' : '#a5b4fc') + '"></div>' +
+    '<div class="text-slate-500" style="font-size:10px">' + (i === vals.length - 1 ? 'আজ' : +days[i].slice(8) + '/' + +days[i].slice(5, 7)) + '</div></div>').join(''))(Math.max(1, ...vals)) + '</div>';
+  const trend = v => { const d = v[v.length - 1] - v[v.length - 2]; return '<b style="color:' + (d > 0 ? '#047857' : d < 0 ? '#be123c' : '#64748b') + '">' + (d > 0 ? '▲ ' + d + ' বেশি' : d < 0 ? '▼ ' + (-d) + ' কম' : 'সমান') + '</b>'; };
+  let turn = 0;
+  async function load() {
+    const my = ++turn; out.textContent = 'লোড হচ্ছে...';
     try {
-      const db = window.__onl.db();
-      const [v, cat] = await Promise.all([db.doc('views/all').get(), db.collection('catalog').get()]);
+      const db = window.__onl.db(), days = [];
+      for (let i = +sel.value - 1; i >= 0; i--) days.push(dayStr(i));
+      const [vd, cat] = await Promise.all([db.collection('viewdays').orderBy(firebase.firestore.FieldPath.documentId()).startAt(days[0]).get(), db.collection('catalog').get()]);
+      if (my !== turn) return;
       const names = {}; cat.docs.forEach(d => { const p = d.data().p; if (Array.isArray(p)) p.forEach(x => { names[x.k] = x.n; }); });
-      const rows = Object.entries(v.exists ? v.data() : {}).filter(([k]) => names[k]).sort((x, y) => y[1] - x[1]);
-      out.innerHTML = rows.length ? rows.map(([k, n], i) => '<div class="flex justify-between gap-3 border-t py-1"><span>' + (i + 1) + '. ' + esc(names[k]) + '</span><b>' + Number(n) + ' বার</b></div>').join('') : '<p class="mt-2">এখনো কোনো ভিউ জমা হয়নি।</p>';
-    } catch (e) { out.textContent = 'আনা যায়নি: ' + (e.code || e.message); }
-  });
+      const byDay = {}; vd.docs.forEach(d => { byDay[d.id] = d.data(); });
+      const rows = Object.keys(names).map(k => ({k, v: days.map(d => Number((byDay[d] || {})[k]) || 0)})).map(r => Object.assign(r, {sum: r.v.reduce((a, b) => a + b, 0)})).filter(r => r.sum);
+      rows.sort((a, b) => b.v[b.v.length - 1] - a.v[a.v.length - 1] || b.sum - a.sum);
+      if (!rows.length) { out.innerHTML = '<p>এই সময়ে এখনো কোনো ক্লিক জমা হয়নি।</p>'; return; }
+      const total = days.map((d, i) => rows.reduce((a, r) => a + r.v[i], 0));
+      out.innerHTML = '<div class="rounded-xl bg-slate-100 p-2 mb-2"><div class="flex justify-between"><b>সব পণ্য মিলিয়ে</b>' + trend(total) + '</div>' + chart(total, days) + '</div>' +
+        rows.map(r => '<div class="border-t py-2"><div class="flex items-center gap-2"><img data-k="' + esc(r.k) + '" alt="" style="width:52px;height:52px;object-fit:cover;border-radius:8px;background:#e2e8f0;flex:none">' +
+          '<div style="flex:1;min-width:0"><b class="text-sm">' + esc(names[r.k]) + '</b><div>আজ ' + r.v[r.v.length - 1] + ' · গতকাল ' + r.v[r.v.length - 2] + ' · মোট ' + r.sum + '</div></div>' + trend(r.v) + '</div>' + chart(r.v, days) + '</div>').join('');
+      out.querySelectorAll('img[data-k]').forEach(async img => {
+        const k = img.getAttribute('data-k');
+        try { if (!(k in pics)) { const d = await db.doc('pimg/' + k).get(); pics[k] = d.exists ? d.data().th || '' : ''; } if (pics[k]) img.src = pics[k]; } catch (e) {}
+      });
+    } catch (e) { out.textContent = 'আনা যায়নি: ' + (e.code === 'permission-denied' ? 'Firestore Rules-এ viewdays অংশটা যোগ করে Publish করুন।' : (e.code || e.message)); }
+  }
+  box.addEventListener('toggle', () => { if (box.open) load(); });
+  sel.onchange = load;
+  box.querySelector('button').onclick = load;
   const put = () => { if (tab.firstElementChild !== box) tab.prepend(box); };
   new MutationObserver(put).observe(tab, {childList: true}); put();
 })();

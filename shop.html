@@ -667,6 +667,9 @@ var VW = {};
 /* পণ্য ভিউ: প্রতিবার পণ্য খুললে গোনা হয়; স্টাফ লিংকে (src=staff) গোনা হয় না */
 function countView(k) {
   if (!db || SRC === 'staff') return;
+  /* দিন-ভিত্তিক ক্লিক (বাংলাদেশ সময়): viewdays/YYYY-MM-DD */
+  var dv = {}; dv[k] = firebase.firestore.FieldValue.increment(1);
+  db.doc('viewdays/' + new Date(Date.now() + 6 * 3600000).toISOString().slice(0, 10)).set(dv, {merge: true}).catch(function () {});
   VW[k] = (VW[k] || 0) + 1;
   var u = {}; u[k] = firebase.firestore.FieldValue.increment(1);
   db.doc('views/all').set(u, {merge: true}).catch(function () {});
