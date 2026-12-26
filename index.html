@@ -5883,7 +5883,7 @@ function renderPhotos() {
     const onl = k => { try { return !!(window.__onl && window.__onl.has(k)); } catch (e) { return false; } };
     const vidOf = k => { try { return (window.__onl && window.__onl.vid(k)) || ''; } catch (e) { return ''; } };
     const colSel = (k, i) => { const cs = [...new Set((appState.inventory || []).filter(x => !x.closed && itemKeyOf(x) === k).map(x => x.color).filter(Boolean))]; return `<select id="ph-c-${i}" class="block mx-auto mt-1 border border-slate-300 rounded-lg px-1 py-0.5 text-[11px] max-w-full"><option value="">সব/সাধারণ ছবি (সাইজ চার্ট ইত্যাদি)</option>${cs.map(c => `<option value="${esc(c)}">${esc(c)} কালারের ছবি</option>`).join('')}</select>`; };
-    $('ph-body').innerHTML = (keys.length ? `<div class="grid grid-cols-2 md:grid-cols-4 gap-3">${keys.map((k, i) => `<div class="border rounded-xl p-2 text-center text-xs"><div class="h-24 flex items-center justify-center bg-slate-50 rounded-lg overflow-hidden">${photos()[k] ? `<img src="${photos()[k]}" class="max-h-24">` : '<span class="text-slate-300 text-2xl">🖼</span>'}</div><p class="font-bold mt-1 truncate">${esc(k)}</p>${onl(k) ? '<p class="text-[10px] font-bold text-emerald-600">🛒 অনলাইন শপে আছে</p>' : ''}<div class="mt-1 text-left"><label class="inline-block bg-sky-600 text-white px-2 py-1 rounded-lg font-bold text-[10px] cursor-pointer">🎬 ${vidOf(k).startsWith('db:') ? 'ভিডিও বদলান' : 'ভিডিও আপলোড'} (১০ MB পর্যন্ত)<input type="file" accept="video/*" class="hidden" onchange="phVid(${i}, this.files[0])"></label>${vidOf(k).startsWith('db:') ? `<div class="flex justify-between mt-1"><span class="text-[10px] font-bold text-sky-700">✔ ভিডিও আছে</span><button type="button" onclick="phVid(${i}, null)" class="text-[10px] font-bold text-rose-600">ভিডিও মুছুন</button></div>` : ''}</div>${colSel(k, i)}<label class="inline-block mt-1 bg-indigo-600 text-white px-2 py-0.5 rounded-lg font-bold cursor-pointer">${photos()[k] ? 'আরও ছবি যোগ' : 'ছবি দিন (১–১০টি)'}<input type="file" accept="image/*" multiple class="hidden" onchange="phUp(${i},this)"></label>${photos()[k] ? ` <button onclick="phMg(${i})" class="text-amber-700 font-bold">🖼 ম্যানেজ</button> <button onclick="phDel(${i})" class="text-rose-500 font-bold">সব মুছুন</button>` : ''}</div>`).join('')}</div>` : '<p class="text-sm text-slate-400">স্টকে কোনো প্রোডাক্ট নেই</p>') + `<p class="text-[11px] ${kb > 2000 ? 'text-rose-600 font-bold' : 'text-slate-500'}">POS-এর জন্য ছোট ছবি (২০০px) ফোনে সেভ হয়; অনলাইন শপের বড় ছবি অনলাইন ডাটাবেসে যায়। POS ছবির সাইজ ≈ ${toBn(kb)} KB${kb > 2000 ? ' — ব্রাউজারের সীমা কাছাকাছি, ছবি কমান' : ''}।</p>`;
+    $('ph-body').innerHTML = (keys.length ? `<div class="grid grid-cols-2 md:grid-cols-4 gap-3">${keys.map((k, i) => `<div class="border rounded-xl p-2 text-center text-xs"><div class="h-24 flex items-center justify-center bg-slate-50 rounded-lg overflow-hidden">${photos()[k] ? `<img src="${photos()[k]}" class="max-h-24">` : '<span class="text-slate-300 text-2xl">🖼</span>'}</div><p class="font-bold mt-1 truncate">${esc(k)}</p>${onl(k) ? '<p class="text-[10px] font-bold text-emerald-600">🛒 অনলাইন শপে আছে</p>' : ''}<div class="mt-1 text-left"><label class="inline-block bg-sky-600 text-white px-2 py-1 rounded-lg font-bold text-[10px] cursor-pointer">🎬 ${vidOf(k).startsWith('db:') ? 'ভিডিও বদলান' : 'ভিডিও আপলোড'} (বড় হলে নিজে ছোট হবে)<input type="file" accept="video/*" class="hidden" onchange="phVid(${i}, this.files[0])"></label>${vidOf(k).startsWith('db:') ? `<div class="flex justify-between mt-1"><span class="text-[10px] font-bold text-sky-700">✔ ভিডিও আছে</span><button type="button" onclick="phVid(${i}, null)" class="text-[10px] font-bold text-rose-600">ভিডিও মুছুন</button></div>` : ''}</div>${colSel(k, i)}<label class="inline-block mt-1 bg-indigo-600 text-white px-2 py-0.5 rounded-lg font-bold cursor-pointer">${photos()[k] ? 'আরও ছবি যোগ' : 'ছবি দিন (১–১০টি)'}<input type="file" accept="image/*" multiple class="hidden" onchange="phUp(${i},this)"></label>${photos()[k] ? ` <button onclick="phMg(${i})" class="text-amber-700 font-bold">🖼 ম্যানেজ</button> <button onclick="phDel(${i})" class="text-rose-500 font-bold">সব মুছুন</button>` : ''}</div>`).join('')}</div>` : '<p class="text-sm text-slate-400">স্টকে কোনো প্রোডাক্ট নেই</p>') + `<p class="text-[11px] ${kb > 2000 ? 'text-rose-600 font-bold' : 'text-slate-500'}">POS-এর জন্য ছোট ছবি (২০০px) ফোনে সেভ হয়; অনলাইন শপের বড় ছবি অনলাইন ডাটাবেসে যায়। POS ছবির সাইজ ≈ ${toBn(kb)} KB${kb > 2000 ? ' — ব্রাউজারের সীমা কাছাকাছি, ছবি কমান' : ''}।</p>`;
     window.__phKeys = keys;
 }
 window.__renderPhotos = renderPhotos;
@@ -5902,16 +5902,21 @@ window.phVid = async (i, file) => {
     if (!file && !confirm('ভিডিওটা মুছবেন?')) return;
     try {
         if (file) {
-            if (file.size > 10 * 1024 * 1024) { toast('ভিডিওটা ১০ MB-এর বেশি। ছোট করে দিন।', 'warning'); return; }
-            const url = URL.createObjectURL(file);
-            const ok = await new Promise(res => { const v = document.createElement('video'); v.preload = 'metadata'; v.onloadedmetadata = () => res(v.videoWidth > 0); v.onerror = () => res(false); v.src = url; });
-            URL.revokeObjectURL(url);
-            if (!ok) { toast('এই ভিডিও ফরম্যাট চলবে না। MP4 ভিডিও দিন।', 'warning'); return; }
+            if (file.size > 10 * 1024 * 1024) {
+                const mb = x => (x / 1048576).toFixed(1) + ' MB', before = file.size;
+                file = await window.somiShrinkVideo(file);
+                toast('ভিডিও ছোট হয়েছে: ' + mb(before) + ' → ' + mb(file.size), 'success');
+            } else {
+                const url = URL.createObjectURL(file);
+                const ok = await new Promise(res => { const v = document.createElement('video'); v.preload = 'metadata'; v.onloadedmetadata = () => res(v.videoWidth > 0); v.onerror = () => res(false); v.src = url; });
+                URL.revokeObjectURL(url);
+                if (!ok) { toast('এই ভিডিও ফরম্যাট চলবে না। MP4 ভিডিও দিন।', 'warning'); return; }
+            }
             toast('ভিডিও আপলোড হচ্ছে, পেজ বন্ধ করবেন না...', 'info');
         }
         await window.__onl.upVid(k, file);
         toast(file ? 'ভিডিও আপলোড হয়েছে — শপে ছবির সাথে দেখাবে' : 'ভিডিও মুছে গেছে', 'success');
-    } catch (e) { toast('ভিডিও সেভ হয়নি: ' + (e.code || e.message), 'warning'); }
+    } catch (e) { toast(e.soft ? e.message : 'ভিডিও সেভ হয়নি: ' + (e.code || e.message), 'warning'); }
     renderPhotos();
 };
 window.phMg = i => { const k = (window.__phKeys || [])[i]; if (!k) return; if (window.__onl && window.__onl.ready() && window.__onl.manage) window.__onl.manage(k); else toast('অনলাইন সংযোগ এখনো হয়নি — একটু পরে চেষ্টা করুন', 'warning'); };
@@ -9666,6 +9671,55 @@ window.somiDescSave = function (b) {
   const put = () => { if (tab.firstElementChild !== box) tab.prepend(box); };
   new MutationObserver(put).observe(tab, {childList: true}); put();
 })();
+</script>
+<script id="somi-vid-compress">
+/* বড় ভিডিও ব্রাউজারেই ছোট করে ১০ MB-এর ভেতরে আনে (ভিডিওটা একবার পুরো চলে, তাই ভিডিওর সমান সময় লাগে) */
+window.somiShrinkVideo = async function (file) {
+  const MAX = 10 * 1024 * 1024, fail = m => { const e = new Error(m); e.soft = true; throw e; };
+  if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) fail('এই ব্রাউজারে ভিডিও ছোট করা যায় না। Chrome দিয়ে চেষ্টা করুন।');
+  const AC = window.AudioContext || window.webkitAudioContext, ac = AC ? new AC() : null;
+  if (ac) ac.resume().catch(() => {});
+  const url = URL.createObjectURL(file), v = document.createElement('video'), box = document.createElement('div');
+  box.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(15,23,42,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:20px;color:#fff;text-align:center;font-size:14px;font-weight:700';
+  box.innerHTML = '<div data-t>ভিডিও পড়া হচ্ছে...</div><div>এই পেজ খোলা রাখুন, অন্য ট্যাবে যাবেন না</div><button type="button" style="background:#e11d48;color:#fff;border-radius:8px;padding:8px 18px">বাতিল</button>';
+  v.playsInline = true; v.preload = 'auto'; v.style.cssText = 'max-width:80%;max-height:45vh;border-radius:10px';
+  box.insertBefore(v, box.lastChild); document.body.appendChild(box);
+  let cancelled = false, src = null, dest = null;
+  box.querySelector('button').onclick = () => { cancelled = true; };
+  try {
+    await new Promise((ok, no) => { v.onloadeddata = ok; v.onerror = () => no(new Error('x')); v.src = url; }).catch(() => fail('এই ভিডিও ফরম্যাট পড়া যাচ্ছে না। MP4 (H.264) ভিডিও দিন।'));
+    const dur = v.duration;
+    if (!v.videoWidth || !isFinite(dur) || dur <= 0) fail('এই ভিডিওটা পড়া যাচ্ছে না। অন্য ভিডিও দিন।');
+    if (dur > 300) fail('ভিডিওটা ৫ মিনিটের বেশি। ছোট করে কেটে দিন (৩০-৬০ সেকেন্ড সবচেয়ে ভালো)।');
+    if (ac) try { src = ac.createMediaElementSource(v); dest = ac.createMediaStreamDestination(); src.connect(dest); } catch (e) { dest = null; }
+    const type = ['video/mp4;codecs=avc1.42E01F,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'].find(t => MediaRecorder.isTypeSupported(t));
+    if (!type) fail('এই ব্রাউজারে ভিডিও ছোট করা যায় না। Chrome দিয়ে চেষ্টা করুন।');
+    let total = Math.min(2600000, 9 * 1024 * 1024 * 8 / dur);
+    for (let round = 1; round <= 3; round++) {
+      const aud = dest ? (total < 500000 ? 48000 : 96000) : 0, vbit = Math.max(120000, total - aud);
+      const side = vbit >= 1500000 ? 1280 : vbit >= 700000 ? 960 : 640, sc = Math.min(1, side / Math.max(v.videoWidth, v.videoHeight));
+      const c = document.createElement('canvas'); c.width = Math.round(v.videoWidth * sc / 2) * 2; c.height = Math.round(v.videoHeight * sc / 2) * 2;
+      const g = c.getContext('2d'); g.drawImage(v, 0, 0, c.width, c.height);
+      const stream = c.captureStream(30); if (dest) dest.stream.getAudioTracks().forEach(t => stream.addTrack(t.clone()));
+      if (v.currentTime > 0) await new Promise(ok => { v.onseeked = ok; v.currentTime = 0; });
+      const rec = new MediaRecorder(stream, {mimeType: type, videoBitsPerSecond: Math.round(vbit), audioBitsPerSecond: aud || undefined}), parts = [];
+      rec.ondataavailable = e => { if (e.data.size) parts.push(e.data); };
+      const stopped = new Promise(ok => { rec.onstop = ok; });
+      try { await v.play(); } catch (e) { v.muted = true; await v.play(); }
+      rec.start(1000);
+      const timer = setInterval(() => { g.drawImage(v, 0, 0, c.width, c.height); box.querySelector('[data-t]').textContent = 'ভিডিও ছোট হচ্ছে... ' + Math.min(99, Math.round(v.currentTime / dur * 100)) + '%' + (round > 1 ? ' (আরেকবার)' : ''); }, 33);
+      await new Promise(ok => { const w = setInterval(() => { if (v.ended || cancelled) { clearInterval(w); ok(); } }, 200); });
+      clearInterval(timer); rec.stop(); await stopped; stream.getTracks().forEach(t => t.stop()); v.pause();
+      if (cancelled) fail('বাতিল করা হয়েছে');
+      const out = new Blob(parts, {type: type.split(';')[0]});
+      if (out.size && out.size <= MAX) return out;
+      total *= Math.min(0.75, MAX * 0.85 / (out.size || MAX));
+    }
+    fail('১০ MB-এর ভেতরে আনা গেল না। ভিডিওটা একটু কেটে ছোট করে দিন।');
+  } finally {
+    v.pause(); v.removeAttribute('src'); URL.revokeObjectURL(url); box.remove(); if (ac) ac.close().catch(() => {});
+  }
+};
 </script>
 </body>
 </html>
