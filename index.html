@@ -6345,7 +6345,7 @@ const fmtTs = ts => { if (!ts) return ''; const d = new Date(+ts), p = n => Stri
 const CFG = {
     inventory: [['main', '📦 ক্রয় ও কস্টিং', ['pur-card']], ['stock', '📊 স্টক / ইনভেন্টরি', ['stk-card']], ['photo', '🖼 প্রোডাক্টের ছবি', ['ph-card']], ['loss', '⚠ নষ্ট / ক্ষতিগ্রস্ত', ['ls-card']], ['retn', '↩ রিটার্ন', ['rl-card', 'ret-card']], ['lots', '🚚 লটের ইতিহাস', ['lh-card']], ['rec', '🧾 কেনার ইনভয়েস ও সাপ্লায়ার', ['tab-records']]],
     history: [['stg', '📋 অর্ডার স্ট্যাটাস', ['stg-card']], ['inv', '🧾 বিক্রির মেমো ও রিপোর্ট', ['rpt-bar', 'pdf-report-area']], ['cust', '👥 কাস্টমার খাতা', ['cust-card']], ['cod', '🚚 কুরিয়ার পাওনা', ['cod-card']]],
-    offers: [['season', '🏷 সিজন অফার', ['of-card']], ['combo', '🎁 কম্বো অফার', ['cb-card']], ['cpn', '🎟 কুপন', ['cpn-card']], ['cust', '👤 কাস্টমার অফার', ['co-sec']], ['online', '🛍️ অনলাইন অফার', ['onoff-card']], ['dlv', '🚚 ডেলিভারি চার্জ', ['dlv-card']]]
+    offers: [['season', '🏷 সিজন অফার', ['of-card']], ['combo', '🎁 কম্বো অফার', ['cb-card']], ['cpn', '🎟 কুপন', ['cpn-card']], ['cust', '👤 কাস্টমার অফার', ['co-sec']], ['online', '🛍️ অনলাইন অফার', ['onoff-card']], ['dlv', '🚚 ডেলিভারি চার্জ', ['dlv-card']], ['retd', '↩ রিটার্ন দিন ও দোকানের তথ্য', ['retd-card']]]
 };
 const act = { inventory: 'main', history: 'stg', offers: 'season' };
 Object.keys(act).forEach(k => { try { const v = sessionStorage.getItem('somi_sub_' + k); if (v && CFG[k].some(s => s[0] === v)) act[k] = v; } catch (e) {} });
@@ -9833,7 +9833,14 @@ window.somiShrinkVideo = async function (file) {
     if (day && window.smOpen && !$('sm-day') && window.CUR_USER && CUR_USER.role === 'admin') day.prepend(btn('sm-day', '📊 স্মার্ট রিপোর্ট', () => smOpen()));
     const pos = $('tab-pos');
     if (pos && window.smScan && !$('sm-scan')) pos.prepend(btn('sm-scan', '📷 বারকোড স্ক্যান', () => smScan()));
-    [['tab-pos', 'shop-btn-pos'], ['tab-admin', 'shop-btn-admin']].forEach(([t, id]) => { const el = $(t); if (el && !$(id)) el.prepend(btn(id, '🏪 দোকানের তথ্য ও রিটার্ন দিন', shopForm)); });
+    const off = $('tab-offers');
+    if (off && !$('retd-card')) {
+      const d = document.createElement('div'); d.id = 'retd-card'; d.className = 'sb-off bg-white rounded-2xl border border-slate-200 p-4 space-y-3 text-sm';
+      d.innerHTML = '<label class="block font-bold">রিটার্ন / এক্সচেঞ্জ কত দিনের<input id="retd-in" type="number" min="1" max="90" class="block w-32 mt-1 border border-slate-300 rounded-lg px-2 py-1.5"></label><p class="text-xs text-slate-500">সব মেমো, প্রিন্ট ও অনলাইন শপে এই দিনই যাবে।</p>';
+      d.appendChild(btn('retd-save', 'সেভ করুন', () => { const n = parseInt($('retd-in').value, 10); if (!(n > 0)) return note('দিনের সংখ্যা লিখুন', 'error'); cfg().retDays = n; publish(); note('সেভ হয়েছে'); }));
+      d.appendChild(btn('retd-shop', '🏪 দোকানের তথ্য', shopForm));
+      off.appendChild(d); $('retd-in').value = somiRetDays();
+    }
     /* ৬) স্টক শেষের হিসাবের সাথে রিঅর্ডার লিস্ট */
     document.querySelectorAll('#tab-dashboard details > summary').forEach(s => {
       const d = s.parentElement;
