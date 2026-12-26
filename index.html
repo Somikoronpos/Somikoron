@@ -9256,7 +9256,7 @@ window.somiDescSave = function (b) {
 
   /* কে টাকা দিল (ক্রয় ফর্মে) */
   const dateBox = $('purchase-date') && $('purchase-date').parentElement;
-  if (dateBox) dateBox.insertAdjacentHTML('afterend', '<div class="rounded-xl border border-slate-600 bg-slate-800/60 p-2.5"><label class="block text-slate-300 font-semibold text-xs mb-1">কে টাকা দিল (লটের ইতিহাসে থাকবে)</label><input id="purchase-payer" list="payer-list" autocomplete="off" placeholder="নাম লিখুন বা বেছে নিন" class="w-full rounded-lg bg-white text-slate-800 border border-slate-300 px-2 py-2 text-sm"><datalist id="payer-list"></datalist></div>');
+  
   const payerList = () => { const l = $('payer-list'); if (l) l.innerHTML = (appState.partners || []).filter(p => !p.locked).map(p => '<option value="' + h(p.name) + '">').join('') + '<option value="ফান্ড থেকে">'; };
 
   /* প্রতিবার ক্রয় সেভ হলে সেই পণ্যগুলোকে একটা লট হিসেবে চিহ্নিত করা */
@@ -9316,7 +9316,7 @@ window.somiDescSave = function (b) {
           '<div class="overflow-x-auto"><table class="w-full"><tr class="bg-slate-50 font-bold"><th class="p-1.5 text-left">পণ্য</th><th class="p-1.5 text-right">পিস</th><th class="p-1.5 text-right">ক্রয়মূল্য</th><th class="p-1.5 text-right">মোট</th></tr>' +
           items.map(p => '<tr class="border-t"><td class="p-1.5">' + h(p.name) + (p.brand ? ' · ' + h(p.brand) : '') + (fund[p.id] == null && items.some(q => q !== p && fund[q.id] != null && q.name === p.name && q.brand === p.brand && q.pcs === p.pcs && q.total === p.total) ? ' <button type="button" onclick="lotRowDel(\'' + h(p.id) + '\')" class="rounded bg-rose-100 text-rose-700 font-bold px-2 py-0.5">ডুপ্লিকেট 🗑 মুছুন</button>' : '') + '</td><td class="p-1.5 text-right">' + h(p.pcs) + '</td><td class="p-1.5 text-right">' + tk(p.buyPrice) + '</td><td class="p-1.5 text-right">' + tk(p.total) + '</td></tr>').join('') + '</table></div>' +
           '<p>পণ্যের দাম: <b>' + tk(goods) + '</b> · গাড়ি ভাড়া: <b>' + tk(car) + '</b>' + (l && l.utility ? ' · ইউটিলিটি: <b>' + tk(l.utility) + '</b>' : '') + (l && l.other ? ' · অন্যান্য: <b>' + tk(l.other) + '</b>' : '') + '</p>' +
-          (l ? '<label class="flex flex-wrap items-center gap-2">কে টাকা দিল: <input value="' + h(l.payer) + '" list="payer-list" onchange="lotPayer(\'' + h(l.id) + '\', this.value)" class="border border-slate-300 rounded-lg px-2 py-1" placeholder="লিখুন"></label>' + (l.by ? '<p class="text-slate-500">এন্ট্রি করেছেন: ' + h(l.by) + '</p>' : '') : '') + '</div>';
+          (l ? '' + (l.by ? '<p class="text-slate-500">এন্ট্রি করেছেন: ' + h(l.by) + '</p>' : '') : '') + '</div>';
       }).join('') + (keys.length > shown ? '<button onclick="lotMore()" class="w-full border border-slate-300 rounded-lg py-2 text-xs font-bold">আরও দেখুন</button>' : '') : '<p class="text-xs text-slate-500">এখনো কোনো ক্রয় সেভ হয়নি।</p>');
     if (html !== lastHtml) { c.innerHTML = html; lastHtml = html; }
   }
@@ -9833,6 +9833,7 @@ window.somiShrinkVideo = async function (file) {
     if (day && window.smOpen && !$('sm-day') && window.CUR_USER && CUR_USER.role === 'admin') day.prepend(btn('sm-day', '📊 স্মার্ট রিপোর্ট', () => smOpen()));
     const pos = $('tab-pos');
     if (pos && window.smScan && !$('sm-scan')) pos.prepend(btn('sm-scan', '📷 বারকোড স্ক্যান', () => smScan()));
+    [['tab-pos', 'shop-btn-pos'], ['tab-admin', 'shop-btn-admin']].forEach(([t, id]) => { const el = $(t); if (el && !$(id)) el.prepend(btn(id, '🏪 দোকানের তথ্য ও রিটার্ন দিন', shopForm)); });
     /* ৬) স্টক শেষের হিসাবের সাথে রিঅর্ডার লিস্ট */
     document.querySelectorAll('#tab-dashboard details > summary').forEach(s => {
       const d = s.parentElement;
