@@ -6339,7 +6339,7 @@ const fmtTs = ts => { if (!ts) return ''; const d = new Date(+ts), p = n => Stri
    ===================================================================== */
 const CFG = {
     inventory: [['main', '📦 ক্রয় ও কস্টিং', ['pur-card']], ['stock', '📊 স্টক / ইনভেন্টরি', ['stk-card']], ['photo', '🖼 প্রোডাক্টের ছবি', ['ph-card']], ['loss', '⚠ নষ্ট / ক্ষতিগ্রস্ত', ['ls-card']], ['retn', '↩ রিটার্ন', ['rl-card', 'ret-card']], ['lots', '🚚 লটের ইতিহাস', ['lh-card']], ['rec', '🧾 কেনার ইনভয়েস ও সাপ্লায়ার', ['tab-records']]],
-    history: [['stg', '📋 অর্ডার স্ট্যাটাস', ['stg-card']], ['inv', '🧾 বিক্রির মেমো ও রিপোর্ট', ['rpt-bar', 'pdf-report-area']], ['cust', '👥 কাস্টমার খাতা', ['cust-card']]],
+    history: [['stg', '📋 অর্ডার স্ট্যাটাস', ['stg-card']], ['inv', '🧾 বিক্রির মেমো ও রিপোর্ট', ['rpt-bar', 'pdf-report-area']], ['cust', '👥 কাস্টমার খাতা', ['cust-card']], ['cod', '🚚 কুরিয়ার পাওনা', ['cod-card']]],
     offers: [['season', '🏷 সিজন অফার', ['of-card']], ['combo', '🎁 কম্বো অফার', ['cb-card']], ['cpn', '🎟 কুপন', ['cpn-card']], ['cust', '👤 কাস্টমার অফার', ['co-sec']], ['online', '🛍️ অনলাইন অফার', ['onoff-card']], ['dlv', '🚚 ডেলিভারি চার্জ', ['dlv-card']]]
 };
 const act = { inventory: 'main', history: 'stg', offers: 'season' };
@@ -7321,8 +7321,17 @@ function findInvForOrder(it) {
   const good = byId.find(i => sameVar(i, it)); if (good) return good;
   return all.find(i => sameVar(i, it) && !i.closed && (i.qty || 0) > 0) || all.find(i => sameVar(i, it)) || byId[0];
 }
+function riskOf(o) {
+  const key = p => String(p || '').replace(/\D/g, '').slice(-10), k = key(o.phone); if (k.length < 10) return '';
+  const mine = (appState.sales || []).filter(s => key(s.phone) === k && s.onlineId !== o.id);
+  const cancel = mine.filter(s => s.orderStatus === 'Cancelled').length + ORD.filter(x => x.id !== o.id && x.status === 'cancelled' && !x.invoiceId && key(x.phone) === k).length;
+  const ret = mine.filter(s => s.orderStatus !== 'Cancelled' && Number(s.returnedPieces) > 0).length;
+  return cancel || ret ? '⚠ এই নম্বরে আগে ' + (cancel ? cancel + 'টি অর্ডার বাতিল' : '') + (cancel && ret ? ', ' : '') + (ret ? ret + 'টি রিটার্ন' : '') : '';
+}
+const riskBadge = o => { const r = riskOf(o); return r ? '<span class="block w-full text-xs font-bold text-rose-700 bg-rose-50 border border-rose-300 rounded-lg px-2 py-1">' + r + '</span>' : ''; };
 async function confirmOrder(id) {
   const o = ordMap[id]; if (!o || o.status !== 'new') return;
+  if (riskOf(o) && !confirm(riskOf(o) + '। তবুও কনফার্ম করবেন?')) return;
   const lines = [], short = [];
   (o.items || []).forEach(it => {
     const inv = findInvForOrder(it);
@@ -7446,7 +7455,7 @@ function card(o) {
   const items = (o.items || []).map(it => `<li>${esc(it.name)} • ${esc(it.color || '')}${it.size && it.size !== 'No Size' ? ' • ' + esc(it.size) : ''}${it.measure ? ' × ' + esc(it.measure) : ''} — <b>${it.qty}</b> পিস × ${money(it.price)}</li>`).join('');
   const b = (a, l, cls) => `<button data-oa="${a}" data-id="${o.id}" class="${BTN} ${cls}">${l}</button>`;
   let acts = '';
-  if (o.status === 'new') acts = b('confirm', '✔ কনফার্ম ও ইনভয়েস', 'bg-emerald-600 text-white') + b('cancel', '✖ বাতিল', 'bg-rose-50 text-rose-700 border border-rose-200');
+  if (o.status === 'new') acts = riskBadge(o) + b('confirm', '✔ কনফার্ম ও ইনভয়েস', 'bg-emerald-600 text-white') + b('cancel', '✖ বাতিল', 'bg-rose-50 text-rose-700 border border-rose-200');
   else if (o.status === 'confirmed') acts = b('invoice', '🧾 ইনভয়েস', 'bg-slate-800 text-white') + b('ship', o.loc === 'shop_pickup' ? '📦 পিকআপের জন্য প্রস্তুত' : '🚚 ডেলিভারিতে দিন', 'bg-indigo-600 text-white') + b('deliver', '✔ ডেলিভারি হয়েছে (ক্যাশ পেয়েছি)', 'bg-emerald-600 text-white') + b('cancel', '✖ বাতিল', 'bg-rose-50 text-rose-700 border border-rose-200');
   else if (o.status === 'shipped') acts = b('invoice', '🧾 ইনভয়েস', 'bg-slate-800 text-white') + b('deliver', '✔ ডেলিভারি হয়েছে (ক্যাশ পেয়েছি)', 'bg-emerald-600 text-white') + b('cancel', '✖ বাতিল', 'bg-rose-50 text-rose-700 border border-rose-200');
   else if (o.status === 'delivered') acts = b('invoice', '🧾 ইনভয়েস', 'bg-slate-800 text-white');
@@ -9677,13 +9686,15 @@ document.addEventListener('DOMContentLoaded', function () {
       if (my !== turn) return;
       const names = {}; cat.docs.forEach(d => { const p = d.data().p; if (Array.isArray(p)) p.forEach(x => { names[x.k] = x.n; }); });
       const byDay = {}; vd.docs.forEach(d => { byDay[d.id] = d.data(); });
+      const inv = {}; cat.docs.forEach(d => { const p = d.data().p; if (Array.isArray(p)) p.forEach(x => (x.v || []).forEach(v => { inv[v.i] = x.k; })); });
+      const sold = {}; (appState.sales || []).forEach(s => { if (s.orderStatus === 'Cancelled' || !(s.iso >= days[0])) return; (s.items || []).forEach(i => { const k = inv[i.id]; if (k) sold[k] = (sold[k] || 0) + Math.max(0, (i.qty || 0) - (i.returnedQty || 0)); }); });
       const rows = Object.keys(names).map(k => ({k, v: days.map(d => Number((byDay[d] || {})[k]) || 0)})).map(r => Object.assign(r, {sum: r.v.reduce((a, b) => a + b, 0)})).filter(r => r.sum);
       rows.sort((a, b) => b.v[b.v.length - 1] - a.v[a.v.length - 1] || b.sum - a.sum);
       if (!rows.length) { out.innerHTML = '<p>এই সময়ে এখনো কোনো ক্লিক জমা হয়নি।</p>'; return; }
       const total = days.map((d, i) => rows.reduce((a, r) => a + r.v[i], 0));
       out.innerHTML = '<div class="rounded-xl bg-slate-100 p-2 mb-2"><div class="flex justify-between"><b>সব পণ্য মিলিয়ে</b>' + trend(total) + '</div>' + chart(total, days) + '</div>' +
         rows.map(r => '<div class="border-t py-2"><div class="flex items-center gap-2"><img data-k="' + esc(r.k) + '" alt="" style="width:52px;height:52px;object-fit:cover;border-radius:8px;background:#e2e8f0;flex:none">' +
-          '<div style="flex:1;min-width:0"><b class="text-sm">' + esc(names[r.k]) + '</b><div>আজ ' + r.v[r.v.length - 1] + ' · গতকাল ' + r.v[r.v.length - 2] + ' · মোট ' + r.sum + '</div></div>' + trend(r.v) + '</div>' + chart(r.v, days) + '</div>').join('');
+          '<div style="flex:1;min-width:0"><b class="text-sm">' + esc(names[r.k]) + '</b><div>আজ ' + r.v[r.v.length - 1] + ' · গতকাল ' + r.v[r.v.length - 2] + ' · মোট ' + r.sum + '</div><div><b>বিক্রি ' + (sold[r.k] || 0) + ' পিস</b>' + (r.sum >= 20 && !sold[r.k] ? ' <span style="color:#be123c;font-weight:700">দেখছে বেশি, কিনছে না</span>' : '') + '</div></div>' + trend(r.v) + '</div>' + chart(r.v, days) + '</div>').join('');
       out.querySelectorAll('img[data-k]').forEach(async img => {
         const k = img.getAttribute('data-k');
         try { if (!(k in pics)) { const d = await db.doc('pimg/' + k).get(); pics[k] = d.exists ? d.data().th || '' : ''; } if (pics[k]) img.src = pics[k]; } catch (e) {}
@@ -9827,6 +9838,38 @@ window.somiShrinkVideo = async function (file) {
   document.addEventListener('click', e => { if (e.target.closest('#tab-online [data-oa="sub"]')) $('tab-online').classList.remove('clk'); }, true);
   window.memoSettings = shopForm; window.lbl46Sender = shopForm;
   setInterval(() => { try { tidy(); } catch (e) { console.error(e); } }, 700);
+})();
+</script>
+<script id="somi-cod">
+/* কুরিয়ারে পাঠানো কিন্তু টাকা এখনো হাতে আসেনি */
+(function () {
+  const esc = x => String(x == null ? '' : x).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  let last = '';
+  const via = s => (s.courierMedium && s.courierMedium !== 'N/A' && s.courierMedium) || s.courierName || s.deliveryMan || '';
+  function draw() {
+    const tab = document.getElementById('tab-history'); if (!tab || typeof appState === 'undefined') return;
+    let card = document.getElementById('cod-card');
+    if (!card) {
+      card = document.createElement('div'); card.id = 'cod-card'; card.className = 'sb-off bg-white rounded-2xl border border-slate-200 p-4 text-xs'; tab.appendChild(card); last = '';
+      card.addEventListener('click', e => {
+        const b = e.target.closest('[data-got]'); if (!b) return;
+        const s = (appState.sales || []).find(x => x.invoiceId === b.dataset.got); if (!s || !confirm(s.invoiceId + ' এর টাকা হাতে পেয়েছেন?')) return;
+        s.paymentStatus = 'Paid'; s.orderStatus = 'Closed'; saveState();
+        ['renderSalesHistory', 'renderDashboard'].forEach(f => { try { window[f] && window[f](); } catch (err) {} });
+        draw();
+      });
+    }
+    const list = (appState.sales || []).filter(s => s.orderStatus !== 'Cancelled' && s.paymentStatus !== 'Paid' && s.location !== 'shop_pickup' && via(s));
+    const total = list.reduce((a, s) => a + (Number(s.grandTotal) || 0), 0), by = {};
+    list.forEach(s => { (by[via(s)] = by[via(s)] || []).push(s); });
+    const html = '<b class="text-sm">🚚 কুরিয়ার / ডেলিভারি ম্যানের কাছে পাওনা: ৳' + Math.round(total) + ' (' + list.length + 'টি)</b>' +
+      Object.entries(by).map(([k, l]) => '<div class="mt-3 font-bold text-indigo-700">' + esc(k) + ' — ৳' + Math.round(l.reduce((a, s) => a + (Number(s.grandTotal) || 0), 0)) + '</div>' +
+        l.map(s => '<div class="flex items-center justify-between gap-2 border-t py-1"><span>' + esc(s.invoiceId) + ' · ' + esc(s.customer) + ' · ' + esc(s.iso) + '</span><span class="whitespace-nowrap"><b>৳' + Math.round(s.grandTotal || 0) + '</b> ' +
+          (s.onlineId ? '<span class="text-slate-500">Online Order-এ "ডেলিভারড" দিন</span>' : '<button type="button" data-got="' + esc(s.invoiceId) + '" class="px-2 py-1 rounded bg-emerald-600 text-white font-bold">টাকা পেয়েছি</button>') + '</span></div>').join('')).join('') +
+      (list.length ? '' : '<p class="mt-2">কোনো পাওনা নেই।</p>');
+    if (html !== last) { card.innerHTML = html; last = html; }
+  }
+  setInterval(() => { try { draw(); } catch (e) { console.error(e); } }, 1500);
 })();
 </script>
 </body>
