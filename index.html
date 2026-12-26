@@ -715,7 +715,7 @@ body:not(.somi-dark) .tab-content tbody tr:hover{background:#fffaf2}
         <!-- ===================================================================== -->
         <section id="tab-pos" class="tab-content hidden">
             <!-- Delivery charge & combo offer settings -->
-            <details class="bg-white rounded-2xl border border-amber-200 shadow-sm mb-6 group">
+            <details id="dlv-card" class="bg-white rounded-2xl border border-amber-200 shadow-sm mb-6 group">
                 <summary class="cursor-pointer select-none px-5 py-3.5 flex items-center justify-between gap-2 list-none">
                     <span class="flex items-center gap-2 text-sm font-bold text-slate-800">
                         <i class="fa-solid fa-sliders text-amber-600"></i>
@@ -6338,9 +6338,9 @@ const fmtTs = ts => { if (!ts) return ''; const d = new Date(+ts), p = n => Stri
    ১) সাব-ট্যাব: ক্রয়-স্টক | অর্ডার-পেমেন্ট | অফার
    ===================================================================== */
 const CFG = {
-    inventory: [['main', '📦 ক্রয় ও কস্টিং', ['pur-card']], ['stock', '📊 স্টক / ইনভেন্টরি', ['stk-card']], ['photo', '🖼 প্রোডাক্টের ছবি', ['ph-card']], ['loss', '⚠ নষ্ট / ক্ষতিগ্রস্ত ও রিটার্ন', ['ls-card', 'rl-card', 'ret-card']], ['lots', '🚚 লটের ইতিহাস', ['lh-card']], ['rec', '🧾 ইনভয়েস ও রেকর্ড', ['tab-records']]],
-    history: [['stg', '📋 অর্ডার স্ট্যাটাস', ['stg-card']], ['inv', '🧾 ইনভয়েস', ['rpt-bar', 'pdf-report-area']], ['cust', '👥 কাস্টমার খাতা', ['cust-card']]],
-    offers: [['season', '🏷 সিজন অফার', ['of-card']], ['combo', '🎁 কম্বো অফার', ['cb-card']], ['cpn', '🎟 কুপন', ['cpn-card']]]
+    inventory: [['main', '📦 ক্রয় ও কস্টিং', ['pur-card']], ['stock', '📊 স্টক / ইনভেন্টরি', ['stk-card']], ['photo', '🖼 প্রোডাক্টের ছবি', ['ph-card']], ['loss', '⚠ নষ্ট / ক্ষতিগ্রস্ত', ['ls-card']], ['retn', '↩ রিটার্ন', ['rl-card', 'ret-card']], ['lots', '🚚 লটের ইতিহাস', ['lh-card']], ['rec', '🧾 কেনার ইনভয়েস ও সাপ্লায়ার', ['tab-records']]],
+    history: [['stg', '📋 অর্ডার স্ট্যাটাস', ['stg-card']], ['inv', '🧾 বিক্রির মেমো ও রিপোর্ট', ['rpt-bar', 'pdf-report-area']], ['cust', '👥 কাস্টমার খাতা', ['cust-card']]],
+    offers: [['season', '🏷 সিজন অফার', ['of-card']], ['combo', '🎁 কম্বো অফার', ['cb-card']], ['cpn', '🎟 কুপন', ['cpn-card']], ['cust', '👤 কাস্টমার অফার', ['co-sec']], ['online', '🛍️ অনলাইন অফার', ['onoff-card']], ['dlv', '🚚 ডেলিভারি চার্জ', ['dlv-card']]]
 };
 const act = { inventory: 'main', history: 'stg', offers: 'season' };
 Object.keys(act).forEach(k => { try { const v = sessionStorage.getItem('somi_sub_' + k); if (v && CFG[k].some(s => s[0] === v)) act[k] = v; } catch (e) {} });
@@ -9651,13 +9651,13 @@ window.somiDescSave = function (b) {
 </script>
 <script>
 /* অনলাইন ট্যাব: কোন পণ্যে কোন দিন কতবার ক্লিক হয়েছে (বার চার্ট) */
-(function () {
+document.addEventListener('DOMContentLoaded', function () {
   const tab = document.getElementById('tab-online'); if (!tab) return;
   const esc = x => String(x).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const dayStr = ago => new Date(Date.now() + 6 * 3600000 - ago * 86400000).toISOString().slice(0, 10);
   const pics = {};
   const box = document.createElement('details');
-  box.className = 'bg-white rounded-2xl border border-slate-200 p-3 mb-3';
+  box.id = 'clk-box'; box.className = 'bg-white rounded-2xl border border-slate-200 p-3 mt-3';
   box.innerHTML = '<summary class="font-bold text-sm text-slate-800 cursor-pointer">📊 দিন অনুযায়ী পণ্যের ক্লিক</summary>' +
     '<div class="flex gap-2 mt-2"><select class="border rounded-lg px-2 py-1 text-xs"><option value="7">শেষ ৭ দিন</option><option value="15">শেষ ১৫ দিন</option><option value="30">শেষ ৩০ দিন</option></select>' +
     '<button type="button" class="px-3 py-1 rounded-lg bg-slate-100 text-xs font-bold">🔄 রিফ্রেশ</button></div>' +
@@ -9693,9 +9693,9 @@ window.somiDescSave = function (b) {
   box.addEventListener('toggle', () => { if (box.open) load(); });
   sel.onchange = load;
   box.querySelector('button').onclick = load;
-  const put = () => { if (tab.firstElementChild !== box) tab.prepend(box); };
+  const put = () => { if (tab.lastElementChild !== box) tab.append(box); };
   new MutationObserver(put).observe(tab, {childList: true}); put();
-})();
+});
 </script>
 <script id="somi-vid-compress">
 /* বড় ভিডিও ব্রাউজারেই ছোট করে ১০ MB-এর ভেতরে আনে (ভিডিওটা একবার পুরো চলে, তাই ভিডিওর সমান সময় লাগে) */
@@ -9745,6 +9745,89 @@ window.somiShrinkVideo = async function (file) {
     v.pause(); v.removeAttribute('src'); URL.revokeObjectURL(url); box.remove(); if (ac) ac.close().catch(() => {});
   }
 };
+</script>
+<style>
+#sm-btn{display:none!important}
+#tab-online:not(.clk)>#clk-box{display:none}
+#tab-online.clk>div:not(#clk-box)>:not(:first-child){display:none}
+</style>
+<script id="somi-arrange">
+/* গোছানো: এক জায়গায় দোকানের তথ্য, অনলাইন অফার, ক্লিক সাব-ট্যাব, স্মার্ট রিপোর্ট ও স্ক্যান বাটন */
+(function () {
+  const $ = id => document.getElementById(id);
+  const esc = x => String(x == null ? '' : x).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const POLICY = 'পণ্য হাতে পাওয়ার ৩ দিনের মধ্যে ট্যাগ ও প্যাকেট অক্ষত থাকলে এক্সচেঞ্জ করা যাবে।';
+  const cfg = () => { appState.shop = appState.shop || {}; return appState.shop.cfg = appState.shop.cfg || {}; };
+  const publish = () => { saveState(); try { window.__onl.pubSoon(); } catch (e) {} };
+  const note = (m, t) => { try { showToast(m, t || 'success'); } catch (e) {} };
+
+  /* ১) দোকানের তথ্য: মেমো, লেবেল ও অনলাইন শপ একই ফর্ম থেকে */
+  function shopForm() {
+    const c = cfg(), m = appState.shopInfo || {}, l = appState.labelSender || {};
+    const F = [['name', 'দোকানের নাম', c.name || l.name || 'সমীকরণ'], ['addr', 'ঠিকানা', m.addr || l.addr || 'সদরঘাট, চট্টগ্রাম'], ['phone', 'ফোন / হটলাইন', c.phone || m.phone || l.phone],
+      ['wa', 'WhatsApp নম্বর', c.wa || c.phone || m.phone], ['fb', 'Facebook পেজ লিংক', c.fb || m.page], ['weight', 'সাধারণ পার্সেলের ওজন (লেবেলে, ঐচ্ছিক)', l.weight], ['policy', 'রিটার্ন / এক্সচেঞ্জ নীতি (মেমোতে)', m.policy == null ? POLICY : m.policy]];
+    const o = document.createElement('div'); o.className = 'fixed inset-0 z-[140] bg-slate-900/60 flex items-center justify-center p-3 no-print';
+    o.innerHTML = '<div class="bg-white rounded-2xl w-full max-w-md max-h-[90vh] overflow-auto p-4 space-y-2"><b class="text-sm">🏪 দোকানের তথ্য (মেমো, লেবেল ও অনলাইন শপ)</b>' +
+      F.map(([k, t, v]) => '<label class="block text-[11px] font-bold text-slate-600">' + t + '<input data-s="' + k + '" value="' + esc(v) + '" class="block w-full border border-slate-300 rounded-lg px-2 py-1.5 text-sm"></label>').join('') +
+      '<div class="flex justify-end gap-2"><button data-x class="px-3 py-1.5 rounded-lg bg-slate-100 text-xs font-bold">বাতিল</button><button data-ok class="px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-bold">সেভ করুন</button></div></div>';
+    o.querySelector('[data-x]').onclick = () => o.remove();
+    o.querySelector('[data-ok]').onclick = () => {
+      const v = {}; o.querySelectorAll('[data-s]').forEach(i => { v[i.dataset.s] = i.value.trim(); });
+      appState.shopInfo = Object.assign({}, m, {addr: v.addr, phone: v.phone, page: v.fb, policy: v.policy});
+      appState.labelSender = Object.assign({}, l, {name: v.name, addr: v.addr, phone: v.phone, weight: v.weight});
+      Object.assign(c, {name: v.name, phone: v.phone, wa: v.wa, fb: v.fb});
+      publish(); o.remove(); note('দোকানের তথ্য সেভ হয়েছে');
+    };
+    document.body.appendChild(o);
+  }
+  window.somiShopForm = shopForm;
+
+  /* ২) অনলাইন অফার (ফ্রি ডেলিভারি, ফ্ল্যাশ সেল) */
+  const OPT = [['fdAll', 'চট্টগ্রাম সিটিতে সব পণ্যে ফ্রি ডেলিভারি'], ['fdp', 'কার্টে ফ্রি ডেলিভারি প্রগ্রেস বার'], ['sp', 'পণ্যে "আজ X জন কিনেছে" দেখান'], ['fs', 'ফ্ল্যাশ সেল টাইমার (প্রতিদিন)']];
+  function offerCard() {
+    const tab = $('tab-offers'); if (!tab || $('onoff-card') || typeof appState === 'undefined') return;
+    const d = document.createElement('div'); d.id = 'onoff-card'; d.className = 'sb-off bg-white rounded-2xl border border-slate-200 p-4 space-y-3 text-sm';
+    d.innerHTML = '<b>🛍️ অনলাইন শপের অফার</b>' + OPT.map(([k, t]) => '<label class="flex items-center gap-2"><input type="checkbox" data-c="' + k + '"> ' + t + '</label>').join('') +
+      '<div class="flex gap-3 text-xs"><label>ফ্ল্যাশ সেল শুরু <input type="time" data-c="fsA" class="border rounded-lg px-2 py-1"></label><label>শেষ <input type="time" data-c="fsB" class="border rounded-lg px-2 py-1"></label></div>';
+    d.addEventListener('change', e => { const i = e.target, k = i.dataset.c; if (!k) return; cfg()[k] = i.type === 'checkbox' ? i.checked : i.value; publish(); note('সেভ হয়েছে'); });
+    tab.appendChild(d);
+  }
+  function fillOffers() {
+    const d = $('onoff-card'); if (!d) return; const c = cfg();
+    d.querySelectorAll('[data-c]').forEach(i => { if (i === document.activeElement) return; const k = i.dataset.c; if (i.type === 'checkbox') i.checked = k === 'fdp' ? c[k] !== false : !!c[k]; else i.value = c[k] || ''; });
+  }
+
+  const btn = (id, text, fn) => { const b = document.createElement('button'); b.id = id; b.type = 'button'; b.className = 'px-3 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold my-1 mr-2'; b.textContent = text; b.onclick = fn; return b; };
+  function tidy() {
+    if (typeof appState === 'undefined') return;
+    offerCard(); fillOffers();
+    const on = $('tab-online');
+    if (on) {
+      /* অনলাইন সেটিংস থেকে ডাবল ঘর সরানো */
+      const wa = on.querySelector('input[data-k="wa"]'), g = wa && wa.closest('.grid');
+      if (g) { g.className = 'rounded-xl border border-slate-200 p-3'; g.innerHTML = ''; g.appendChild(btn('sh-online', '🏪 দোকানের তথ্য বদলান', shopForm)); }
+      const am = on.querySelector('.border-amber-300'); if (am && am.style.display !== 'none') am.style.display = 'none';
+      /* ৩) ক্লিক সাব-ট্যাব */
+      const first = on.querySelector('[data-oa="sub"]');
+      if (first && !$('clk-tab')) {
+        const b = btn('clk-tab', '📊 ক্লিক', () => { on.classList.add('clk'); const x = $('clk-box'); if (x) x.open = true; });
+        first.parentElement.appendChild(b);
+      }
+    }
+    const day = $('tab-daily');
+    if (day && window.smOpen && !$('sm-day') && window.CUR_USER && CUR_USER.role === 'admin') day.prepend(btn('sm-day', '📊 স্মার্ট রিপোর্ট', () => smOpen()));
+    const pos = $('tab-pos');
+    if (pos && window.smScan && !$('sm-scan')) pos.prepend(btn('sm-scan', '📷 বারকোড স্ক্যান', () => smScan()));
+    /* ৬) স্টক শেষের হিসাবের সাথে রিঅর্ডার লিস্ট */
+    document.querySelectorAll('#tab-dashboard details > summary').forEach(s => {
+      const d = s.parentElement;
+      if (s.textContent.includes('স্টক কবে শেষ হবে') && window.reoOpen && !d.querySelector('.reo-in')) { const b = btn('', '📋 রিঅর্ডার লিস্ট', () => reoOpen()); b.classList.add('reo-in'); s.after(b); }
+    });
+  }
+  document.addEventListener('click', e => { if (e.target.closest('#tab-online [data-oa="sub"]')) $('tab-online').classList.remove('clk'); }, true);
+  window.memoSettings = shopForm; window.lbl46Sender = shopForm;
+  setInterval(() => { try { tidy(); } catch (e) { console.error(e); } }, 700);
+})();
 </script>
 </body>
 </html>
