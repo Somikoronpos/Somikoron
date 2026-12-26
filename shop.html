@@ -1353,7 +1353,7 @@ function boot() {
         db.doc(path).get().then(function (sn) { var d = sn.exists ? sn.data() : null; store.set(k, {t: Date.now(), d: d}); apply(d); }, function () {});
       });
     }
-    cget('catalog/banner', function (d) { OCC = d; ntc(); occ(); });
+    cget('catalog/banner', function (d) { OCC = d; ntc(); occ(); }, 0); /* ব্যানার সরালে বা বদলালে সাথে সাথে দেখাবে */
     function fresh() { cget('views/all', function (d) { VW = d || {}; if (meta) render(); }, 60000); cget('catalog/tax', function (d) { TAX = d || {}; if (meta) render(); }, 30000);
     cget('catalog/catimg', function (d) { CIMG = d || {}; if (meta) render(); }, 30000); }
     fresh();
