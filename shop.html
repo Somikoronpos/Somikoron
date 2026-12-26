@@ -766,7 +766,7 @@ function seasonHtml(logo) {
   var o0 = it.filter(function (x) { return x.n === best; })[0].o, nm = oname(o0), ne = '';
   it.forEach(function (x) { if (x.o.e && (!ne || x.o.e < ne)) ne = x.o.e; });
   var th = THEMES.filter(function (t) { return t[0].test(best) || t[0].test(nm); })[0] || [0, 'linear-gradient(135deg,#3b8def,#4f9ff2)', '🛍️'];
-  var mx = it[0].pc, top = it.slice(0, 3);
+  var top = it.filter(function (x) { return x.n === best; }), mx = top[0].pc; /* একই অফারের সব পণ্য */
   var cards = top.map(function (x) {
     return '<button type="button" class="shcard" data-act="open" data-p="' + esc(x.p.k) + '"><div class="ph" data-pid="' + esc(x.p.k) + '" data-iv="' + (x.p.iv | 0) + '">🛍️</div><div class="t"><span class="n">' + esc(x.p.n) + '</span>' + (x.pc > 0 ? '<span class="pcb">-' + bn(x.pc) + '%</span>' : '') + '<span class="pr">' + money(x.mp) + '</span>' + (x.mp < x.base ? '<s class="pw">' + money(x.base) + '</s>' : '') + '</div></button>';
   }).join('');
@@ -2625,5 +2625,30 @@ header #walbtn:active{transform:translateY(2px);box-shadow:none}
  header .hdr-r #accbtn{grid-area:2/3;justify-self:end}
 }
 </style>
+<style id="somi-offer-slide">
+/* অফার বক্স: একই অফারের সব পণ্য এক সারিতে, একটার পর একটা সরবে */
+.shero .shc{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;position:relative}
+.shero .shc::-webkit-scrollbar{display:none}
+.shero .shcard{flex:0 0 calc((100% - 28px)/3);scroll-snap-align:start;background:#cfe2ff;color:#1e293b}
+.shero .shcard:nth-child(3n+2){background:#ffe7cc;color:#7c2d12}
+.shero .shcard:nth-child(3n){background:#d6f2df;color:#14532d}
+@media(max-width:700px){.shero .shcard{flex-basis:calc((100% - 12px)/3)}}
+</style>
+<script>
+(function () {
+  var hold = 0;
+  ['pointerdown', 'pointermove', 'touchstart', 'touchmove', 'wheel'].forEach(function (ev) {
+    document.addEventListener(ev, function (e) { if (e.target.closest && e.target.closest('.shc')) hold = Date.now() + 5000; }, {passive: true, capture: true});
+  });
+  setInterval(function () {
+    if (Date.now() < hold || document.hidden) return;
+    document.querySelectorAll('.shc').forEach(function (b) {
+      var c = b.children; if (c.length < 2 || b.scrollWidth <= b.clientWidth + 2) return;
+      var step = c[1].offsetLeft - c[0].offsetLeft, end = b.scrollLeft + b.clientWidth >= b.scrollWidth - 2;
+      b.scrollTo({left: end ? 0 : (Math.round(b.scrollLeft / step) + 1) * step, behavior: 'smooth'});
+    });
+  }, 2500);
+})();
+</script>
 </body>
 </html>
