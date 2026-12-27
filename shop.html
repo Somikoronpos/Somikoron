@@ -565,15 +565,15 @@ header .tag{color:#d97706 !important}
 <style id="somi-signature">
 @media screen{
 :root{--sm-navy:#1f2a44;--sm-orange:#ea7a1a;--sm-teal:#0d9488}
-body:not(.dark):not(.somi-dark){background-color:#faf6ee;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cg fill='%231f2a44' fill-opacity='.045'%3E%3Crect x='20' y='26' width='22' height='4' rx='2'/%3E%3Crect x='20' y='36' width='22' height='4' rx='2'/%3E%3Crect x='112' y='30' width='22' height='4' rx='2'/%3E%3Crect x='121' y='21' width='4' height='22' rx='2'/%3E%3Crect x='60' y='118' width='22' height='4' rx='2' transform='rotate(45 71 120)'/%3E%3Crect x='60' y='118' width='22' height='4' rx='2' transform='rotate(-45 71 120)'/%3E%3Crect x='140' y='128' width='22' height='4' rx='2'/%3E%3C/g%3E%3C/svg%3E");background-attachment:fixed}
+body:not(.dark):not(.somi-dark){background-color:#fbf8f3;background-image:radial-gradient(620px 420px at 0% 0%,rgba(234,122,26,.11),transparent 70%),radial-gradient(560px 460px at 100% 45%,rgba(13,148,136,.09),transparent 70%),radial-gradient(640px 460px at 10% 100%,rgba(31,42,68,.07),transparent 70%),repeating-linear-gradient(45deg,rgba(31,42,68,.018) 0 1px,transparent 1px 7px),repeating-linear-gradient(-45deg,rgba(31,42,68,.018) 0 1px,transparent 1px 7px);background-attachment:fixed}
 header{border-bottom:3px solid transparent !important;border-image:linear-gradient(90deg,var(--sm-navy),var(--sm-orange),var(--sm-teal)) 1}
 .h2,.sh b,.dl-top{position:relative}
-.h2::before,.dl-top::before{content:"=";color:var(--sm-orange);font-weight:800;margin-right:8px}
-.h2::after{content:"";display:block;width:42px;height:3px;border-radius:3px;margin-top:5px;background:linear-gradient(90deg,var(--sm-orange),var(--sm-teal))}
+.h2,.dl-top{padding-left:12px}
+.h2::before,.dl-top::before{content:"";position:absolute;left:0;top:.18em;bottom:.18em;width:4px;border-radius:4px;background:linear-gradient(180deg,var(--sm-orange),var(--sm-teal))}
 .card{border-radius:18px;border-color:rgba(31,42,68,.08);box-shadow:0 1px 2px rgba(31,42,68,.05),0 10px 24px -14px rgba(31,42,68,.22);transition:transform .25s ease,box-shadow .25s ease;animation:smUp .45s cubic-bezier(.2,.7,.2,1) backwards}
 .card:hover{transform:translateY(-3px);box-shadow:0 2px 4px rgba(31,42,68,.06),0 18px 30px -14px rgba(234,122,26,.38)}
 .card:active{transform:scale(.985)}
-.card::after{content:"=";position:absolute;right:10px;bottom:4px;font:800 26px/1 'Inter',sans-serif;color:rgba(234,122,26,.12);pointer-events:none}
+
 .cp{color:var(--sm-navy)}
 .ofb{background:linear-gradient(135deg,#ea7a1a,#e11d48);box-shadow:0 4px 10px -3px rgba(225,29,72,.5)}
 .ofb2{background:#fff1e0;color:#c2570c}
@@ -592,7 +592,7 @@ header{border-bottom:3px solid transparent !important;border-image:linear-gradie
 <style id="somi-thx">
 @media screen{
 .thx{margin:12px 0 4px;padding:12px 14px;border-radius:16px;text-align:center;background:linear-gradient(135deg,#1f2a44,#2b3a63);color:#fff;position:relative;overflow:hidden;box-shadow:0 12px 26px -14px rgba(31,42,68,.7)}
-.thx::after{content:"= + −";position:absolute;right:8px;bottom:-10px;font:800 40px/1 'Inter',sans-serif;letter-spacing:6px;color:rgba(255,255,255,.07)}
+
 .thx-t{font:800 16px/1.4 'Noto Serif Bengali',serif}
 .thx-eq{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px;margin-top:8px;font-size:12.5px;font-weight:700}
 .thx-eq span,.thx-eq b{padding:3px 10px;border-radius:999px;background:rgba(255,255,255,.12)}
@@ -2722,6 +2722,24 @@ header #walbtn:active{transform:translateY(2px);box-shadow:none}
       b.scrollTo({left: end ? 0 : (Math.round(b.scrollLeft / step) + 1) * step, behavior: 'smooth'});
     });
   }, 2500);
+})();
+</script>
+<script id="somi-home">
+/* সব পেজ থেকে এক চাপে হোম: খোলা প্যানেল, ক্যাটাগরি, খোঁজা ও ফিল্টার সব মুছে যায় */
+(function () {
+  var b = document.createElement('button');
+  b.type = 'button'; b.id = 'homebtn'; b.setAttribute('data-noi18n', '');
+  var en = window.somiLang === 'en';
+  b.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/></svg><span>' + (en ? 'Home' : 'হোম') + '</span>';
+  b.style.cssText = 'position:fixed;right:12px;bottom:calc(92px + env(safe-area-inset-bottom,0px));z-index:9990;display:flex;align-items:center;gap:6px;padding:10px 15px;border:2px solid #fff;border-radius:999px;background:#1f2a44;color:#fff;font:700 14px/1 "Hind Siliguri",system-ui,sans-serif;box-shadow:0 8px 20px -6px rgba(15,23,42,.55);cursor:pointer';
+  b.onclick = function () {
+    var sh = document.getElementById('sheet'); if (sh) sh.innerHTML = '';
+    history.replaceState(null, '', location.pathname + location.search);
+    try { window.somiDGo('home'); } catch (e) { location.reload(); }
+    document.body.style.overflow = '';
+    window.scrollTo(0, 0);
+  };
+  document.body.appendChild(b);
 })();
 </script>
 </body>
