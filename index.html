@@ -1280,6 +1280,9 @@ body:not(.somi-dark) .tab-content tbody tr:hover{background:#fffaf2}
     <!-- ===================================================================== -->
     <script>
 /* রিটার্ন / এক্সচেঞ্জের দিন: এক জায়গা থেকে সব মেমো, প্রিন্ট ও অনলাইন শপে */
+/* ইনভয়েসের কত পিস আসলে এক্সচেঞ্জ (রিটার্ন নয়) */
+function exQty(s) { const m = String((s && s.returnNote) || '').match(/\((\d+) পিস\)/); return m && /^এক্সচেঞ্জ \(/.test(s.returnNote) ? Math.min(+m[1], Number(s.returnedPieces) || 0) : 0; }
+function exOnly(s) { return exQty(s) > 0 && exQty(s) === (Number(s.returnedPieces) || 0); }
 function somiRetDays() { try { const d = parseInt(((appState.shop || {}).cfg || {}).retDays, 10); return d > 0 ? d : 7; } catch (e) { return 7; } }
 function somiRetWhy() { try { const w = ((appState.shop || {}).cfg || {}).retWhy; if (Array.isArray(w) && w.length) return w; } catch (e) {} return ['পণ্য ছেঁড়া বা ফাটা', 'সেলাই ত্রুটি', 'রঙের ত্রুটি বা দাগ', 'প্রিন্ট ত্রুটি']; }
 function somiRetText() { return somiRetDays().toLocaleString('bn-BD') + ' দিনের মধ্যে ট্যাগ ও প্যাকেট অক্ষত থাকতে হবে। রিটার্ন শুধু এই ত্রুটিতে: ' + somiRetWhy().join(', ') + '। অন্য কারণে (সাইজ, রঙ, ফিটিং) স্টকে থাকা সাপেক্ষে শুধু এক্সচেঞ্জ।'; }
@@ -2655,7 +2658,7 @@ if (fileEl) fileEl.value = '';
                 }
 
                 const returnBadge = hasReturns
-                    ? `<span class="inline-block bg-orange-100 text-orange-800 font-bold text-[10px] px-2 py-0.5 rounded-full mt-0.5"><i class="fa-solid fa-rotate-left mr-0.5"></i> রিটার্ন: ${sale.returnedPieces} পিস</span>`
+                    ? `<span class="inline-block bg-orange-100 text-orange-800 font-bold text-[10px] px-2 py-0.5 rounded-full mt-0.5"><i class="fa-solid fa-rotate-left mr-0.5"></i> ${exOnly(sale) ? 'এক্সচেঞ্জ' : 'রিটার্ন'}: ${exOnly(sale) ? exQty(sale) : sale.returnedPieces - exQty(sale)} পিস</span>`
                     : '';
 
                 const isPaid = sale.paymentStatus === 'Paid';
@@ -2676,7 +2679,7 @@ if (fileEl) fileEl.value = '';
                         <td class="py-3.5 px-4">
                             <span class="font-bold text-indigo-700 block">${sale.invoiceId}</span>
                             <span class="text-[11px] text-slate-500 block">${sale.date}</span>
-                            <span class="text-[11px] font-semibold text-slate-700 block mt-0.5">${sale.totalPieces - (sale.returnedPieces || 0)} / ${sale.totalPieces} পিস সক্রিয়</span>
+                            <span class="text-[11px] font-semibold text-slate-700 block mt-0.5">${sale.totalPieces - (sale.returnedPieces || 0)} / ${sale.totalPieces - exQty(sale)} পিস সক্রিয়</span>
                             <div class="flex flex-wrap gap-1">${orderStateBadge} ${returnBadge}</div>
                         </td>
                         <td class="py-3.5 px-3 text-xs">
@@ -2695,7 +2698,7 @@ if (fileEl) fileEl.value = '';
                         </td>
                         <td class="py-3.5 px-3 text-right font-bold text-slate-900">
                             ${formatBDT(sale.grandTotal)}
-                            ${hasReturns ? `<span class="block text-[10px] text-rose-600 font-normal">(-${formatBDT(sale.returnDeductionAmount)} রিটার্ন)</span>` : ''}
+                            ${hasReturns ? `<span class="block text-[10px] text-rose-600 font-normal">${exOnly(sale) ? '(এক্সচেঞ্জ সমন্বয়সহ)' : '(-' + formatBDT(sale.returnDeductionAmount) + ' রিটার্ন/এক্সচেঞ্জ)'}</span>` : ''}
                         </td>
                         <td class="py-3.5 px-3 text-right font-bold ${isCancelled ? 'text-slate-400 line-through' : 'text-emerald-600'}">
                             ${isCancelled ? '৳০' : '+' + formatBDT(sale.netProfit)}
@@ -3007,7 +3010,7 @@ if (fileEl) fileEl.value = '';
 
             document.getElementById('memo-items-list').innerHTML = sale.items.map(it => {
                 const retTag = (it.returnedQty || 0) > 0
-                    ? `<span class="block text-[10px] text-rose-600 font-semibold">(রিটার্ন: ${it.returnedQty} পিস)</span>`
+                    ? `<span class="block text-[10px] text-rose-600 font-semibold">(${exOnly(sale) ? 'বদলে ফেরত' : 'রিটার্ন'}: ${it.returnedQty} পিস)</span>`
                     : '';
                 return `
                     <tr>
@@ -7411,22 +7414,57 @@ const riskBadge = o => { const r = riskOf(o); return r ? '<span class="block w-f
 /* রিটার্ন / এক্সচেঞ্জ অনুমোদন; এক্সচেঞ্জে স্টক ও ইনভয়েস বদলায় */
 async function decideReturn(id, ok) {
   const o = ordMap[id]; if (!o || !o.ret || o.ret.st !== 'new') return;
-  const r = o.ret, ex = r.ty === 'exchange';
-  if (!confirm(ok ? (ex ? 'পুরোনো পণ্য হাতে পেয়ে থাকলে OK দিন। স্টক ও ইনভয়েস বদলে যাবে।\n' + (r.nm || '') : 'রিটার্ন অনুমোদন করবেন?') : 'রিকোয়েস্টটি বাতিল করবেন?')) return;
-  let apply = null;
-  if (ok && ex) {
-    const oi = (o.items || [])[r.it], sale = (appState.sales || []).find(s => s.onlineId === id && s.orderStatus !== 'Cancelled');
-    const line = oi && sale && sale.items.find(i => i.name === oi.name && i.color === oi.color && i.size === oi.size && i.qty - (i.returnedQty || 0) >= r.q);
-    const nu = line && r.to && findInvForOrder({id: r.to.id, name: oi.name, color: r.to.c, size: r.to.s, measure: r.to.m});
-    const old = line && (appState.inventory || []).find(i => i.id === line.id);
-    if (!line || !nu || !old) { toastE('মেলানো যায়নি — "বিশেষ এক্সচেঞ্জ" বাটন ব্যবহার করুন'); return; }
-    if ((nu.qty || 0) < r.q) { toastE('নতুন পণ্যটির স্টক নেই'); return; }
-    apply = () => swapItem(sale, line, old, nu, r.q, Number(line.sellPrice) || 0, r.nm);
+  const r = o.ret, ex = r.ty === 'exchange', q = r.q || 1;
+  if (!ok) {
+    if (!confirm('রিকোয়েস্টটি বাতিল করবেন?')) return;
+    try { await db.doc('orders/' + id).update({'ret.st': 'rejected'}); showToast('বাতিল করা হয়েছে', 'success'); } catch (e) { toastE('আপডেট হয়নি: ' + e.message); }
+    return;
   }
-  try { await db.doc('orders/' + id).update({'ret.st': ok ? 'approved' : 'rejected'}); }
-  catch (e) { toastE('আপডেট হয়নি: ' + e.message); return; }
-  if (apply) apply();
-  showToast(ok ? (ex ? 'এক্সচেঞ্জ হয়ে গেছে' : 'অনুমোদিত। পণ্য ফেরত পেলে ইনভয়েস থেকে রিটার্ন এন্ট্রি দিন') : 'বাতিল করা হয়েছে', 'success');
+  const oi = (o.items || [])[r.it], sale = (appState.sales || []).find(s => s.onlineId === id && s.orderStatus !== 'Cancelled');
+  const line = oi && sale && sale.items.find(i => i.name === oi.name && i.color === oi.color && i.size === oi.size && i.qty - (i.returnedQty || 0) >= q);
+  const old = line && (appState.inventory || []).find(i => i.id === line.id);
+  if (!line || !old) { toastE('ইনভয়েস বা স্টকে পণ্যটি পাওয়া যায়নি (আগে করা হয়ে থাকতে পারে)'); return; }
+  const nu = ex && r.to && findInvForOrder({id: r.to.id, name: oi.name, color: r.to.c, size: r.to.s, measure: r.to.m});
+  if (ex && (!nu || (nu.qty || 0) < q)) { toastE('নতুন পণ্যটি স্টকে নেই — "বিশেষ এক্সচেঞ্জ" ব্যবহার করুন'); return; }
+  const was = Number(line.sellPrice) || 0, price = ex ? Number(nu.sellPrice) || was : 0, diff = q * (price - was);
+  const total = Math.max(0, (Number(sale.grandTotal) || 0) + diff);
+  const txt = i => i.name + ' • ' + i.color + ' • ' + i.size;
+  moneyBox(sale, total, diff,
+    (ex ? '↩ ফেরত: ' + txt(line) + ' (' + q + ' পিস, স্টকে +' + q + ')<br>➡ যাবে: ' + txt(nu) + ' (স্টক −' + q + ')' : '↩ রিটার্ন: ' + txt(line) + ' (' + q + ' পিস)') + '<br>কারণ: ' + esc(r.x),
+    !ex, async (got, restock) => {
+      try { await db.doc('orders/' + id).update({'ret.st': 'approved'}); } catch (e) { toastE('আপডেট হয়নি: ' + e.message); return false; }
+      if (ex) swapItem(sale, line, old, nu, q, price, r.nm || oi.name);
+      else {
+        const cost = restock ? q * (Number(line.landedCost) || 0) : 0;
+        line.returnedQty = (line.returnedQty || 0) + q; if (restock) old.qty = (old.qty || 0) + q;
+        sale.returnedPieces = (sale.returnedPieces || 0) + q; sale.returnDeductionAmount = (sale.returnDeductionAmount || 0) - diff;
+        sale.grandTotal = total; sale.totalCost = Math.max(0, (Number(sale.totalCost) || 0) - cost); sale.netProfit = (Number(sale.netProfit) || 0) + diff + cost;
+        sale.returnNote = 'রিটার্ন (' + sale.returnedPieces + ' পিস): ' + r.x + (restock ? '' : ' — নষ্ট, স্টকে তোলা হয়নি');
+      }
+      settle(sale, got, diff); return true;
+    });
+}
+/* টাকা বুঝে পেলে পেইড, না পেলে বাকি — তাহলে ক্যাশ মিলবে */
+function settle(sale, got, diff) {
+  if (got) { sale.paymentStatus = 'Paid'; sale.orderStatus = 'Closed'; }
+  else if (diff > 0) { sale.paymentStatus = 'Pending'; sale.orderStatus = 'Active'; }
+  saveState(); refreshPOS(); publishSoon();
+}
+function moneyBox(sale, total, diff, info, askStock, done) {
+  const paid = sale.paymentStatus === 'Paid', amt = paid ? diff : total;
+  const money = amt > 0 ? 'ক্রেতার কাছ থেকে নিন: ৳' + amt : amt < 0 ? 'ক্রেতাকে ফেরত দিন: ৳' + -amt : 'কোনো টাকা লেনদেন নেই';
+  const box = document.createElement('div'); box.className = 'fixed inset-0 z-[150] bg-slate-900/60 flex items-center justify-center p-3 no-print';
+  box.innerHTML = '<div class="bg-white rounded-2xl w-full max-w-md p-4 space-y-3 text-xs"><p>' + info + '</p><p>নতুন বিল: <b>৳' + total + '</b>' + (paid ? ' (আগে পেইড)' : ' (এখনো বাকি)') + '</p><p class="text-base font-bold text-rose-700">' + money + '</p>' +
+    (askStock ? '<label class="flex gap-2"><input type="checkbox" data-s> পণ্যটি ভালো আছে, বিক্রির স্টকে তুলুন (নষ্ট হলে টিক দেবেন না)</label>' : '') +
+    (amt ? '<label class="flex gap-2 font-bold"><input type="checkbox" data-g> টাকার লেনদেন হয়ে গেছে</label>' : '') +
+    '<div class="flex justify-end gap-2"><button data-x class="px-3 py-1.5 rounded-lg bg-slate-100 font-bold">বাতিল</button><button data-ok class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-bold">পণ্য হাতে পেয়েছি, অনুমোদন করুন</button></div></div>';
+  box.querySelector('[data-x]').onclick = () => box.remove();
+  box.querySelector('[data-ok]').onclick = async e => {
+    e.target.disabled = true;
+    const g = box.querySelector('[data-g]'), st = box.querySelector('[data-s]');
+    if (await done(g ? g.checked : paid, st ? st.checked : true)) { box.remove(); showToast('হয়ে গেছে — স্টক ও ইনভয়েস আপডেট হয়েছে', 'success'); } else e.target.disabled = false;
+  };
+  document.body.appendChild(box);
 }
 function swapItem(sale, line, old, nu, q, price, text) {
   old.qty = (old.qty || 0) + q; nu.qty -= q;
@@ -7467,6 +7505,8 @@ function specialExchange(id) {
     $q('[data-ok]').disabled = true;
     try { await db.doc('orders/' + id).update({'ret.st': 'approved'}); } catch (e) { toastE('আপডেট হয়নি: ' + e.message); $q('[data-ok]').disabled = false; return; }
     swapItem(sale, line, old, nu, q, p, (r.nm || oi.name) + ' → ' + label(nu).split(' — ')[0]);
+    const dp = q * (p - was), due = sale.paymentStatus === 'Paid' ? dp : Number(sale.grandTotal) || 0;
+    settle(sale, due !== 0 ? confirm((due > 0 ? 'ক্রেতার কাছ থেকে ৳' + due + ' বুঝে পেয়েছেন?' : 'ক্রেতাকে ৳' + -due + ' ফেরত দিয়েছেন?')) : sale.paymentStatus === 'Paid', dp);
     box.remove(); showToast('বিশেষ এক্সচেঞ্জ হয়ে গেছে', 'success');
   };
   document.body.appendChild(box); fill();
