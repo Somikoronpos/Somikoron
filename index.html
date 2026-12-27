@@ -7334,6 +7334,35 @@ function riskOf(o) {
   return cancel || ret ? '⚠ এই নম্বরে আগে ' + (cancel ? cancel + 'টি অর্ডার বাতিল' : '') + (cancel && ret ? ', ' : '') + (ret ? ret + 'টি রিটার্ন' : '') : '';
 }
 const riskBadge = o => { const r = riskOf(o); return r ? '<span class="block w-full text-xs font-bold text-rose-700 bg-rose-50 border border-rose-300 rounded-lg px-2 py-1">' + r + '</span>' : ''; };
+/* রিটার্ন / এক্সচেঞ্জ অনুমোদন; এক্সচেঞ্জে স্টক ও ইনভয়েস বদলায় */
+async function decideReturn(id, ok) {
+  const o = ordMap[id]; if (!o || !o.ret || o.ret.st !== 'new') return;
+  const r = o.ret, ex = r.ty === 'exchange';
+  if (!confirm(ok ? (ex ? 'পুরোনো পণ্য হাতে পেয়ে থাকলে OK দিন। স্টক ও ইনভয়েস বদলে যাবে।\n' + (r.nm || '') : 'রিটার্ন অনুমোদন করবেন?') : 'রিকোয়েস্টটি বাতিল করবেন?')) return;
+  let apply = null;
+  if (ok && ex) {
+    const oi = (o.items || [])[r.it], sale = (appState.sales || []).find(s => s.onlineId === id && s.orderStatus !== 'Cancelled');
+    const line = oi && sale && sale.items.find(i => i.name === oi.name && i.color === oi.color && i.size === oi.size && i.qty - (i.returnedQty || 0) >= r.q);
+    const nu = line && r.to && findInvForOrder({id: r.to.id, name: oi.name, color: r.to.c, size: r.to.s, measure: r.to.m});
+    const old = line && (appState.inventory || []).find(i => i.id === line.id);
+    if (!line || !nu || !old) { toastE('ইনভয়েস বা স্টকে পণ্যটি মেলানো যায়নি — হাতে করে এক্সচেঞ্জ করুন'); return; }
+    if ((nu.qty || 0) < r.q) { toastE('নতুন পণ্যটির স্টক নেই'); return; }
+    apply = () => {
+      old.qty = (old.qty || 0) + r.q; nu.qty -= r.q;
+      const cost = Number(nu.landedCost || nu.buyPrice) || 0, diff = r.q * (cost - (Number(line.landedCost) || 0));
+      const moved = Object.assign({}, line, {id: nu.id, color: nu.color, size: nu.size, measure: nu.measure || '', qty: r.q, returnedQty: 0, landedCost: cost});
+      line.qty -= r.q; if (line.qty <= 0) sale.items.splice(sale.items.indexOf(line), 1);
+      sale.items.push(moved);
+      sale.totalCost = (Number(sale.totalCost) || 0) + diff; sale.netProfit = (Number(sale.netProfit) || 0) - diff;
+      sale.returnNote = [sale.returnNote, 'এক্সচেঞ্জ: ' + r.nm].filter(Boolean).join(' | ');
+      saveState(); refreshPOS(); publishSoon();
+    };
+  }
+  try { await db.doc('orders/' + id).update({'ret.st': ok ? 'approved' : 'rejected'}); }
+  catch (e) { toastE('আপডেট হয়নি: ' + e.message); return; }
+  if (apply) apply();
+  showToast(ok ? (ex ? 'এক্সচেঞ্জ হয়ে গেছে' : 'অনুমোদিত। পণ্য ফেরত পেলে ইনভয়েস থেকে রিটার্ন এন্ট্রি দিন') : 'বাতিল করা হয়েছে', 'success');
+}
 async function confirmOrder(id) {
   const o = ordMap[id]; if (!o || o.status !== 'new') return;
   if (riskOf(o) && !confirm(riskOf(o) + '। তবুও কনফার্ম করবেন?')) return;
@@ -7471,7 +7500,7 @@ function card(o) {
   const rvTxt = o.rv ? `<p class="text-xs mt-1 text-amber-700">⭐ ${'★'.repeat(o.rv.r)}${'☆'.repeat(5 - o.rv.r)} ${esc(o.rv.x || '')}</p>` : '';
   return `<div class="border border-slate-200 rounded-xl p-3 space-y-2 ${o.status === 'new' ? 'bg-amber-50/50 border-amber-300' : ''}">
     <div class="flex flex-wrap items-center gap-2 justify-between"><div class="flex items-center gap-2"><span class="font-extrabold text-sm tracking-wide">${fmtCode(o.id)}</span><span class="text-[11px] px-2 py-0.5 rounded-full font-bold ${st[1]}">${st[0]}</span>${o.invoiceId ? `<span class="text-[11px] text-slate-500">${esc(o.invoiceId)}</span>` : ''}</div><span class="text-[11px] text-slate-500">${dtf(o.t)}${o.src ? ' • ' + esc(o.src) : ''}</span></div>
-    <div class="text-sm"><b>${esc(o.name)}</b> • <a class="text-indigo-600 font-semibold" href="tel:${esc(o.phone)}">${esc(o.phone)}</a><br><span class="text-slate-600 text-xs">${esc(LOCL[o.loc] || '')} — ${esc(o.address)}</span>${o.note ? `<br><span class="text-xs text-amber-700">📝 ${esc(o.note)}</span>` : ''}${o.cour ? `<br><span class="text-xs text-indigo-700">🚚 ${esc(o.cour)}</span>` : ''}${o.reason ? `<br><span class="text-xs text-rose-600">বাতিলের কারণ: ${esc(o.reason)}</span>` : ''}${o.pay ? `<br><span class="text-xs text-emerald-700">💳 ${o.pay.m === 'bkash' ? 'বিকাশ' : 'নগদ'} অগ্রিম • TrxID: <b>${esc(o.pay.trx)}</b> (পেমেন্ট এসেছে কিনা যাচাই করুন)</span>` : ''}${o.ret ? `<br><span class="text-xs text-rose-700 font-bold">↩️ ${o.ret.ty === 'exchange' ? 'এক্সচেঞ্জ' : 'রিটার্ন'} রিকোয়েস্ট: ${esc(o.ret.x)}</span>` : ''}</div>
+    <div class="text-sm"><b>${esc(o.name)}</b> • <a class="text-indigo-600 font-semibold" href="tel:${esc(o.phone)}">${esc(o.phone)}</a><br><span class="text-slate-600 text-xs">${esc(LOCL[o.loc] || '')} — ${esc(o.address)}</span>${o.note ? `<br><span class="text-xs text-amber-700">📝 ${esc(o.note)}</span>` : ''}${o.cour ? `<br><span class="text-xs text-indigo-700">🚚 ${esc(o.cour)}</span>` : ''}${o.reason ? `<br><span class="text-xs text-rose-600">বাতিলের কারণ: ${esc(o.reason)}</span>` : ''}${o.pay ? `<br><span class="text-xs text-emerald-700">💳 ${o.pay.m === 'bkash' ? 'বিকাশ' : 'নগদ'} অগ্রিম • TrxID: <b>${esc(o.pay.trx)}</b> (পেমেন্ট এসেছে কিনা যাচাই করুন)</span>` : ''}${o.ret ? `<br><span class="text-xs text-rose-700 font-bold">↩️ ${o.ret.ty === 'exchange' ? 'এক্সচেঞ্জ' : 'রিটার্ন'} রিকোয়েস্ট: ${esc(o.ret.x)}</span>${o.ret.nm ? `<br><span class="text-xs">${esc(o.ret.nm)}</span>` : ''}${o.ret.st === 'approved' ? ' <b class="text-xs text-emerald-700">✔ অনুমোদিত</b>' : o.ret.st === 'rejected' ? ' <b class="text-xs text-slate-500">বাতিল</b>' : `<br><button data-oa="retok" data-id="${o.id}" class="px-3 py-1 rounded-lg bg-emerald-600 text-white text-xs font-bold mr-2">✔ অ্যাপ্রুভ</button><button data-oa="retno" data-id="${o.id}" class="px-3 py-1 rounded-lg bg-slate-100 text-xs font-bold">✖ বাতিল</button>`}` : ''}</div>
     <ul class="text-xs text-slate-700 list-disc pl-5 space-y-0.5">${items}</ul>${wsHint}
     <div class="text-xs text-slate-600">${o.pieces || 0} পিস • পণ্য ${money(o.subtotal)}${o.combo ? ' • ছাড় −' + money(o.combo) : ''} • ডেলিভারি ${o.ship ? money(o.ship) : 'ফ্রি'} • <b class="text-slate-900 text-sm">মোট ${money(o.total)} (${o.pay ? 'অগ্রিম' : 'COD'})</b></div>${rvTxt}
     <div class="flex flex-wrap gap-1.5 pt-1">${acts}<a href="tel:${esc(o.phone)}" class="${BTN} bg-slate-100 text-slate-700">📞 কল</a><a target="_blank" rel="noopener" href="${waLink(o)}" class="${BTN} bg-green-100 text-green-800">💬 WhatsApp</a>${b('copylink', '🔗 ট্র্যাক লিংক', 'bg-slate-100 text-slate-700')}</div></div>`;
@@ -7871,6 +7900,8 @@ document.addEventListener('click', e => {
   else if (a === 'confirm') confirmOrder(id);
   else if (a === 'ship') shipOrder(id);
   else if (a === 'deliver') deliverOrder(id);
+  else if (a === 'retok') decideReturn(id, true);
+  else if (a === 'retno') decideReturn(id, false);
   else if (a === 'cancel') cancelOrder(id);
   else if (a === 'special') specialOrder(id);
   else if (a === 'del') deleteOrder(id);
