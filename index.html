@@ -3050,7 +3050,13 @@ if (fileEl) fileEl.value = '';
             document.getElementById('memo-grand-total').textContent = formatBDT(sale.grandTotal);
             document.getElementById('memo-payment-method').textContent = sale.paymentMethod;
             document.getElementById('memo-trx-info').textContent = sale.trxId ? `TrxID: ${sale.trxId}` : '';
-            document.getElementById('memo-promo-badge').textContent = sale.promoNote || 'ধন্যবাদ! সমীকরণ-এর সাথে কেনাকাটার জন্য।';
+            { /* লিংক লেখা বাদ; এই ঘরে কুরিয়ারের তথ্য ও ছাড় */
+    const parts = String(sale.promoNote || '').split(' • ').map(x => x.trim()).filter(x => x && !x.startsWith('অনলাইন অর্ডার ('));
+    const cm = sale.courierMedium && sale.courierMedium !== 'N/A' ? sale.courierMedium : (parts.find(x => x.startsWith('🚚')) || '').replace('🚚', '').trim();
+    const show = [cm ? '🚚 কুরিয়ার: ' + cm : ''].concat(parts.filter(x => !x.startsWith('🚚'))).filter(Boolean);
+    const badge = document.getElementById('memo-promo-badge'); badge.textContent = show.join(' • '); badge.style.display = show.length ? '' : 'none';
+    document.getElementById('memo-courier').parentElement.style.display = 'none';
+  }
 
             document.getElementById('memo-modal').classList.remove('hidden');
         }
@@ -6670,11 +6676,11 @@ function memoExtra(sale) {
     $('memo-shop-contact').innerHTML = parts.join(' &nbsp;•&nbsp; '); $('memo-shop-contact').style.display = parts.length ? '' : 'none';
     if (!$('memo-foot')) {
         const badge = $('memo-promo-badge'); if (!badge) return;
-        badge.insertAdjacentHTML('afterend', '<div id="memo-foot" class="space-y-2"><div id="memo-save-line" class="hidden text-center text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg py-1.5"></div><p id="memo-policy" class="text-[10px] text-slate-500 text-center leading-snug"></p><div class="flex justify-between pt-6 text-[10px] text-slate-500"><span class="border-t border-slate-400 px-4 pt-1">গ্রহীতার স্বাক্ষর</span><span class="border-t border-slate-400 px-4 pt-1">কর্তৃপক্ষের স্বাক্ষর</span></div><p id="memo-printed" class="text-[9px] text-slate-400 text-center"></p></div>');
+        badge.insertAdjacentHTML('afterend', '<div id="memo-foot" class="space-y-2"><div id="memo-save-line" class="hidden text-center text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg py-1.5"></div><p class="text-[11px] font-semibold text-indigo-900 text-center leading-snug pt-2">ধন্যবাদ, আবার আসবেন! 💙<br>আপনিও এখন আমাদের সমীকরণ পরিবারের একজন।</p><p id="memo-printed" class="text-[9px] text-slate-400 text-center"></p></div>');
     }
     const disc = (Number(sale.comboDiscount) || 0) + (Number(sale.extraDiscount) || 0), sv = $('memo-save-line');
     if (disc > 0) { sv.textContent = '🎉 এই অর্ডারে আপনি ' + M(disc) + ' সাশ্রয় করেছেন!'; sv.classList.remove('hidden'); } else sv.classList.add('hidden');
-    $('memo-policy').textContent = sh.policy || ''; $('memo-policy').style.display = sh.policy ? '' : 'none';
+    
     $('memo-printed').textContent = 'প্রিন্ট: ' + new Date().toLocaleString('bn-BD', { timeZone: 'Asia/Dhaka' });
     const pb = document.querySelector('#memo-modal button[onclick="window.print()"]');
     if (pb) { pb.setAttribute('onclick', "memoPrint('a4')"); pb.innerHTML = '<i class="fa-solid fa-print"></i> প্রিন্ট (A4)'; if (!$('memo-print80')) pb.insertAdjacentHTML('afterend', '<button id="memo-print80" onclick="memoPrint(\'80\')" class="bg-slate-700 hover:bg-slate-800 text-white text-xs font-bold py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5"><i class="fa-solid fa-receipt"></i> রসিদ (80mm)</button><button id="memo-set-btn" onclick="memoSettings()" class="bg-white border border-slate-300 text-slate-700 text-xs font-bold py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5"><i class="fa-solid fa-gear"></i> মেমো সেটিং</button>'); }

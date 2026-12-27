@@ -2414,6 +2414,51 @@ $('rt-go').disabled = true;
 db.doc('orders/' + oid).update({ret: r}).then(function () { closeSheet(); toast('রিকোয়েস্ট পাঠানো হয়েছে'); }, function () { $('rt-go').disabled = false; toast('পাঠানো যায়নি — দোকানে কল করুন'); });
 };
 }
+/* স্মার্ট খোঁজ: "৫০০ টাকার মধ্যে কালো L" বলে বা লিখে পণ্য */
+function smartFind(text) {
+var q = String(text || '').toLowerCase().replace(/[০-৯]/g, function (d) { return '০১২৩৪৫৬৭৮৯'.indexOf(d); });
+var col = { 'কালো': 'black', 'সাদা': 'white', 'লাল': 'red', 'নীল': 'blue', 'সবুজ': 'green', 'গোলাপি': 'pink', 'হলুদ': 'yellow', 'বেগুনি': 'purple', 'ধূসর': 'gr', 'খয়েরি': 'maroon', 'কমলা': 'orange' };
+var max = 0, m = q.match(/(\d{2,6})\s*(টাকার|টাকায়|টাকা|tk|taka|৳)/) || q.match(/(under|below|৳)\s*(\d{2,6})/);
+if (m) { max = +(/\d/.test(m[1]) ? m[1] : m[2]); q = q.replace(m[0], ' '); }
+var skip = /^(টাকার|টাকা|মধ্যে|ভিতরে|সাইজ|সাইজের|রঙের|রং|কালার|চাই|লাগবে|দেখাও|দেখান|একটা|size|colour|color|under|below|within|need|want|show|me|a)$/;
+var words = q.split(/[\s,।?]+/).filter(function (w) { return w && !skip.test(w); });
+return P.map(function (p) {
+var vs = p.v.filter(function (v) { return stockOf(v.i) > 0 && (!max || priceOf(p, v) <= max); });
+var name = (p.n + ' ' + (p.b || '')).toLowerCase(), hit = 0;
+var ok = words.every(function (w) {
+var size = vs.filter(function (v) { return String(v.s || '').toLowerCase() === w; });
+if (size.length) { vs = size; return true; }
+var en = col[w] || w, c = en.length > 1 ? vs.filter(function (v) { return String(v.c || '').toLowerCase().indexOf(en) >= 0; }) : [];
+if (c.length) { vs = c; return true; }
+if (w.length > 1 && name.indexOf(w) >= 0) { hit++; return true; }
+return false;
+});
+return ok && vs.length ? { p: p, n: hit, lo: vs.reduce(function (a, v) { return Math.min(a, priceOf(p, v)); }, 1e12) } : null;
+}).filter(Boolean).sort(function (a, b) { return b.n - a.n || a.lo - b.lo; }).slice(0, 20);
+}
+function smartOpen() {
+var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+sheet('<div data-noi18n><div class="h2" style="margin-top:0">✨ ' + LL('বলুন, কী চান', 'Tell us what you want') + '</div><div class="f"><input id="sf-q" placeholder="' + LL('যেমন: ৫০০ টাকার মধ্যে কালো L', 'e.g. black L under 500 tk') + '"></div>' +
+(SR ? '<button class="btn alt" id="sf-mic">🎤 ' + LL('মুখে বলুন', 'Speak') + '</button>' : '') + '<div id="sf-out" style="margin-top:10px"></div><button class="btn alt" data-act="closeSheet">' + LL('বন্ধ', 'Close') + '</button></div>');
+var run = function () {
+var t = $('sf-q').value.trim(); if (!t) { $('sf-out').innerHTML = ''; return; }
+var r = smartFind(t);
+$('sf-out').innerHTML = r.length ? r.map(function (x) { return '<button class="ord" data-act="open" data-p="' + esc(x.p.k) + '"><span><b>' + esc(x.p.n) + '</b></span><b>' + money(x.lo) + '</b></button>'; }).join('') : '<div class="mini">' + LL('মিলল না। অন্যভাবে লিখুন।', 'No match. Try other words.') + '</div>';
+};
+$('sf-q').oninput = run;
+if (SR) $('sf-mic').onclick = function () {
+var rec = new SR(); rec.lang = window.somiLang === 'en' ? 'en-US' : 'bn-BD';
+rec.onresult = function (e) { if ($('sf-q')) { $('sf-q').value = e.results[0][0].transcript; run(); } };
+rec.onerror = function () { toast(LL('শোনা গেল না, লিখে দিন', 'Could not hear, please type')); };
+try { rec.start(); toast(LL('বলুন...', 'Listening...')); } catch (e) {}
+};
+}
+(function () {
+var b = document.createElement('button'); b.type = 'button'; b.id = 'sfbtn'; b.setAttribute('data-noi18n', '');
+b.textContent = '✨ ' + (window.somiLang === 'en' ? 'Ask' : 'খুঁজে দিন');
+b.style.cssText = 'position:fixed;right:12px;bottom:calc(146px + env(safe-area-inset-bottom,0px));z-index:29;padding:10px 15px;border:2px solid #fff;border-radius:999px;background:linear-gradient(135deg,#ea7a1a,#0d9488);color:#fff;font:700 14px/1 sans-serif;box-shadow:0 8px 20px -6px rgba(15,23,42,.5)';
+b.onclick = smartOpen; document.body.appendChild(b);
+})();
 function drawTrack(id, o) {
   var s = shop(), cancelled = o.status === 'cancelled', idx = STEPS.map(function (x) { return x[0]; }).indexOf(o.status);
   var times = {}; (o.hist || []).forEach(function (h) { times[h.s] = h.t; });
