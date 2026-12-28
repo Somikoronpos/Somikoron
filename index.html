@@ -3059,7 +3059,7 @@ if (fileEl) fileEl.value = '';
             showToast('JPG ইনভয়েস তৈরি হচ্ছে...', 'info');
 
             try {
-                const canvas = await html2canvas(memoElement, {
+                const canvas = await somiShot(memoElement, {
                     scale: 2.5,
                     backgroundColor: '#ffffff',
                     useCORS: true
@@ -3434,7 +3434,7 @@ const X=window.somiSplit,isAdm=()=>!!me&&me.role==='admin';
 let M=null,P={},S=null,C={},pRaw='',seen='',costMap={},baseT=null,busy=false,again=false,unsaved=false;
 let salesSeen='';
 const live={m:false,s:false,p:false,c:false},fresh=()=>live.m&&live.s&&(!isAdm()||(live.p&&live.c));
-function badge(t,bad){let e=document.getElementById('sync-badge');if(!e){e=document.createElement('div');e.id='sync-badge';e.className='no-print';e.style.cssText='position:fixed;left:8px;bottom:8px;z-index:200;max-width:90vw;padding:5px 11px;border-radius:999px;font-size:11px;font-weight:700;color:#fff;box-shadow:0 3px 10px rgba(0,0,0,.25)';document.body.appendChild(e)}e.textContent=t;e.style.background=bad?'#be123c':'#0f766e';e.style.display='';clearTimeout(e._h);if(t.startsWith('☁'))e._h=setTimeout(()=>{e.style.display='none'},2500)}
+function badge(t,bad){if(bad){try{localStorage.setItem('somi_syncerr',new Date().toLocaleString('en-GB')+' '+t)}catch(e){}}let e=document.getElementById('sync-badge');if(!e){e=document.createElement('div');e.id='sync-badge';e.className='no-print';e.style.cssText='position:fixed;left:8px;bottom:8px;z-index:200;max-width:90vw;padding:5px 11px;border-radius:999px;font-size:11px;font-weight:700;color:#fff;box-shadow:0 3px 10px rgba(0,0,0,.25)';document.body.appendChild(e)}e.textContent=t;e.style.background=bad?'#be123c':'#0f766e';e.style.display='';clearTimeout(e._h);if(t.startsWith('☁'))e._h=setTimeout(()=>{e.style.display='none'},2500)}
 const okBadge=()=>{if(!unsaved&&!busy)badge(fresh()?'☁ সেভ আছে':'⏳ নতুন ডেটা আনা হচ্ছে...',!fresh())};
 async function push(){
 if(!ready.m||!ready.s||!me)return;
@@ -6773,12 +6773,12 @@ async function memoPrintA4() {
     w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Invoice_' + String(sale.invoiceId).replace(/[^\w-]/g, '') + '</title><style>@page{size:A4;margin:0}html,body{margin:0;padding:0;background:#fff}.a4{width:210mm;height:296mm;padding:8mm;box-sizing:border-box;overflow:hidden;text-align:center}img{display:block;margin:0 auto;max-width:194mm;max-height:280mm}</style></head><body><div class="a4">...</div></body></html>');
     w.document.close();
     try {
-        const canvas = await html2canvas(el, { scale: 2.5, backgroundColor: '#ffffff', useCORS: true });
+        const canvas = await somiShot(el, { scale: 2.5, backgroundColor: '#ffffff', useCORS: true });
         const img = w.document.createElement('img');
         img.onload = () => { w.focus(); w.print(); };
         img.src = canvas.toDataURL('image/jpeg', 0.95);
         const box = w.document.querySelector('.a4'); box.textContent = ''; box.appendChild(img);
-    } catch (e) { console.error(e); w.close(); showToast('প্রিন্ট তৈরি করা যায়নি', 'error'); }
+    } catch (e) { console.error(e); w.close(); showToast('ছবি তৈরি হয়নি (' + (e && e.message || e) + ') — প্রিন্টে Save as PDF দিন', 'error'); window.print(); }
 }
 window.memoSettings = function () {
     const sh = shop(); let o = $('memo-set-ov'); if (o) o.remove(); o = document.createElement('div'); o.id = 'memo-set-ov'; o.className = 'fixed inset-0 z-[120] bg-slate-900/60 flex items-center justify-center p-4 no-print';
@@ -10185,6 +10185,114 @@ function holdDone(ids, good) {
     if (c.dataset.h !== h) { c.innerHTML = h; c.dataset.h = h; }
   }
   setInterval(() => { try { draw(); } catch (e) { console.error(e); } }, 700);
+})();
+</script>
+<script id="somi-shot">
+/* মেমোর ছবি: শুধু মেমো অংশটুকু নেয়; লাইব্রেরি না এলে অন্য জায়গা থেকে আনে */
+async function somiShot(el, opt) {
+  if (typeof html2canvas !== 'function') await new Promise((ok, no) => { const c = document.createElement('script'); c.src = 'https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js'; c.onload = ok; c.onerror = () => no(Error('লাইব্রেরি লোড হয়নি')); document.head.appendChild(c); });
+  const o = Object.assign({}, opt, {ignoreElements: x => !(x === el || x.contains(el) || el.contains(x) || x.closest('head') || x.tagName === 'HEAD')});
+  try { return await html2canvas(el, o); } catch (e) { return await html2canvas(el, Object.assign(o, {scale: 1.5})); }
+}
+</script>
+<script id="somi-rx">
+/* রিটার্ন ও এক্সচেঞ্জ এক ফর্মে, এক বাটনে */
+window.openReturnModal = function (invoiceId) {
+  const sale = appState.sales.find(s => s.invoiceId === invoiceId); if (!sale) return;
+  const esc = x => String(x == null ? '' : x).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const name = v => v.color + ' • ' + v.size + (v.measure ? ' • ' + v.measure : '');
+  const rows = sale.items.map((it, i) => ({it, i, max: it.qty - (it.returnedQty || 0)})).filter(r => r.max > 0);
+  if (!rows.length) return showToast('এই ইনভয়েসে ফেরত নেওয়ার মতো পণ্য নেই', 'warning');
+  const stock = () => (appState.inventory || []).filter(v => !v.closed && Number(v.qty) > 0);
+  const defects = somiRetWhy(), why = ['সাইজ মেলেনি', 'কালার পছন্দ হয়নি', 'ফিটিং ভালো না', 'ভুল পণ্য পাঠানো হয়েছে'].concat(defects, ['বিশেষ অনুরোধ']);
+  const opt = (v, l) => '<option value="' + esc(v) + '">' + esc(l) + '</option>', cls = 'class="border border-slate-300 rounded-lg px-2 py-1.5 w-full"';
+  const box = document.createElement('div'); box.className = 'fixed inset-0 z-[130] bg-slate-900/60 flex items-center justify-center p-3 no-print';
+  box.innerHTML = '<div class="bg-white rounded-2xl w-full max-w-lg max-h-[92vh] overflow-auto p-4 space-y-3 text-xs"><b class="text-sm">↩ রিটার্ন / এক্সচেঞ্জ — ' + esc(sale.invoiceId) + ' · ' + esc(sale.customer) + '</b>' +
+    rows.map(r => { const same = stock().filter(v => v.name === r.it.name && v.id !== r.it.id), other = stock().filter(v => v.name !== r.it.name);
+      return '<div data-r="' + r.i + '" class="border border-slate-200 rounded-xl p-2 space-y-2"><div><b>' + esc(r.it.name) + '</b> · ' + esc(name(r.it)) + ' · ৳' + r.it.sellPrice + '</div><div class="flex gap-2"><select data-a ' + cls + '>' + opt('', 'কিছু করব না') + opt('ex', 'এক্সচেঞ্জ (বদল)') + opt('ret', 'রিটার্ন (টাকা ফেরত)') + '</select><select data-q ' + cls + ' style="max-width:90px">' + Array.from({length: r.max}, (_, k) => opt(k + 1, (k + 1) + ' পিস')).join('') + '</select></div>' +
+        '<select data-n ' + cls + ' hidden>' + opt('', '— নতুন কোনটা যাবে —') + '<optgroup label="একই পণ্য">' + same.map(v => opt(v.id, name(v) + ' — ৳' + v.sellPrice + ' (স্টক ' + v.qty + ')')).join('') + '</optgroup><optgroup label="অন্য পণ্য">' + other.map(v => opt(v.id, v.name + ' • ' + name(v) + ' — ৳' + v.sellPrice)).join('') + '</optgroup></select><select data-w ' + cls + ' hidden></select></div>'; }).join('') +
+    '<input data-note placeholder="নোট (ঐচ্ছিক)" ' + cls + '>' + (Number(sale.deliveryCharge) ? '<label class="flex gap-2"><input type="checkbox" data-c> কুরিয়ার চার্জ ৳' + sale.deliveryCharge + ' বিল থেকে বাদ দিন</label>' : '') +
+    '<p data-sum class="font-bold text-sm text-rose-700"></p><label class="flex gap-2 font-bold"><input type="checkbox" data-g> টাকার লেনদেন হয়ে গেছে</label>' +
+    '<div class="flex justify-end gap-2"><button type="button" data-x class="px-3 py-2 rounded-lg bg-slate-100 font-bold">বাতিল</button><button type="button" data-ok class="px-3 py-2 rounded-lg bg-emerald-600 text-white font-bold">সম্পন্ন করুন</button></div></div>';
+  const $q = x => box.querySelector(x);
+  const picks = () => rows.map(r => { const d = box.querySelector('[data-r="' + r.i + '"]'), a = d.querySelector('[data-a]').value; return a && {it: r.it, a, q: +d.querySelector('[data-q]').value, nv: appState.inventory.find(v => String(v.id) === d.querySelector('[data-n]').value), w: d.querySelector('[data-w]').value}; }).filter(Boolean);
+  const calc = list => {
+    const ded = list.reduce((a, p) => a + p.q * p.it.sellPrice, 0), add = list.reduce((a, p) => a + (p.a === 'ex' && p.nv ? p.q * p.nv.sellPrice : 0), 0);
+    const disc = (Number(sale.comboDiscount) || 0) + (Number(sale.extraDiscount) || 0) + (Number(sale.coinDiscount) || 0), active = Math.max(0, (Number(sale.subtotal) || 0) + add - (Number(sale.returnDeductionAmount) || 0) - ded);
+    const del = $q('[data-c]') && $q('[data-c]').checked ? 0 : Number(sale.deliveryCharge) || 0;
+    return {ded, add, active, disc, del, total: Math.max(0, active - disc + del)};
+  };
+  const show = () => {
+    const c = calc(picks()), paid = sale.paymentStatus === 'Paid', amt = paid ? c.total - (Number(sale.grandTotal) || 0) : c.total;
+    $q('[data-sum]').textContent = 'নতুন বিল ৳' + c.total + ' — ' + (amt > 0 ? 'ক্রেতার কাছ থেকে নিন ৳' + amt : amt < 0 ? 'ক্রেতাকে ফেরত দিন ৳' + -amt : 'লেনদেন নেই');
+  };
+  box.addEventListener('change', e => {
+    const d = e.target.closest('[data-r]');
+    if (d && e.target.matches('[data-a]')) { const a = e.target.value, w = d.querySelector('[data-w]'); d.querySelector('[data-n]').hidden = a !== 'ex'; w.hidden = !a; w.innerHTML = opt('', '— কারণ বাছুন —') + (a === 'ret' ? defects.concat(['বিশেষ অনুরোধ']) : why).map(x => opt(x, x)).join(''); }
+    show();
+  });
+  $q('[data-x]').onclick = () => box.remove();
+  $q('[data-ok]').onclick = e => {
+    const list = picks();
+    if (!list.length) return showToast('কোন পণ্যে কী করবেন বাছুন', 'warning');
+    if (list.some(p => !p.w)) return showToast('কারণ বাছুন', 'warning');
+    const need = {}; for (const p of list) if (p.a === 'ex') { if (!p.nv) return showToast('নতুন পণ্য বাছুন', 'warning'); need[p.nv.id] = (need[p.nv.id] || 0) + p.q; if (need[p.nv.id] > p.nv.qty) return showToast('নতুন পণ্যের স্টকে এত পিস নেই', 'warning'); }
+    e.target.disabled = true;
+    const c = calc(list), note = $q('[data-note]').value.trim(), before = Number(sale.grandTotal) || 0, exOld = exQty(sale), onlyEx = list.every(p => p.a === 'ex') && exOld === (Number(sale.returnedPieces) || 0), text = [];
+    list.forEach((p, k) => {
+      const it = p.it, cost = p.q * (Number(it.landedCost || it.buyPrice) || 0);
+      it.returnedQty = (it.returnedQty || 0) + p.q; sale.returnedPieces = (sale.returnedPieces || 0) + p.q; sale.totalCost = Math.max(0, (Number(sale.totalCost) || 0) - cost);
+      holdAdd(it, p.q, sale);
+      if (p.a === 'ex') {
+        const v = p.nv, vc = Number(v.landedCost || v.buyPrice) || 0; v.qty -= p.q; sale.totalCost += p.q * vc; sale.totalPieces = (sale.totalPieces || 0) + p.q;
+        sale.items.push({id: v.id, name: v.name, color: v.color, size: v.size, brand: v.brand || '', measure: v.measure || '', qty: p.q, returnedQty: 0, landedCost: vc, sellPrice: v.sellPrice, exchangeOf: it.id});
+        text.push(name(it) + ' → ' + (v.name !== it.name ? v.name + ' ' : '') + name(v) + ' — ' + p.w);
+      } else text.push('রিটার্ন ' + name(it) + ' — ' + p.w);
+      (appState.returnLog = appState.returnLog || []).push({id: 'rt' + Date.now() + k, date: new Date(Date.now() + 216e5).toISOString().slice(0, 10), invoiceId: sale.invoiceId, customer: sale.customer, key: typeof itemKeyOf === 'function' ? itemKeyOf(it) : it.name, color: it.color, size: it.size, qty: p.q, cat: p.w, note, ex: p.a === 'ex', by: (window.CUR_USER || {}).name || ''});
+    });
+    sale.subtotal = (Number(sale.subtotal) || 0) + c.add; sale.returnDeductionAmount = (Number(sale.returnDeductionAmount) || 0) + c.ded;
+    sale.deliveryCharge = c.del; sale.grandTotal = c.total; sale.netProfit = c.active - c.disc - sale.totalCost + somiCP(sale);
+    const body = text.join('; ') + (note ? ' — ' + note : '');
+    sale.returnNote = onlyEx ? 'এক্সচেঞ্জ (' + (exOld + list.reduce((a, p) => a + p.q, 0)) + ' পিস): ' + body : [sale.returnNote, body].filter(Boolean).join(' | ');
+    if ($q('[data-g]').checked) { sale.paymentStatus = 'Paid'; sale.orderStatus = 'Closed'; } else if (c.total > before) { sale.paymentStatus = 'Pending'; sale.orderStatus = 'Active'; }
+    saveState();
+    box.remove(); ['renderSalesHistory', 'renderInventoryTable', 'renderDashboard'].forEach(f => { try { window[f] && window[f](); } catch (er) {} });
+    showToast('হয়ে গেছে — ফেরত পণ্য স্টকে তোলার অপেক্ষায় আছে', 'success');
+  };
+  document.body.appendChild(box); show();
+};
+</script>
+<script id="somi-diag">
+/* সিঙ্ক পরীক্ষা: এই ডিভাইস আর সার্ভারের তথ্য পাশাপাশি; টাকা বা স্টক বদলায় না */
+(function () {
+  async function run() {
+    const L = ['ফাইল: D1', 'ঠিকানা: ' + location.host + location.pathname];
+    const box = document.createElement('div'); box.className = 'fixed inset-0 z-[220] bg-slate-900/70 flex items-center justify-center p-3 no-print';
+    box.innerHTML = '<div class="bg-white rounded-2xl w-full max-w-md p-4 text-xs"><pre style="white-space:pre-wrap;word-break:break-all">পরীক্ষা চলছে...</pre><button type="button" class="mt-3 px-3 py-2 rounded-lg bg-slate-100 font-bold">বন্ধ</button></div>';
+    box.querySelector('button').onclick = () => box.remove(); document.body.appendChild(box);
+    const out = box.querySelector('pre'), add = t => { L.push(t); out.textContent = L.join('\n'); };
+    const why = e => (e && (e.code || e.message)) || String(e);
+    const wait = q => Promise.race([q, new Promise((_, no) => setTimeout(() => no(Error('১০ সেকেন্ডে উত্তর নেই')), 10000))]);
+    try {
+      const db = window.__onl.db(), u = firebase.auth().currentUser;
+      add('প্রজেক্ট: ' + firebase.app().options.projectId);
+      add('লগইন: ' + (u ? u.email : 'নেই'));
+      try { const d = await wait(db.doc('users/' + u.uid).get({source: 'server'})); add('রোল: ' + (d.exists ? d.data().role : 'ইউজার ডকুমেন্ট নেই')); } catch (e) { add('রোল পড়া যায়নি: ' + why(e)); }
+      try { const d = (await wait(db.doc('meta/main').get({source: 'server'}))).data() || {}; add('সার্ভারে শেষ সেভ: ' + (d.t ? new Date(d.t).toLocaleString('en-GB') : '?') + ' · ' + (d.by || '?') + ' · v' + (d.v || 1)); } catch (e) { add('মূল ডেটা পড়া যায়নি: ' + why(e)); }
+      for (const p of ['meta/priv', 'salesCost']) { try { await wait(p === 'salesCost' ? db.collection(p).limit(1).get({source: 'server'}) : db.doc(p).get({source: 'server'})); add(p + ' পড়া: ঠিক'); } catch (e) { add(p + ' পড়া: ' + why(e)); } }
+      try { await wait(db.doc('meta/main').update({ping: Date.now()})); add('সার্ভারে লেখা: ঠিক'); } catch (e) { add('সার্ভারে লেখা: ' + why(e)); }
+      for (const s of appState.sales.slice().sort((a, b) => String(a.invoiceId).localeCompare(String(b.invoiceId)))) {
+        try { const d = await wait(db.doc('sales/' + s.invoiceId).get({source: 'server'})); const x = d.exists ? JSON.parse(d.data().json) : null; add(s.invoiceId + ': এই ডিভাইস ৳' + s.grandTotal + ' / সার্ভার ' + (x ? '৳' + x.grandTotal : 'নেই')); } catch (e) { add(s.invoiceId + ': ' + why(e)); }
+        if (L.length > 22) break;
+      }
+    } catch (e) { add('পরীক্ষা থেমেছে: ' + why(e)); }
+    let last = ''; try { last = localStorage.getItem('somi_syncerr') || 'কিছু নেই'; } catch (e) {}
+    add('শেষ সেভ-সমস্যা: ' + last);
+  }
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'no-print';
+  b.textContent = '🔍 সিঙ্ক পরীক্ষা';
+  b.style.cssText = 'position:fixed;left:8px;bottom:44px;z-index:200;padding:6px 11px;border-radius:999px;border:1px solid #cbd5e1;background:#fff;color:#0f172a;font-size:11px;font-weight:700;box-shadow:0 3px 10px rgba(0,0,0,.2)';
+  b.onclick = run; document.body.appendChild(b);
 })();
 </script>
 </body>
