@@ -1283,6 +1283,9 @@ body:not(.somi-dark) .tab-content tbody tr:hover{background:#fffaf2}
 /* ইনভয়েসের কত পিস আসলে এক্সচেঞ্জ (রিটার্ন নয়) */
 function exQty(s) { const m = String((s && s.returnNote) || '').match(/\((\d+) পিস\)/); return m && /^এক্সচেঞ্জ \(/.test(s.returnNote) ? Math.min(+m[1], Number(s.returnedPieces) || 0) : 0; }
 function exOnly(s) { return exQty(s) > 0 && exQty(s) === (Number(s.returnedPieces) || 0); }
+/* অনলাইন অর্ডার = অনলাইন শপ থেকে আসা; দোকান = হাতে বানানো ইনভয়েস */
+function somiOnl(s) { return !!(s && (s.onlineId || String(s.promoNote || '').includes('অনলাইন অর্ডার'))); }
+function somiSrc(s) { return somiOnl(s) === (window.somiMode === 'onl'); }
 function somiRetDays() { try { const d = parseInt(((appState.shop || {}).cfg || {}).retDays, 10); return d > 0 ? d : 7; } catch (e) { return 7; } }
 function somiRetWhy() { try { const w = ((appState.shop || {}).cfg || {}).retWhy; if (Array.isArray(w) && w.length) return w; } catch (e) {} return ['পণ্য ছেঁড়া বা ফাটা', 'সেলাই ত্রুটি', 'রঙের ত্রুটি বা দাগ', 'প্রিন্ট ত্রুটি']; }
 function somiRetText() { return somiRetDays().toLocaleString('bn-BD') + ' দিনের মধ্যে ট্যাগ ও প্যাকেট অক্ষত থাকতে হবে। রিটার্ন শুধু এই ত্রুটিতে: ' + somiRetWhy().join(', ') + '। অন্য কারণে (সাইজ, রঙ, ফিটিং) স্টকে থাকা সাপেক্ষে শুধু এক্সচেঞ্জ।'; }
@@ -6065,7 +6068,7 @@ let stgF = 'all'; const sel = {};
 function renderStg() {
     const tab = $('tab-history'); if (!tab) return;
     if (!$('stg-card')) tab.insertAdjacentHTML('afterbegin', `<div id="stg-card" class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden"><div class="px-5 py-3 bg-slate-50 border-b border-slate-100 font-bold text-sm text-slate-800">চলমান অর্ডার — স্ট্যাটাস বোর্ড <span class="font-normal text-xs text-slate-500">(নতুন → প্যাক → পাঠানো → ডেলিভারড)</span></div><div class="p-4 space-y-3" id="stg-body"></div></div>`);
-    const act = (appState.sales || []).filter(s => (s.orderStatus || 'Active') === 'Active'), cnt = k => act.filter(s => stage(s) === k).length;
+    const act = (appState.sales || []).filter(s => (s.orderStatus || 'Active') === 'Active' && somiSrc(s)), cnt = k => act.filter(s => stage(s) === k).length;
     const list = act.filter(s => stgF === 'all' || stage(s) === stgF).sort((a, b) => (b.iso || '').localeCompare(a.iso || ''));
     const chip = (k, l, n) => `<button onclick="stgFil('${k}')" class="px-3 py-1 rounded-full text-xs font-bold border ${stgF === k ? 'bg-indigo-600 text-white border-indigo-600' : 'border-slate-300 text-slate-600'}">${l} (${toBn(n)})</button>`;
     const rows = list.slice(0, 60).map(s => { const cur = stage(s), cod = s.paymentStatus === 'Paid' ? '<span class="text-emerald-600 font-bold">Paid</span>' : '<b class="text-rose-600">' + M(s.grandTotal) + '</b>'; return `<tr class="border-t"><td class="${TD}"><input type="checkbox" ${sel[s.invoiceId] ? 'checked' : ''} onchange="stgTick('${esc(s.invoiceId)}',this.checked)"></td><td class="${TD} font-bold">${esc(s.invoiceId)}<span class="block text-[10px] text-slate-400 font-normal">${somiDMY(s.iso || '')}</span></td><td class="${TD}">${esc(s.customer)}<span class="block text-[10px] text-slate-400">${esc(s.phone || '')}</span></td><td class="${TD}">${esc(s.locationLabel || '')}<span class="block text-[10px] text-slate-400">${esc(s.deliveryMan ? 'ডেলিভারিম্যান: ' + s.deliveryMan : (s.courierMedium || ''))}</span></td><td class="${TD}">${cod}</td><td class="${TD} whitespace-nowrap">${ST.map(([k, l]) => `<button onclick="stgSet('${esc(s.invoiceId)}','${k}')" class="px-2 py-0.5 rounded-full text-[10px] font-bold border mr-0.5 ${k === cur ? 'bg-indigo-600 text-white border-indigo-600' : 'border-slate-300 text-slate-500'}">${l}</button>`).join('')}</td><td class="${TD} whitespace-nowrap">${cur !== 'delivered' ? `<button onclick="stgNext('${esc(s.invoiceId)}')" class="bg-slate-800 text-white px-2 py-0.5 rounded-lg text-[11px] font-bold">পরের ধাপ →</button> ` : ''}<button onclick="stgWa('${esc(s.invoiceId)}')" class="bg-green-600 text-white px-2 py-0.5 rounded-lg text-[11px] font-bold">💬</button> <button onclick="lblPrintOne('${esc(s.invoiceId)}')" class="border border-slate-400 px-2 py-0.5 rounded-lg text-[11px] font-bold">📦</button></td></tr>`; }).join('');
@@ -7145,12 +7148,12 @@ function pairsOut() {
     if ((x.orderStatus || 'Active') === 'Cancelled') return;
     const ps = [...new Set((x.items || []).filter(it => (+it.qty || 0) > (+it.returnedQty || 0)).map(it => idMap[it.id]).filter(p => p && on[p]))];
     const who = normPh(x.phone) || ('i' + x.invoiceId);
-    ps.forEach(a => { (by[a] || (by[a] = new Set())).add(who); });
+    (x.items || []).forEach(it => { const a = idMap[it.id], q = (+it.qty || 0) - (+it.returnedQty || 0); if (a && on[a] && q > 0) by[a] = (by[a] || 0) + q; });
     ps.slice(0, 15).forEach(a => ps.slice(0, 15).forEach(b => { if (a !== b) { const m = co[a] || (co[a] = {}); m[b] = (m[b] || 0) + 1; } }));
   });
   const min = Math.max(1, Number(s.cfg.abMin) || 2), ab = {}, sb = {};
   Object.keys(co).forEach(a => { const l = Object.keys(co[a]).filter(b => co[a][b] >= min).sort((p, q) => co[a][q] - co[a][p]).slice(0, 5); if (l.length) ab[a] = l; });
-  Object.keys(by).forEach(a => { if (by[a].size > 0) sb[a] = by[a].size; });
+  Object.keys(by).forEach(a => { if (by[a] > 0) sb[a] = by[a]; });
   return {ab, sb};
 }
 /* কুপন সেন্টার: যে কুপনে "কালেক্ট" চালু, তার কোড শপে প্রকাশ হয় */
@@ -7250,6 +7253,8 @@ let pubT = null; const publishSoon = () => { clearTimeout(pubT); pubT = setTimeo
 function beep() {
   try { const a = new (window.AudioContext || window.webkitAudioContext)(), o = a.createOscillator(), g = a.createGain(); o.connect(g); g.connect(a.destination); o.frequency.value = 880; g.gain.setValueAtTime(.2, a.currentTime); o.start(); o.stop(a.currentTime + .3); setTimeout(() => a.close(), 500); } catch (e) {}
 }
+window.somiNewOrders = () => ORD.filter(o => o.status === 'new').map(o => o.id);
+window.somiRet = (a, id) => a === 'retsp' ? specialExchange(id) : decideReturn(id, a === 'retok');
 function badge() {
   const n = ORD.filter(o => o.status === 'new').length, b = $('onl-badge');
   if (b) { b.textContent = n; b.style.display = n ? '' : 'none'; }
@@ -8893,7 +8898,7 @@ window.somiBold = function (b) {
     },
     history: function () {
       var L = live(), tot = L.reduce(function (a, s) { return a + (Number(s.grandTotal) || 0); }, 0), paid = L.filter(function (s) { return s.paymentStatus === 'Paid'; }).reduce(function (a, s) { return a + (Number(s.grandTotal) || 0); }, 0);
-      return ['🗂 অর্ডার, পেমেন্ট ও রিপোর্ট', 'অর্ডার = আদায় + বাকি', chip('মোট অর্ডার', tk(tot)) + op('=') + chip('আদায়', tk(paid), 'c4') + op('+') + chip('বাকি', tk(tot - paid), 'c5')];
+      L = L.filter(somiSrc); tot = L.reduce(function (a, s) { return a + (Number(s.grandTotal) || 0); }, 0); paid = L.filter(function (s) { return s.paymentStatus === 'Paid'; }).reduce(function (a, s) { return a + (Number(s.grandTotal) || 0); }, 0); return [window.somiMode === 'onl' ? '🌐 অনলাইন থেকে আসা অর্ডার' : '🏬 দোকানের অর্ডার', 'অর্ডার = আদায় + বাকি', chip('মোট অর্ডার', tk(tot)) + op('=') + chip('আদায়', tk(paid), 'c4') + op('+') + chip('বাকি', tk(tot - paid), 'c5')];
     },
     online: function () {
       var n = parseInt(en((document.getElementById('onl-badge') || {}).textContent), 10) || 0;
@@ -9787,14 +9792,14 @@ document.addEventListener('DOMContentLoaded', function () {
       const names = {}; cat.docs.forEach(d => { const p = d.data().p; if (Array.isArray(p)) p.forEach(x => { names[x.k] = x.n; }); });
       const byDay = {}; vd.docs.forEach(d => { byDay[d.id] = d.data(); });
       const inv = {}; cat.docs.forEach(d => { const p = d.data().p; if (Array.isArray(p)) p.forEach(x => (x.v || []).forEach(v => { inv[v.i] = x.k; })); });
-      const sold = {}; (appState.sales || []).forEach(s => { if (s.orderStatus === 'Cancelled' || !(s.iso >= days[0])) return; (s.items || []).forEach(i => { const k = inv[i.id]; if (k) sold[k] = (sold[k] || 0) + Math.max(0, (i.qty || 0) - (i.returnedQty || 0)); }); });
+      const from = {}, sold = {}; (appState.sales || []).forEach(s => { if (s.orderStatus === 'Cancelled' || !(s.iso >= days[0])) return; (s.items || []).forEach(i => { const k = inv[i.id]; const q = Math.max(0, (i.qty || 0) - (i.returnedQty || 0)); if (k && q) { sold[k] = (sold[k] || 0) + q; (from[k] = from[k] || new Set()).add(s.invoiceId); } }); });
       const rows = Object.keys(names).map(k => ({k, v: days.map(d => Number((byDay[d] || {})[k]) || 0)})).map(r => Object.assign(r, {sum: r.v.reduce((a, b) => a + b, 0)})).filter(r => r.sum);
       rows.sort((a, b) => b.v[b.v.length - 1] - a.v[a.v.length - 1] || b.sum - a.sum);
       if (!rows.length) { out.innerHTML = '<p>এই সময়ে এখনো কোনো ক্লিক জমা হয়নি।</p>'; return; }
       const total = days.map((d, i) => rows.reduce((a, r) => a + r.v[i], 0));
       out.innerHTML = '<div class="rounded-xl bg-slate-100 p-2 mb-2"><div class="flex justify-between"><b>সব পণ্য মিলিয়ে</b>' + trend(total) + '</div>' + chart(total, days) + '</div>' +
         rows.map(r => '<div class="border-t py-2"><div class="flex items-center gap-2"><img data-k="' + esc(r.k) + '" alt="" style="width:52px;height:52px;object-fit:cover;border-radius:8px;background:#e2e8f0;flex:none">' +
-          '<div style="flex:1;min-width:0"><b class="text-sm">' + esc(names[r.k]) + '</b><div>আজ ' + r.v[r.v.length - 1] + ' · গতকাল ' + r.v[r.v.length - 2] + ' · মোট ' + r.sum + '</div><div><b>বিক্রি ' + (sold[r.k] || 0) + ' পিস</b>' + (r.sum >= 20 && !sold[r.k] ? ' <span style="color:#be123c;font-weight:700">দেখছে বেশি, কিনছে না</span>' : '') + '</div></div>' + trend(r.v) + '</div>' + chart(r.v, days) + '</div>').join('');
+          '<div style="flex:1;min-width:0"><b class="text-sm">' + esc(names[r.k]) + '</b><div>আজ ' + r.v[r.v.length - 1] + ' · গতকাল ' + r.v[r.v.length - 2] + ' · মোট ' + r.sum + '</div><div><b>বিক্রি ' + (sold[r.k] || 0) + ' পিস</b>' + (from[r.k] ? ' <span class="text-slate-500">(' + esc([...from[r.k]].join(', ')) + ')</span>' : '') + (r.sum >= 20 && !sold[r.k] ? ' <span style="color:#be123c;font-weight:700">দেখছে বেশি, কিনছে না</span>' : '') + '</div></div>' + trend(r.v) + '</div>' + chart(r.v, days) + '</div>').join('');
       out.querySelectorAll('img[data-k]').forEach(async img => {
         const k = img.getAttribute('data-k');
         try { if (!(k in pics)) { const d = await db.doc('pimg/' + k).get(); pics[k] = d.exists ? d.data().th || '' : ''; } if (pics[k]) img.src = pics[k]; } catch (e) {}
@@ -10018,19 +10023,31 @@ window.somiShrinkVideo = async function (file) {
   const GROUPS = [
     {main: 'history', other: 'online', name: 'অর্ডার', items: [['history', '🏬 দোকানের অর্ডার'], ['online', '🌐 অনলাইন অর্ডার']]},
     {main: 'daily', other: 'analysis', name: 'রিপোর্ট', items: [['daily', '📅 দিন/মাস/বছরের হিসাব'], ['analysis', '📈 খরচ ও বিক্রয় বিশ্লেষণ']]}];
+  function orderBar() {
+    const onl = window.somiMode === 'onl' || shown('online');
+    const btn = (go, label, on, extra) => '<button type="button" data-go="' + go + '" class="px-4 py-2 rounded-xl text-xs font-bold ' + (on ? 'bg-indigo-600 text-white' : 'bg-white border border-slate-300 text-slate-700') + (extra || '') + '">' + label + '</button>';
+    return btn('shop', '🏬 দোকানের অর্ডার', !onl) + btn('onl', '🌐 অনলাইন অর্ডার', onl) +
+      (onl ? '<div class="w-full flex gap-2 flex-wrap">' + btn('onl', '📋 অর্ডার স্ট্যাটাস', shown('history')) + btn('online', '📥 নতুন অর্ডার, ক্যাটালগ ও রিভিউ', shown('online')) + '</div>' : '');
+  }
+  /* অনলাইন অর্ডারে শুধু স্ট্যাটাস বোর্ড; মেমো, খাতা, কুরিয়ার পাওনা দোকানের নিচে (সব অর্ডার মিলিয়ে) */
+  function hideSubs() { const b = document.querySelector('[onclick^="sbGo(\'history\'"]'); if (b) b.parentElement.style.display = window.somiMode === 'onl' ? 'none' : ''; }
   function rename(b, text) { const x = [...b.querySelectorAll('span')].pop(); if (x) { if (x.textContent !== text) x.textContent = text; } }
   function merge() {
     const any = document.querySelector('.tab-content'); if (!any) return;
     let bar = $('grp-bar');
     if (!bar) { bar = document.createElement('div'); bar.id = 'grp-bar'; bar.className = 'flex gap-2 flex-wrap mb-3 no-print'; any.parentElement.insertBefore(bar, any);
-      bar.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) { switchTab(b.dataset.go); merge(); } }); }
+      bar.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (!b) return; const go = b.dataset.go;
+        if (go === 'shop' || go === 'onl') { window.somiMode = go; switchTab('history'); sbGo('history', 'stg'); if (window.renderStg) renderStg(); }
+        else { if (go === 'online') window.somiMode = 'onl'; switchTab(go); }
+        merge(); }); }
     let html = '';
     GROUPS.forEach(g => {
       const a = nav(g.main), o = nav(g.other), both = allowed(a) && allowed(o);
       if (o) o.classList.toggle('somi-merged', !!both);
-      const bd = $('onl-badge'), cnt = g.main === 'history' && bd && bd.style.display !== 'none' && +bd.textContent > 0 ? ' (' + bd.textContent + ')' : '';
+      const cnt = '';
       if (a && allowed(o)) rename(a, g.name + cnt);
-      if (both && (shown(g.main) || shown(g.other))) html = g.items.map(([t, l]) => '<button type="button" data-go="' + t + '" class="px-4 py-2 rounded-xl text-xs font-bold ' + (shown(t) ? 'bg-indigo-600 text-white' : 'bg-white border border-slate-300 text-slate-700') + '">' + l + (t === 'online' ? cnt : '') + '</button>').join('');
+      if (g.main === 'history' && a) { if (both && (shown('history') || shown('online'))) html = orderBar(); hideSubs(); }
+      else if (both && (shown(g.main) || shown(g.other))) html = g.items.map(([t, l]) => '<button type="button" data-go="' + t + '" class="px-4 py-2 rounded-xl text-xs font-bold ' + (shown(t) ? 'bg-indigo-600 text-white' : 'bg-white border border-slate-300 text-slate-700') + '">' + l + (t === 'online' ? cnt : '') + '</button>').join('');
     });
     if (bar.dataset.h !== html) { bar.innerHTML = html; bar.dataset.h = html; }
   }
@@ -10039,12 +10056,12 @@ window.somiShrinkVideo = async function (file) {
     const tab = $('tab-inventory'); if (!tab || typeof appState === 'undefined') return;
     let c = $('allret-card');
     if (!c) { c = document.createElement('div'); c.id = 'allret-card'; c.className = 'sb-off bg-white rounded-2xl border border-slate-200 p-4 text-xs'; tab.appendChild(c);
-      c.addEventListener('click', e => { if (e.target.closest('[data-on]')) switchTab('online'); }); }
+      c.addEventListener('click', e => { const b = e.target.closest('[data-ra]'); if (b && window.somiRet) window.somiRet(b.dataset.ra, b.dataset.id); }); }
     if (c.classList.contains('sb-off') || !shown('inventory')) return;
-    if (window.__onl && Date.now() - asked > 60000) { asked = Date.now(); try { window.__onl.db().collection('orders').where('ret.t', '>', 0).get().then(q => { online = q.docs.map(d => Object.assign({id: d.id}, d.data())); }).catch(() => {}); } catch (e) {} }
+    online = (window.somiReqs || []).slice();
     const row = (a, b) => '<div class="flex justify-between gap-2 border-t py-1"><span>' + a + '</span><span class="text-right">' + b + '</span></div>';
     const inv = appState.sales.filter(s => Number(s.returnedPieces) > 0 || s.returnNote).map(s => row(esc(s.invoiceId + ' · ' + s.customer), esc(s.returnNote || s.returnedPieces + ' পিস ফেরত')));
-    const onl = online.sort((a, b) => b.ret.t - a.ret.t).map(o => row(esc(o.name + ' · ' + (o.ret.ty === 'exchange' ? 'এক্সচেঞ্জ' : 'রিটার্ন') + ' · ' + o.ret.x), o.ret.st === 'approved' ? '✔ অনুমোদিত' : o.ret.st === 'rejected' ? 'বাতিল' : '<button type="button" data-on class="px-2 py-1 rounded bg-indigo-600 text-white font-bold">অপেক্ষমাণ — দেখুন</button>'));
+    const onl = online.sort((a, b) => b.ret.t - a.ret.t).map(o => row(esc(o.name + ' · ' + (o.ret.ty === 'exchange' ? 'এক্সচেঞ্জ' : 'রিটার্ন') + ' · ' + o.ret.x), o.ret.st === 'approved' ? '✔ অনুমোদিত' : o.ret.st === 'rejected' ? 'বাতিল' : '<span class="block text-slate-600">' + esc(o.ret.nm || '') + '</span>' + [['retok', '✔ অ্যাপ্রুভ', 'bg-emerald-600 text-white'], ['retsp', '⇄ বিশেষ', 'bg-indigo-600 text-white'], ['retno', '✖ বাতিল', 'bg-slate-100']].map(x => '<button type="button" data-ra="' + x[0] + '" data-id="' + esc(o.id) + '" class="px-2 py-1 ml-1 rounded font-bold ' + x[2] + '">' + x[1] + '</button>').join('')));
     const h = '<b class="text-sm">↩ সব রিটার্ন ও এক্সচেঞ্জ</b><p class="mt-2 font-bold">অনলাইন রিকোয়েস্ট</p>' + (onl.join('') || '<p>কিছু নেই।</p>') + '<p class="mt-3 font-bold">ইনভয়েসের রিটার্ন / এক্সচেঞ্জ</p>' + (inv.join('') || '<p>কিছু নেই।</p>');
     if (c.dataset.h !== h) { c.innerHTML = h; c.dataset.h = h; }
   }
@@ -10208,6 +10225,41 @@ window.openReturnModal = function (invoiceId) {
   b.textContent = '🔍 সিঙ্ক পরীক্ষা';
   b.style.cssText = 'position:fixed;left:8px;bottom:44px;z-index:200;padding:6px 11px;border-radius:999px;border:1px solid #cbd5e1;background:#fff;color:#0f172a;font-size:11px;font-weight:700;box-shadow:0 3px 10px rgba(0,0,0,.2)';
   b.onclick = run; document.body.appendChild(b);
+})();
+</script>
+<style>.somi-n{display:inline-block;min-width:18px;padding:0 5px;margin-left:5px;border-radius:999px;background:#e11d48;color:#fff;font-size:10px;font-weight:800;line-height:18px;text-align:center}</style>
+<script id="somi-alerts">
+/* লাল সংখ্যা: মূল বাটন ও তার ভিতরের সাব-বাটনে একই খবর */
+(function () {
+  const KEY = 'somi_seen_orders';
+  let seen = []; try { seen = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) {}
+  let off = null, since = 0;
+  window.somiReqs = window.somiReqs || [];
+  function mark(el, n) {
+    if (!el) return;
+    let m = el.querySelector(':scope > .somi-n');
+    if (!n) { if (m) m.remove(); return; }
+    if (!m) { m = document.createElement('span'); m.className = 'somi-n'; el.appendChild(m); }
+    if (m.textContent !== String(n)) m.textContent = n;
+  }
+  function tick() {
+    if (!off && window.__onl && window.CUR_USER) {
+      try { off = window.__onl.db().collection('orders').where('ret.st', '==', 'new').onSnapshot(q => { window.somiReqs = q.docs.map(d => Object.assign({id: d.id}, d.data())); }, () => {}); } catch (e) {}
+    }
+    const ids = window.somiNewOrders ? window.somiNewOrders() : [];
+    const tab = document.getElementById('tab-online');
+    /* অনলাইন অর্ডার পাতা ৩ সেকেন্ড খোলা থাকলে পড়া ধরা হয় */
+    if (tab && !tab.classList.contains('hidden') && !tab.classList.contains('clk') && !document.hidden) {
+      since = since || Date.now();
+      if (Date.now() - since > 3000 && ids.some(i => !seen.includes(i))) { seen = [...new Set(seen.concat(ids))].slice(-400); try { localStorage.setItem(KEY, JSON.stringify(seen)); } catch (e) {} }
+    } else since = 0;
+    const unread = ids.filter(i => !seen.includes(i)).length, req = window.somiReqs.length;
+    mark(document.querySelector('.nav-btn[data-tab="history"]'), unread);
+    document.querySelectorAll('#grp-bar [data-go="online"], #grp-bar > [data-go="onl"]').forEach(e => mark(e, unread));
+    mark(document.querySelector('.nav-btn[data-tab="inventory"]'), req);
+    mark(document.querySelector('[onclick^="sbGo(\'inventory\',\'retn\'"]'), req);
+  }
+  setInterval(() => { try { tick(); } catch (e) { console.error(e); } }, 800);
 })();
 </script>
 </body>
