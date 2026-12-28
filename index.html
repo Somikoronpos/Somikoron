@@ -3431,15 +3431,32 @@ const rerender=()=>{['renderDashboard','renderInventoryTable','renderPOSSelector
 const _save=window.saveState;
 window.saveState=function(){_save();if(!applying){clearTimeout(timer);timer=setTimeout(push,400)}};
 const X=window.somiSplit,isAdm=()=>!!me&&me.role==='admin';
-let M=null,P={},S=null,C={},pRaw='',seen='',costMap={};
+let M=null,P={},S=null,C={},pRaw='',seen='',costMap={},baseT=null,busy=false,again=false,unsaved=false;
+let salesSeen='';
+const live={m:false,s:false,p:false,c:false},fresh=()=>live.m&&live.s&&(!isAdm()||(live.p&&live.c));
+function badge(t,bad){let e=document.getElementById('sync-badge');if(!e){e=document.createElement('div');e.id='sync-badge';e.className='no-print';e.style.cssText='position:fixed;left:8px;bottom:8px;z-index:200;max-width:90vw;padding:5px 11px;border-radius:999px;font-size:11px;font-weight:700;color:#fff;box-shadow:0 3px 10px rgba(0,0,0,.25)';document.body.appendChild(e)}e.textContent=t;e.style.background=bad?'#be123c':'#0f766e';e.style.display='';clearTimeout(e._h);if(t.startsWith('☁'))e._h=setTimeout(()=>{e.style.display='none'},2500)}
+const okBadge=()=>{if(!unsaved&&!busy)badge(fresh()?'☁ সেভ আছে':'⏳ নতুন ডেটা আনা হচ্ছে...',!fresh())};
 async function push(){
 if(!ready.m||!ready.s||!me)return;
+if(!fresh()){unsaved=true;badge('⚠ সার্ভারের ডেটা আসেনি, সেভ হয়নি — ইন্টারনেট দেখে রিফ্রেশ দিন',true);return}
+if(busy){again=true;return}
 const sp=X.splitMeta(appState,costMap),m=JSON.stringify(sp.pub),p=JSON.stringify(sp.priv),dirty=[],adm=isAdm(),ops=[];
 if(m!==cacheMeta){cacheMeta=m;M={json:m,v:2};ops.push([['set','meta/main',{json:m,by:me.name,t:Date.now(),v:2}]])}
 if(adm&&p!==pRaw){pRaw=p;P=sp.priv;costMap=sp.priv.__cost;ops.unshift([['set','meta/priv',{json:p,t:Date.now()}]])}
 appState.sales.forEach((s,i)=>{if(!s.ts)s.ts=Date.now()-i*1000;const o=X.splitSale(s),j=adm?o.pub+o.cost:o.pub;if(cache[s.invoiceId]!==j){cache[s.invoiceId]=j;dirty.push(s.invoiceId);const g=[];if(adm)g.push(['set','salesCost/'+s.invoiceId,{json:o.cost}]);g.push(['set','sales/'+s.invoiceId,{json:o.pub,ts:s.ts,v:2}]);ops.push(g)}});
 Object.keys(cache).forEach(id=>{if(!appState.sales.some(s=>s.invoiceId===id)){delete cache[id];dirty.push(id);const g=[['delete','sales/'+id]];if(adm)g.push(['delete','salesCost/'+id]);ops.push(g)}});
-try{for(let k=0;k<ops.length;k+=60){const b=db.batch();ops.slice(k,k+60).forEach(g=>g.forEach(([f,path,data])=>b[f](db.doc(path),data)));await b.commit()}}catch(e){cacheMeta='';pRaw='';dirty.forEach(k=>cache[k]='');showToast('ক্লাউডে সেভ হয়নি: '+e.message,'error')}
+if(!ops.length){okBadge();return}
+if(!ops.some(g=>g.some(o=>o[1]==='meta/main')))ops.unshift([['set','meta/main',{json:m,by:me.name,t:Date.now(),v:2}]]);
+busy=true;unsaved=true;seen=m+'|'+pRaw;badge('⏳ সেভ হচ্ছে...',false);
+const now=Date.now();ops.forEach(g=>g.forEach(o=>{if(o[1]==='meta/main')o[2].t=now}));
+try{let k=0;
+await db.runTransaction(async tx=>{const sn=await tx.get(db.doc('meta/main'));if(sn.exists&&baseT!==null&&sn.data().t!==baseT)throw Error('STALE');k=0;const first=ops.slice(0,150);first.forEach(g=>g.forEach(([f,path,data])=>tx[f](db.doc(path),data)));k=first.length});
+baseT=now;
+for(;k<ops.length;k+=60){const b=db.batch();ops.slice(k,k+60).forEach(g=>g.forEach(([f,path,data])=>b[f](db.doc(path),data)));await b.commit()}
+unsaved=false;busy=false;seen=m+'|'+pRaw;okBadge();if(again){again=false;push()}
+}catch(e){busy=false;again=false;cacheMeta='';pRaw='';dirty.forEach(k=>cache[k]='');
+if(e.message==='STALE'){badge('⚠ সেভ হয়নি',true);alert('অন্য ডিভাইসে নতুন ডেটা সেভ হয়েছে। এই শেষ বদলটা সেভ হয়নি।\nপেজ রিলোড হবে, তারপর কাজটা আবার করুন।');location.reload();return}
+badge('⚠ সেভ হয়নি: '+(e.code||e.message),true);showToast('ক্লাউডে সেভ হয়নি: '+e.message,'error')}
 }
 function applyMeta(){
 if(!M)return;const legacy=M.v!==2,key=M.json+'|'+pRaw;if(key===seen)return;seen=key;
@@ -3458,18 +3475,19 @@ ready.s=true;go();
 }
 function listen(){
 const main=()=>{
-unsub.push(db.doc('meta/main').onSnapshot(sn=>{
-if(sn.metadata.hasPendingWrites){if(sn.exists)M=sn.data();return}
-if(sn.exists){M=sn.data();applyMeta()}else if(!ready.m){missing=true;cacheMeta=''}
+unsub.push(db.doc('meta/main').onSnapshot({includeMetadataChanges:true},sn=>{
+if(sn.metadata.hasPendingWrites)return;
+if(!sn.metadata.fromCache)live.m=true;
+if(sn.exists){M=sn.data();applyMeta();if(!sn.metadata.fromCache)baseT=M.t===undefined?null:M.t}else if(!ready.m){missing=true;cacheMeta=''}okBadge();
 ready.m=true;if(!unsub.salesOn){unsub.salesOn=true;
-unsub.push(db.collection('sales').onSnapshot(q=>{S=q.docs;if(q.metadata.hasPendingWrites)return;applySales()},e=>showToast('বিক্রির ডেটা পড়া যায়নি: '+e.message,'error')))}
+unsub.push(db.collection('sales').onSnapshot({includeMetadataChanges:true},q=>{if(q.metadata.hasPendingWrites)return;S=q.docs;if(!q.metadata.fromCache)live.s=true;const k=S.map(d=>d.data().json).join('')+Object.values(C).join('');if(k!==salesSeen){salesSeen=k;applySales()}okBadge()},e=>showToast('বিক্রির ডেটা পড়া যায়নি: '+e.message,'error')))}
 go();
 },e=>showToast('ডেটা পড়া যায়নি: '+e.message,'error')))};
 if(!isAdm()){main()}else{
 let n=0;const step=()=>{if(++n===2)main()};let f1=true,f2=true;
 const err=e=>showToast('অ্যাডমিনের ডেটা পড়া যায়নি — নতুন Rules Publish করুন: '+e.message,'error');
-unsub.push(db.doc('meta/priv').onSnapshot(sn=>{if(sn.metadata.hasPendingWrites)return;pRaw=sn.exists?sn.data().json:'';P=pRaw?JSON.parse(pRaw):{};applyMeta();if(f1){f1=false;step()}},err));
-unsub.push(db.collection('salesCost').onSnapshot(q=>{if(q.metadata.hasPendingWrites)return;C={};q.forEach(d=>{C[d.id]=d.data().json});applySales();if(f2){f2=false;step()}},err));
+unsub.push(db.doc('meta/priv').onSnapshot({includeMetadataChanges:true},sn=>{if(sn.metadata.hasPendingWrites)return;if(!sn.metadata.fromCache)live.p=true;pRaw=sn.exists?sn.data().json:'';P=pRaw?JSON.parse(pRaw):{};applyMeta();if(f1){f1=false;step()}},err));
+unsub.push(db.collection('salesCost').onSnapshot({includeMetadataChanges:true},q=>{if(q.metadata.hasPendingWrites)return;if(!q.metadata.fromCache)live.c=true;C={};q.forEach(d=>{C[d.id]=d.data().json});applySales();if(f2){f2=false;step()}},err));
 }
 unsub.push(db.collection('users').onSnapshot(sn=>{
     appState.users=sn.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.ct||0)-(b.ct||0)||((a.role==='admin'?0:1)-(b.role==='admin'?0:1))||String(a.name).localeCompare(String(b.name)));
