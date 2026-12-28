@@ -2608,8 +2608,8 @@ if (fileEl) fileEl.value = '';
             const statusFilter = document.getElementById('sales-status-filter') ? document.getElementById('sales-status-filter').value : 'all';
 
             // live counts on the filter options
-            const cnt = { open: 0, Active: 0, Hold: 0, Closed: 0, Cancelled: 0, Returned: 0, all: appState.sales.length };
-            appState.sales.forEach(s => {
+            const cnt = { open: 0, Active: 0, Hold: 0, Closed: 0, Cancelled: 0, Returned: 0, all: appState.sales.filter(somiSrc).length };
+            appState.sales.filter(somiSrc).forEach(s => {
                 const st = s.orderStatus || 'Active';
                 cnt[st] = (cnt[st] || 0) + 1;
                 if (st === 'Active' || st === 'Hold') cnt.open++;
@@ -5373,9 +5373,9 @@ window.lowSet = v => { appState.lowStock = Math.max(0, parseInt(v) || 0); saveSt
 /* ---------- কাস্টমার খাতা ---------- */
 const nph = s => String(s || '').replace(/\D/g, '').slice(-11);
 let custQ = '', custOpen = '';
-function customers() {
+function customers(only) {
     const m = {};
-    liveSales().forEach(s => {
+    liveSales().filter(only || (() => true)).forEach(s => {
         const k = nph(s.phone); if (k.length < 10) return;
         const c = m[k] = m[k] || { phone: k, name: '', orders: 0, total: 0, due: 0, last: '', addr: '', list: [] };
         c.orders++; c.total += Number(s.grandTotal) || 0; if (s.paymentStatus !== 'Paid') c.due += Number(s.grandTotal) || 0;
@@ -5390,7 +5390,7 @@ let custF = 'all', custDays = 30, custCpn = '';
 const waNum = p => { let d = String(p || '').replace(/\D/g, ''); if (d.length < 10) return ''; if (d.startsWith('0')) d = '88' + d; else if (!d.startsWith('880')) d = '880' + d.slice(-10); return d; };
 const daysSince = iso => iso ? Math.floor((Date.now() - new Date(iso).getTime()) / 864e5) : 9999;
 window.custWa = function (ph, kind) {
-    const c = customers().find(x => x.phone === ph); if (!c) return; const n = waNum(c.phone); if (!n) { toast('সঠিক মোবাইল নম্বর নেই', 'warning'); return; }
+    const c = customers(somiSrc).find(x => x.phone === ph); if (!c) return; const n = waNum(c.phone); if (!n) { toast('সঠিক মোবাইল নম্বর নেই', 'warning'); return; }
     let msg;
     if (kind === 'due') {
         const dues = c.list.filter(s => s.paymentStatus !== 'Paid');
@@ -5404,7 +5404,7 @@ function renderCust() {
     const tab = $('tab-history'); if (!tab) return;
     let c = $('cust-card'); if (!c) { tab.insertAdjacentHTML('beforeend', CARD('cust-card', 'কাস্টমার খাতা <span class="font-normal text-xs text-slate-500">(মোবাইল নম্বর দিয়ে খুঁজুন — আগের অর্ডার, বাকি টাকা, VIP)</span>', '<div id="cust-body"></div>')); c = $('cust-card'); }
     const r = vipRule(), q = custQ.trim().toLowerCase();
-    const all = customers().sort((a, b) => b.total - a.total);
+    const all = customers(somiSrc).sort((a, b) => b.total - a.total);
     let f = all.filter(x => !q || x.phone.includes(q) || x.name.toLowerCase().includes(q));
     if (custF === 'due') f = f.filter(x => x.due > 0); else if (custF === 'inactive') f = f.filter(x => daysSince(x.last) >= custDays).sort((a, b) => daysSince(b.last) - daysSince(a.last)); else if (custF === 'vip') f = f.filter(isVip);
     const rows = f.slice(0, 100).map(x => { const ds = daysSince(x.last); return `<tr class="border-t cursor-pointer hover:bg-slate-50" onclick="custView('${x.phone}')"><td class="${TD} font-bold">${esc(x.name)} ${isVip(x) ? '<span class="px-2 py-0.5 rounded-full bg-amber-400 text-slate-900 text-[10px] font-bold">⭐ VIP</span>' : ''}</td><td class="${TD}">${x.phone}</td><td class="${TD}">${toBn(x.orders)}</td><td class="${TD} font-bold">${M(x.total)}</td><td class="${TD} ${x.due ? 'text-rose-600 font-bold' : 'text-slate-400'}">${x.due ? M(x.due) : '—'}</td><td class="${TD}">${somiDMY(x.last)} <span class="text-slate-400">(${ds < 9999 ? toBn(ds) + ' দিন আগে' : '—'})</span></td><td class="${TD} whitespace-nowrap" onclick="event.stopPropagation()">${x.due ? `<button onclick="custWa('${x.phone}','due')" class="bg-green-600 text-white px-2 py-0.5 rounded-lg text-[11px] font-bold">💬 বাকির রিমাইন্ডার</button>` : ''} ${ds >= custDays && ds < 9999 ? `<button onclick="custWa('${x.phone}','back')" class="bg-indigo-600 text-white px-2 py-0.5 rounded-lg text-[11px] font-bold">💬 অফার মেসেজ</button>` : ''}</td></tr>`; }).join('');
@@ -5417,7 +5417,7 @@ window.custCpnSet = v => { custCpn = v; renderCust(); };
 window.custSearch = v => { custQ = v; renderCust(); const el = $('cust-q'); if (el) { el.focus(); el.setSelectionRange(v.length, v.length); } };
 window.vipSet = (k, v) => { appState.vipRule = Object.assign(vipRule(), { [k]: Math.max(1, parseInt(v) || 1) }); saveState(); renderCust(); };
 window.custView = function (ph) {
-    const c = customers().find(x => x.phone === ph); if (!c) return;
+    const c = customers(somiSrc).find(x => x.phone === ph); if (!c) return;
     let o = $('cust-ov'); if (o) o.remove(); o = document.createElement('div'); o.id = 'cust-ov'; o.className = 'fixed inset-0 z-[96] bg-slate-900/60 flex items-center justify-center p-4';
     const rows = c.list.slice().sort((a, b) => (b.iso || '').localeCompare(a.iso || '')).map(s => `<tr class="border-t"><td class="${TD}">${esc(s.invoiceId)}</td><td class="${TD}">${somiDMY(s.iso || '')}</td><td class="${TD} font-bold">${M(s.grandTotal)}</td><td class="${TD}">${s.paymentStatus === 'Paid' ? '<span class="text-emerald-600 font-bold">Paid</span>' : '<span class="text-rose-600 font-bold">বাকি</span>'}</td><td class="${TD}">${(s.returnedPieces || 0) ? '<span class="text-rose-600">রিটার্ন ' + toBn(s.returnedPieces) + '</span>' : ''}</td><td class="${TD}"><button onclick="document.getElementById('cust-ov').remove();openMemoModal(appState.sales.find(x=>x.invoiceId==='${esc(s.invoiceId)}'))" class="border px-2 py-0.5 rounded-lg text-[11px] font-bold">মেমো</button></td></tr>`).join('');
     o.innerHTML = `<div class="bg-white rounded-2xl p-5 w-full max-w-2xl max-h-[90vh] overflow-y-auto space-y-3"><div class="flex justify-between items-start"><div><h3 class="font-bold text-base">${esc(c.name)} ${isVip(c) ? '<span class="px-2 py-0.5 rounded-full bg-amber-400 text-slate-900 text-[10px] font-bold">⭐ VIP</span>' : ''}</h3><p class="text-xs text-slate-600">📱 ${c.phone}</p><p class="text-xs text-slate-500">${esc(c.addr)}</p></div><button onclick="document.getElementById('cust-ov').remove()" class="text-slate-400 text-lg">✕</button></div><div class="grid grid-cols-3 gap-2 text-center text-xs"><div class="bg-slate-50 rounded-xl p-2"><b class="block text-base">${toBn(c.orders)}</b>অর্ডার</div><div class="bg-slate-50 rounded-xl p-2"><b class="block text-base">${M(c.total)}</b>মোট কেনা</div><div class="bg-slate-50 rounded-xl p-2"><b class="block text-base ${c.due ? 'text-rose-600' : ''}">${M(c.due)}</b>বাকি</div></div><div class="overflow-x-auto"><table class="w-full text-xs"><tr class="bg-slate-50 font-bold text-slate-600"><th class="${TH}">ইনভয়েস</th><th class="${TH}">তারিখ</th><th class="${TH}">টাকা</th><th class="${TH}">পেমেন্ট</th><th class="${TH}"></th><th class="${TH}"></th></tr>${rows}</table></div></div>`;
@@ -6026,7 +6026,8 @@ const toast = (m, t) => { try { showToast(m, t || 'info'); } catch (e) { alert(m
 const IN = 'border border-slate-300 rounded-lg px-2 py-1.5 text-xs font-semibold';
 const TH = 'py-2 px-3 text-left whitespace-nowrap', TD = 'py-2 px-3';
 const ST = [['new', 'নতুন'], ['packed', 'প্যাক'], ['shipped', 'পাঠানো'], ['delivered', 'ডেলিভারড']], STN = Object.fromEntries(ST);
-const stage = s => s.stage || 'new';
+const stagesFor = s => s.location === 'shop_pickup' ? ST.filter(x => x[0] !== 'shipped') : ST;
+const stage = s => s.location === 'shop_pickup' && s.stage === 'shipped' ? 'packed' : (s.stage || 'new');
 const waNum = p => { let d = String(p || '').replace(/\D/g, ''); if (d.length < 10) return ''; if (d.startsWith('0')) d = '88' + d; else if (!d.startsWith('880')) d = '880' + d.slice(-10); return d; };
 const find = id => (appState.sales || []).find(s => s.invoiceId === id);
 
@@ -6035,13 +6036,14 @@ window.stgSet = function (id, st) {
     const s = find(id); if (!s || stage(s) === st) return;
     s.stage = st; (s.stageLog = s.stageLog || []).push({ stage: st, at: new Date().toISOString(), by: (window.CUR_USER || {}).name || '' });
     saveState(); renderStg(); memoStageRefresh(s); toast('#' + id + ' → ' + STN[st], 'success');
+    if (s.onlineId && window.somiOrd) window.somiOrd.sync(s, st);
 };
-window.stgNext = function (id) { const s = find(id); if (!s) return; const i = ST.findIndex(x => x[0] === stage(s)); if (i < ST.length - 1) stgSet(id, ST[i + 1][0]); };
+window.stgNext = function (id) { const s = find(id); if (!s) return; const L = stagesFor(s), i = L.findIndex(x => x[0] === stage(s)); if (i < L.length - 1) stgSet(id, L[i + 1][0]); };
 function stageMsg(s) {
     const st = stage(s), cod = s.paymentStatus === 'Paid' ? 'পেমেন্ট পরিশোধিত ✔' : 'ডেলিভারির সময় ' + M(s.grandTotal) + ' দিতে হবে (COD)';
     const head = `সমীকরণ — অর্ডার #${s.invoiceId}\nনাম: ${s.customer}\n`;
     if (st === 'new') return head + `আপনার অর্ডার কনফার্ম হয়েছে। মোট ${M(s.grandTotal)}।\n${cod}\nধন্যবাদ!`;
-    if (st === 'packed') return head + `আপনার অর্ডার প্যাক করা হয়েছে, শীঘ্রই পাঠানো হবে।\n${cod}\nধন্যবাদ!`;
+    if (st === 'packed') return head + `আপনার অর্ডার প্যাক করা হয়েছে, ${s.location === 'shop_pickup' ? 'দোকান থেকে সংগ্রহ করতে পারেন।' : 'শীঘ্রই পাঠানো হবে।'}\n${cod}\nধন্যবাদ!`;
     if (st === 'shipped') return head + `আপনার অর্ডার পাঠানো হয়েছে 🚚\n${s.courierMedium && s.courierMedium !== 'N/A' ? 'ডেলিভারি: ' + s.courierMedium + '\n' : ''}${s.trackingNo ? 'ট্র্যাকিং নম্বর: ' + s.trackingNo + '\n' : ''}${cod}\nধন্যবাদ!`;
     return head + `আপনার অর্ডার ডেলিভারি সম্পন্ন হয়েছে ✅ আমাদের সাথে কেনাকাটার জন্য ধন্যবাদ। পণ্য নিয়ে কোনো সমস্যা হলে জানাবেন।\n— সমীকরণ`;
 }
@@ -6060,21 +6062,21 @@ openMemoModal = function (sale) {
 };
 function memoStageRefresh(s) {
     const b = $('memo-stage-box'); if (!b || !s || (window.currentActiveMemo && window.currentActiveMemo.invoiceId !== s.invoiceId)) return; const cur = stage(s);
-    b.innerHTML = `<span class="text-xs font-bold text-slate-600 mr-1">অর্ডার স্ট্যাটাস</span>${ST.map(([k, l], i) => `<button onclick="stgSet('${esc(s.invoiceId)}','${k}')" class="px-2.5 py-1 rounded-full text-[11px] font-bold border ${k === cur ? 'bg-indigo-600 text-white border-indigo-600' : (ST.findIndex(x => x[0] === cur) > i ? 'bg-emerald-50 text-emerald-700 border-emerald-300' : 'border-slate-300 text-slate-500')}">${i + 1}. ${l}</button>`).join('')}<button onclick="stgWa('${esc(s.invoiceId)}')" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-green-600 text-white">💬 কাস্টমারকে জানান</button><button onclick="lblPrintOne('${esc(s.invoiceId)}')" class="px-2.5 py-1 rounded-full text-[11px] font-bold border border-slate-400">📦 কুরিয়ার লেবেল</button>`;
+    b.innerHTML = `<span class="text-xs font-bold text-slate-600 mr-1">অর্ডার স্ট্যাটাস</span>${stagesFor(s).map(([k, l], i) => `<button onclick="stgSet('${esc(s.invoiceId)}','${k}')" class="px-2.5 py-1 rounded-full text-[11px] font-bold border ${k === cur ? 'bg-indigo-600 text-white border-indigo-600' : (stagesFor(s).findIndex(x => x[0] === cur) > i ? 'bg-emerald-50 text-emerald-700 border-emerald-300' : 'border-slate-300 text-slate-500')}">${i + 1}. ${l}</button>`).join('')}<button onclick="stgWa('${esc(s.invoiceId)}')" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-green-600 text-white">💬 কাস্টমারকে জানান</button><button onclick="lblPrintOne('${esc(s.invoiceId)}')" class="px-2.5 py-1 rounded-full text-[11px] font-bold border border-slate-400">📦 কুরিয়ার লেবেল</button>`;
 }
 
 /* ---------- চলমান অর্ডার বোর্ড ---------- */
 let stgF = 'all'; const sel = {};
 function renderStg() {
     const tab = $('tab-history'); if (!tab) return;
-    if (!$('stg-card')) tab.insertAdjacentHTML('afterbegin', `<div id="stg-card" class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden"><div class="px-5 py-3 bg-slate-50 border-b border-slate-100 font-bold text-sm text-slate-800">চলমান অর্ডার — স্ট্যাটাস বোর্ড <span class="font-normal text-xs text-slate-500">(নতুন → প্যাক → পাঠানো → ডেলিভারড)</span></div><div class="p-4 space-y-3" id="stg-body"></div></div>`);
+    if (!$('stg-card')) tab.insertAdjacentHTML('afterbegin', `<div id="stg-card" class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden"><div class="px-5 py-3 bg-slate-50 border-b border-slate-100 font-bold text-sm text-slate-800">চলমান অর্ডার — স্ট্যাটাস বোর্ড <span class="font-normal text-xs text-slate-500">(দোকান থেকে নেবে: নতুন → প্যাক → ডেলিভারড · কুরিয়ার: নতুন → প্যাক → পাঠানো → ডেলিভারড)</span></div><div class="p-4 space-y-3" id="stg-body"></div></div>`);
     const act = (appState.sales || []).filter(s => (s.orderStatus || 'Active') === 'Active' && somiOnl(s) && (!window.somiDlv || (window.somiDlv === 'pickup') === (s.location === 'shop_pickup'))), cnt = k => act.filter(s => stage(s) === k).length;
     const list = act.filter(s => stgF === 'all' || stage(s) === stgF).sort((a, b) => (b.iso || '').localeCompare(a.iso || ''));
     const chip = (k, l, n) => `<button onclick="stgFil('${k}')" class="px-3 py-1 rounded-full text-xs font-bold border ${stgF === k ? 'bg-indigo-600 text-white border-indigo-600' : 'border-slate-300 text-slate-600'}">${l} (${toBn(n)})</button>`;
-    const rows = list.slice(0, 60).map(s => { const cur = stage(s), cod = s.paymentStatus === 'Paid' ? '<span class="text-emerald-600 font-bold">Paid</span>' : '<b class="text-rose-600">' + M(s.grandTotal) + '</b>'; return `<tr class="border-t"><td class="${TD}"><input type="checkbox" ${sel[s.invoiceId] ? 'checked' : ''} onchange="stgTick('${esc(s.invoiceId)}',this.checked)"></td><td class="${TD} font-bold">${esc(s.invoiceId)}<span class="block text-[10px] text-slate-400 font-normal">${somiDMY(s.iso || '')}</span></td><td class="${TD}">${esc(s.customer)}<span class="block text-[10px] text-slate-400">${esc(s.phone || '')}</span></td><td class="${TD}">${esc(s.locationLabel || '')}<span class="block text-[10px] text-slate-400">${esc(s.deliveryMan ? 'ডেলিভারিম্যান: ' + s.deliveryMan : (s.courierMedium || ''))}</span></td><td class="${TD}">${cod}</td><td class="${TD} whitespace-nowrap">${ST.map(([k, l]) => `<button onclick="stgSet('${esc(s.invoiceId)}','${k}')" class="px-2 py-0.5 rounded-full text-[10px] font-bold border mr-0.5 ${k === cur ? 'bg-indigo-600 text-white border-indigo-600' : 'border-slate-300 text-slate-500'}">${l}</button>`).join('')}</td><td class="${TD} whitespace-nowrap">${cur !== 'delivered' ? `<button onclick="stgNext('${esc(s.invoiceId)}')" class="bg-slate-800 text-white px-2 py-0.5 rounded-lg text-[11px] font-bold">পরের ধাপ →</button> ` : ''}<button onclick="stgWa('${esc(s.invoiceId)}')" class="bg-green-600 text-white px-2 py-0.5 rounded-lg text-[11px] font-bold">💬</button> <button onclick="lblPrintOne('${esc(s.invoiceId)}')" class="border border-slate-400 px-2 py-0.5 rounded-lg text-[11px] font-bold">📦</button></td></tr>`; }).join('');
-    $('stg-body').innerHTML = `<div class="flex flex-wrap items-center gap-2">${chip('all', 'সব', act.length)}${ST.map(([k, l]) => chip(k, l, cnt(k))).join('')}<span class="ml-auto flex items-center gap-2 text-xs"><select id="lbl-mode" class="${IN}"><option value="4x6">থার্মাল ৪×৬ ইঞ্চি</option><option value="roll">লেবেল ১০×৭ সেমি (রোল)</option><option value="a4">A4 শিটে (প্রতি পাতায় ৮টি)</option></select><button onclick="lblPrintSel()" class="bg-indigo-600 text-white px-3 py-1.5 rounded-lg font-bold">🖨 সিলেক্টেড লেবেল</button></span></div>` + (rows ? `<div class="overflow-x-auto"><table class="w-full text-xs"><tr class="bg-slate-50 font-bold text-slate-600"><th class="${TH}"></th><th class="${TH}">ইনভয়েস</th><th class="${TH}">কাস্টমার</th><th class="${TH}">এলাকা / ডেলিভারি</th><th class="${TH}">COD / Paid</th><th class="${TH}">স্ট্যাটাস</th><th class="${TH}"></th></tr>${rows}</table></div>` : '<p class="text-sm text-slate-400">কোনো চলমান অর্ডার নেই</p>') + '<p class="text-[11px] text-slate-500">স্ট্যাটাস শুধু ট্র্যাক ও মেসেজের জন্য — পেমেন্ট ও Closed হিসাব আগের মতোই আলাদা।</p>';
+    const rows = list.slice(0, 60).map(s => { const cur = stage(s), cod = s.paymentStatus === 'Paid' ? '<span class="text-emerald-600 font-bold">Paid</span>' : '<b class="text-rose-600">' + M(s.grandTotal) + '</b>'; return `<tr class="border-t"><td class="${TD}"><input type="checkbox" ${sel[s.invoiceId] ? 'checked' : ''} onchange="stgTick('${esc(s.invoiceId)}',this.checked)"></td><td class="${TD} font-bold">${esc(s.invoiceId)}<span class="block text-[10px] text-slate-400 font-normal">${somiDMY(s.iso || '')}</span></td><td class="${TD}">${esc(s.customer)}<span class="block text-[10px] text-slate-400">${esc(s.phone || '')}</span></td><td class="${TD}">${esc(s.locationLabel || '')}<span class="block text-[10px] text-slate-400">${esc(s.deliveryMan ? 'ডেলিভারিম্যান: ' + s.deliveryMan : (s.courierMedium || ''))}</span></td><td class="${TD}">${cod}</td><td class="${TD} whitespace-nowrap">${stagesFor(s).map(([k, l]) => `<button onclick="stgSet('${esc(s.invoiceId)}','${k}')" class="px-2 py-0.5 rounded-full text-[10px] font-bold border mr-0.5 ${k === cur ? 'bg-indigo-600 text-white border-indigo-600' : 'border-slate-300 text-slate-500'}">${l}</button>`).join('')}</td><td class="${TD} whitespace-nowrap">${s.onlineId && cur === 'delivered' && s.paymentStatus !== 'Paid' ? `<button onclick="somiOrd.deliver('${esc(s.onlineId)}')" class="bg-emerald-600 text-white px-2 py-0.5 rounded-lg text-[11px] font-bold">✔ টাকা পেয়েছি</button> ` : ''}${s.onlineId && cur !== 'delivered' ? `<button onclick="somiOrd.cancel('${esc(s.onlineId)}')" class="text-rose-700 border border-rose-200 px-2 py-0.5 rounded-lg text-[11px] font-bold">✖ বাতিল</button> ` : ''}${cur !== 'delivered' ? `<button onclick="stgNext('${esc(s.invoiceId)}')" class="bg-slate-800 text-white px-2 py-0.5 rounded-lg text-[11px] font-bold">পরের ধাপ →</button> ` : ''}<button onclick="stgWa('${esc(s.invoiceId)}')" class="bg-green-600 text-white px-2 py-0.5 rounded-lg text-[11px] font-bold">💬</button> <button onclick="lblPrintOne('${esc(s.invoiceId)}')" class="border border-slate-400 px-2 py-0.5 rounded-lg text-[11px] font-bold">📦</button></td></tr>`; }).join('');
+    $('stg-body').innerHTML = `<div class="flex flex-wrap items-center gap-2">${chip('all', 'সব', act.length)}${(window.somiDlv === 'pickup' ? stagesFor({location: 'shop_pickup'}) : ST).map(([k, l]) => chip(k, l, cnt(k))).join('')}<span class="ml-auto flex items-center gap-2 text-xs"><select id="lbl-mode" class="${IN}"><option value="4x6">থার্মাল ৪×৬ ইঞ্চি</option><option value="roll">লেবেল ১০×৭ সেমি (রোল)</option><option value="a4">A4 শিটে (প্রতি পাতায় ৮টি)</option></select><button onclick="lblPrintSel()" class="bg-indigo-600 text-white px-3 py-1.5 rounded-lg font-bold">🖨 সিলেক্টেড লেবেল</button></span></div>` + (rows ? `<div class="overflow-x-auto"><table class="w-full text-xs"><tr class="bg-slate-50 font-bold text-slate-600"><th class="${TH}"></th><th class="${TH}">ইনভয়েস</th><th class="${TH}">কাস্টমার</th><th class="${TH}">এলাকা / ডেলিভারি</th><th class="${TH}">COD / Paid</th><th class="${TH}">স্ট্যাটাস</th><th class="${TH}"></th></tr>${rows}</table></div>` : '<p class="text-sm text-slate-400">কোনো চলমান অর্ডার নেই</p>') + '<p class="text-[11px] text-slate-500">স্ট্যাটাস শুধু ট্র্যাক ও মেসেজের জন্য — পেমেন্ট ও Closed হিসাব আগের মতোই আলাদা।</p>';
 }
-window.stgFil = v => { stgF = v; renderStg(); }; window.stgTick = (id, on) => { if (on) sel[id] = 1; else delete sel[id]; };
+window.renderStg = renderStg; window.stgFil = v => { stgF = v; renderStg(); }; window.stgTick = (id, on) => { if (on) sel[id] = 1; else delete sel[id]; };
 
 /* ---------- কুরিয়ার লেবেল ---------- */
 function labelHtml(s) {
@@ -6932,7 +6934,7 @@ const BTN = 'px-3 py-1.5 rounded-lg text-xs font-bold';
 const INP = 'w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm';
 
 let db = null, started = false, ORD = [], ordMap = {}, ordFirst = true;
-let sub = 'orders', filt = 'new', catQ = '', catLimit = 40;
+let sub = 'catalog', filt = 'new', catQ = '', catLimit = 40;
 let lastTg = 0, lastTgs = null, lastRvh = null, lastV = null, lastMh = null, lastChunks = 0, pubBusy = false, pubMsg = '';
 const thumbCache = {};
 
@@ -7254,6 +7256,32 @@ function beep() {
   try { const a = new (window.AudioContext || window.webkitAudioContext)(), o = a.createOscillator(), g = a.createGain(); o.connect(g); g.connect(a.destination); o.frequency.value = 880; g.gain.setValueAtTime(.2, a.currentTime); o.start(); o.stop(a.currentTime + .3); setTimeout(() => a.close(), 500); } catch (e) {}
 }
 window.somiNewOrders = () => ORD.filter(o => o.status === 'new').map(o => o.id);
+/* নতুন অনলাইন অর্ডার: অর্ডার স্ট্যাটাস পাতার উপরে কনফার্ম/বাতিল */
+function newBox() {
+  const stg = $('stg-card'); if (!stg) return;
+  let el = $('onl-new');
+  if (!el) { el = document.createElement('div'); el.id = 'onl-new'; el.className = 'bg-white rounded-2xl border border-amber-300 p-4 space-y-3'; stg.before(el); }
+  const list = ORD.filter(o => o.status === 'new');
+  const h = list.length ? '<b class="text-sm">📥 নতুন অনলাইন অর্ডার (' + list.length + 'টি) — কনফার্ম করলে নিচের বোর্ডে আসবে</b>' + list.map(card).join('') : '';
+  if (el.__h !== h) { el.__h = h; el.innerHTML = h; }
+  el.style.display = h && window.somiMode !== 'shop' && window.somiMode !== 'all' && !stg.classList.contains('sb-off') ? '' : 'none';
+}
+setInterval(() => { try { newBox(); } catch (e) { console.error(e); } }, 600);
+const redraw = () => { try { window.renderStg && window.renderStg(); } catch (e) {} };
+window.somiOrd = {
+  deliver: async id => { if (!ordMap[id]) return showToast('অর্ডারটি পাওয়া যায়নি', 'warning'); await deliverOrder(id); redraw(); },
+  cancel: async id => { if (!ordMap[id]) return showToast('অর্ডারটি পাওয়া যায়নি', 'warning'); await cancelOrder(id); redraw(); },
+  /* বোর্ডের স্ট্যাটাস কাস্টমারের ট্র্যাকিং পাতাতেও যায় */
+  sync: async (s, st) => {
+    const o = ordMap[s.onlineId]; if (!o || !['confirmed', 'shipped'].includes(o.status)) return;
+    const pick = s.location === 'shop_pickup';
+    try {
+      if (st === 'delivered') await window.somiOrd.deliver(o.id);
+      else if (!pick && st === 'shipped') { if (o.status !== 'shipped') await shipOrder(o.id); }
+      else { const to = pick && st === 'packed' ? 'shipped' : 'confirmed'; if (o.status !== to) await upd(o.id, {status: to}); }
+    } catch (e) { console.error(e); }
+  }
+};
 window.somiRet = (a, id) => a === 'retsp' ? specialExchange(id) : decideReturn(id, a === 'retok');
 function badge() {
   const n = ORD.filter(o => o.status === 'new').length, b = $('onl-badge');
@@ -7533,9 +7561,10 @@ function renderOnline() {
   const nNew = ORD.filter(o => o.status === 'new').length;
   const tab = (k, l) => `<button data-oa="sub" data-k="${k}" class="${BTN} ${sub === k ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700'}">${l}</button>`;
   let body = '';
-  if (sub === 'orders') body = ordersHTML(); else if (sub === 'catalog') body = catalogHTML(); else if (sub === 'reviews') body = reviewsHTML(); else if (sub === 'wallet') body = walletHTML(); else body = settingsHTML();
+  if (sub === 'orders') sub = 'catalog';
+  if (sub === 'catalog') body = catalogHTML(); else if (sub === 'reviews') body = reviewsHTML(); else if (sub === 'wallet') body = walletHTML(); else body = settingsHTML();
   el.innerHTML = `<div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-4">
-    <div class="flex flex-wrap items-center gap-2"><h2 class="font-extrabold text-lg text-slate-800 mr-2">🛒 অনলাইন অর্ডার ও শপ</h2>${tab('orders', 'অর্ডার' + (nNew ? ' (' + nNew + ' নতুন)' : ''))}${tab('catalog', 'ক্যাটালগ (কোন পণ্য অনলাইনে)')}${tab('reviews', 'রিভিউ')}${tab('wallet', '🪙 ওয়ালেট ও কয়েন')}${tab('settings', 'লিংক, QR ও সেটিংস')}</div>${body}</div>`;
+    <div class="flex flex-wrap items-center gap-2"><h2 class="font-extrabold text-lg text-slate-800 mr-2">🛍️ অনলাইন শপ</h2>${tab('catalog', 'ক্যাটালগ (কোন পণ্য অনলাইনে)')}${tab('reviews', 'রিভিউ')}${tab('wallet', '🪙 ওয়ালেট ও কয়েন')}${tab('settings', 'লিংক, QR ও সেটিংস')}</div>${body}</div>`;
   if (sub === 'catalog') paintThumbs();
   if (sub === 'wallet') walTop();
   if (sub === 'settings') { paintQR(); paintOcc(); paintTax(); }
@@ -7962,7 +7991,7 @@ function paintQR() { loadQR().then(() => { const el = $('onl-qr'); if (!el) retu
 /* ---------- events ---------- */
 function copy(u) { if (navigator.clipboard) navigator.clipboard.writeText(u).then(() => showToast('কপি হয়েছে', 'success'), () => prompt('কপি করুন:', u)); else prompt('কপি করুন:', u); }
 document.addEventListener('click', e => {
-  const t = e.target.closest('#tab-online [data-oa]'); if (!t) return;
+  const t = e.target.closest('#tab-online [data-oa], #onl-new [data-oa]'); if (!t) return;
   const a = t.dataset.oa, id = t.dataset.id;
   if (a === 'sub') { sub = t.dataset.k; renderOnline(); }
   else if (a === 'filt') { filt = t.dataset.k; renderOnline(); }
@@ -8755,7 +8784,7 @@ window.somiBold = function (b) {
 
     var h1 = '<div class="flex items-center justify-between mb-3"><b class="text-sm text-slate-800">📋 আজকের কাজ</b><span class="text-[11px] text-slate-500">আজকের বিক্রি ' + tk(tdSale) + ' · নিট লাভ ' + tk(tdProfit) + ' · ' + bn(td.length) + 'টি অর্ডার</span></div>' +
       '<div class="grid grid-cols-2 lg:grid-cols-4 gap-2">' +
-      stat('🛒 অনলাইনে নতুন অর্ডার', bn(onl), onl ? 'কনফার্ম করতে ট্যাপ করুন' : 'কোনো নতুন অর্ডার নেই', "switchTab('online')", onl ? 'bg-amber-50 border-amber-300 text-amber-900' : 'bg-slate-50 border-slate-200 text-slate-700') +
+      stat('🛒 অনলাইনে নতুন অর্ডার', bn(onl), onl ? 'কনফার্ম করতে ট্যাপ করুন' : 'কোনো নতুন অর্ডার নেই', "window.somiMode='onl';switchTab('history');sbGo('history','stg')", onl ? 'bg-amber-50 border-amber-300 text-amber-900' : 'bg-slate-50 border-slate-200 text-slate-700') +
       stat('🚚 ডেলিভারি চলমান', bn(run.length), run.length ? 'এখনো ক্লোজ হয়নি · ' + tk(run.reduce(function (a, s) { return a + (Number(s.grandTotal) || 0); }, 0)) + ' আদায় বাকি' : 'সব ক্লোজ', "switchTab('history')", run.length ? 'bg-indigo-50 border-indigo-300 text-indigo-900' : 'bg-slate-50 border-slate-200 text-slate-700') +
       stat('⏸ হোল্ড / অপেক্ষমাণ', bn(hold.length + act.length - run.length), 'হোল্ড ' + bn(hold.length) + ' · সক্রিয় ' + bn(act.length - run.length), "switchTab('history')", (hold.length + act.length - run.length) ? 'bg-sky-50 border-sky-300 text-sky-900' : 'bg-slate-50 border-slate-200 text-slate-700') +
       stat('⚠ কম স্টক', bn(low.length), low.length ? E(low.slice(0, 2).join(', ')) + (low.length > 2 ? '…' : '') : 'সব স্টক ঠিক আছে', "switchTab('inventory')", low.length ? 'bg-rose-50 border-rose-300 text-rose-900' : 'bg-emerald-50 border-emerald-200 text-emerald-800') +
@@ -8898,11 +8927,11 @@ window.somiBold = function (b) {
     },
     history: function () {
       var L = live(), tot = L.reduce(function (a, s) { return a + (Number(s.grandTotal) || 0); }, 0), paid = L.filter(function (s) { return s.paymentStatus === 'Paid'; }).reduce(function (a, s) { return a + (Number(s.grandTotal) || 0); }, 0);
-      L = L.filter(somiSrc); tot = L.reduce(function (a, s) { return a + (Number(s.grandTotal) || 0); }, 0); paid = L.filter(function (s) { return s.paymentStatus === 'Paid'; }).reduce(function (a, s) { return a + (Number(s.grandTotal) || 0); }, 0); return [window.somiMode === 'onl' ? '🌐 অনলাইন থেকে আসা অর্ডার' : '🏬 দোকানের অর্ডার', 'অর্ডার = আদায় + বাকি', chip('মোট অর্ডার', tk(tot)) + op('=') + chip('আদায়', tk(paid), 'c4') + op('+') + chip('বাকি', tk(tot - paid), 'c5')];
+      L = L.filter(somiSrc); tot = L.reduce(function (a, s) { return a + (Number(s.grandTotal) || 0); }, 0); paid = L.filter(function (s) { return s.paymentStatus === 'Paid'; }).reduce(function (a, s) { return a + (Number(s.grandTotal) || 0); }, 0); return [window.somiMode === 'shop' ? '🏬 দোকানের অর্ডার' : window.somiMode === 'all' ? '🧾 সব অর্ডার (দোকান + অনলাইন)' : '🌐 অনলাইন থেকে আসা অর্ডার', 'অর্ডার = আদায় + বাকি', chip('মোট অর্ডার', tk(tot)) + op('=') + chip('আদায়', tk(paid), 'c4') + op('+') + chip('বাকি', tk(tot - paid), 'c5')];
     },
     online: function () {
-      var n = parseInt(en((document.getElementById('onl-badge') || {}).textContent), 10) || 0;
-      return ['🛒 অনলাইন শপের অর্ডার', 'অনলাইন অর্ডার → কনফার্ম → ইনভয়েস', chip('নতুন অর্ডার', bn(n) + 'টি', n ? 'c5' : 'c4')];
+      var it = (appState.shop && appState.shop.items) || {}, n = Object.keys(it).filter(function (k) { return it[k].on; }).length;
+      return ['🛍️ অনলাইন শপ সেটআপ', 'ক্যাটালগ, রিভিউ, ওয়ালেট, লিংক ও ক্লিক', chip('অনলাইনে পণ্য', bn(n) + 'টি', 'c4')];
     }
   };
   function render() {
@@ -9978,7 +10007,7 @@ window.somiShrinkVideo = async function (file) {
     const html = '<b class="text-sm">🚚 কুরিয়ার / ডেলিভারি ম্যানের কাছে পাওনা: ৳' + Math.round(total) + ' (' + list.length + 'টি)</b>' +
       Object.entries(by).map(([k, l]) => '<div class="mt-3 font-bold text-indigo-700">' + esc(k) + ' — ৳' + Math.round(l.reduce((a, s) => a + (Number(s.grandTotal) || 0), 0)) + '</div>' +
         l.map(s => '<div class="flex items-center justify-between gap-2 border-t py-1"><span>' + esc(s.invoiceId) + ' · ' + esc(s.customer) + ' · ' + esc(s.iso) + '</span><span class="whitespace-nowrap"><b>৳' + Math.round(s.grandTotal || 0) + '</b> ' +
-          (s.onlineId ? '<span class="text-slate-500">Online Order-এ "ডেলিভারড" দিন</span>' : '<button type="button" data-got="' + esc(s.invoiceId) + '" class="px-2 py-1 rounded bg-emerald-600 text-white font-bold">টাকা পেয়েছি</button>') + '</span></div>').join('')).join('') +
+          (s.onlineId ? '<span class="text-slate-500">অর্ডার স্ট্যাটাসে "টাকা পেয়েছি" দিন</span>' : '<button type="button" data-got="' + esc(s.invoiceId) + '" class="px-2 py-1 rounded bg-emerald-600 text-white font-bold">টাকা পেয়েছি</button>') + '</span></div>').join('')).join('') +
       (list.length ? '' : '<p class="mt-2">কোনো পাওনা নেই।</p>');
     if (html !== last) { card.innerHTML = html; last = html; }
   }
@@ -10024,15 +10053,15 @@ window.somiShrinkVideo = async function (file) {
     {main: 'history', other: 'online', name: 'অর্ডার', items: [['history', '🏬 দোকানের অর্ডার'], ['online', '🌐 অনলাইন অর্ডার']]},
     {main: 'daily', other: 'analysis', name: 'রিপোর্ট', items: [['daily', '📅 দিন/মাস/বছরের হিসাব'], ['analysis', '📈 খরচ ও বিক্রয় বিশ্লেষণ']]}];
   /* অর্ডার: দোকান (শুধু মেমো) | অনলাইন (স্ট্যাটাস সহ) | সব মেমো */
-  const SUBS = {shop: [['inv', '🧾 বিক্রির মেমো ও রিপোর্ট'], ['cust', '👥 কাস্টমার খাতা']],
-    onl: [['stg', '📋 অর্ডার স্ট্যাটাস'], ['online', '📥 নতুন অর্ডার, ক্যাটালগ ও রিভিউ'], ['inv', '🧾 বিক্রির মেমো ও রিপোর্ট'], ['cust', '👥 কাস্টমার খাতা'], ['cod', '🚚 কুরিয়ার পাওনা']], all: []};
+  const SUBS = {web: [], shop: [['inv', '🧾 বিক্রির মেমো ও রিপোর্ট'], ['cust', '👥 কাস্টমার খাতা']],
+    onl: [['stg', '📋 অর্ডার স্ট্যাটাস'], ['inv', '🧾 বিক্রির মেমো ও রিপোর্ট'], ['cust', '👥 কাস্টমার খাতা'], ['cod', '🚚 কুরিয়ার পাওনা']], all: [['inv', '🧾 সব বিক্রির মেমো ও রিপোর্ট'], ['cust', '👥 সব কাস্টমার খাতা']]};
   const sub = {shop: 'inv', onl: 'stg', all: 'inv'};
-  const mode = () => shown('online') ? 'onl' : (window.somiMode = window.somiMode || 'onl');
+  const mode = () => shown('online') ? 'web' : (window.somiMode = window.somiMode || 'onl');
   const btn = (attr, label, on) => '<button type="button" ' + attr + ' class="px-4 py-2 rounded-xl text-xs font-bold ' + (on ? 'bg-indigo-600 text-white' : 'bg-white border border-slate-300 text-slate-700') + '">' + label + '</button>';
   const row = h => h ? '<div class="w-full flex gap-2 flex-wrap">' + h + '</div>' : '';
   function orderBar() {
-    const m = mode(), cur = shown('online') ? 'online' : sub[m];
-    let h = btn('data-m="shop"', '🏬 দোকানের অর্ডার', m === 'shop') + btn('data-m="onl"', '🌐 অনলাইন অর্ডার', m === 'onl') + btn('data-m="all"', '🧾 সব মেমো ও রিপোর্ট', m === 'all') +
+    const m = mode(), cur = sub[m];
+    let h = btn('data-m="shop"', '🏬 দোকানের অর্ডার', m === 'shop') + btn('data-m="onl"', '🌐 অনলাইন অর্ডার', m === 'onl') + btn('data-m="all"', '🧾 সব মেমো ও রিপোর্ট', m === 'all') + btn('data-m="web"', '🛍️ অনলাইন শপ সেটআপ', m === 'web') +
       row(SUBS[m].map(([k, l]) => btn('data-sub="' + k + '"', l, cur === k)).join(''));
     if (m === 'onl' && cur === 'stg') h += row([['', 'সব'], ['pickup', '🏬 দোকান থেকে নেবে'], ['courier', '🚚 কুরিয়ারে যাবে']].map(([k, l]) => {
       const c = appState.sales.filter(s => (s.orderStatus || 'Active') === 'Active' && somiOnl(s) && (!k || (k === 'pickup') === (s.location === 'shop_pickup'))).length;
@@ -10052,10 +10081,10 @@ window.somiShrinkVideo = async function (file) {
     const b = e.target.closest('#grp-bar [data-m], #grp-bar [data-sub], #grp-bar [data-d]'); if (!b) return;
     const d = b.dataset;
     if (d.d !== undefined) { window.somiDlv = d.d; if (window.stgFil) stgFil('all'); }
+    else if (d.m === 'web') switchTab('online');
     else {
-      if (d.m) window.somiMode = d.m; else if (d.sub !== 'online') sub[mode()] = d.sub;
-      if (d.sub === 'online') { window.somiMode = 'onl'; switchTab('online'); }
-      else { if (shown('online')) window.somiMode = d.m || 'onl'; switchTab('history'); sbGo('history', sub[window.somiMode]); if (window.renderSalesHistory) renderSalesHistory(); if (window.stgFil) stgFil('all'); }
+      if (d.m) window.somiMode = d.m; else sub[mode()] = d.sub;
+      switchTab('history'); sbGo('history', sub[window.somiMode]); if (window.renderSalesHistory) renderSalesHistory(); if (window.stgFil) stgFil('all');
     }
     merge();
   });
@@ -10277,13 +10306,14 @@ window.openReturnModal = function (invoiceId) {
     const ids = window.somiNewOrders ? window.somiNewOrders() : [];
     const tab = document.getElementById('tab-online');
     /* অনলাইন অর্ডার পাতা ৩ সেকেন্ড খোলা থাকলে পড়া ধরা হয় */
-    if (tab && !tab.classList.contains('hidden') && !tab.classList.contains('clk') && !document.hidden) {
+    const box = document.getElementById('onl-new');
+    if (box && box.offsetParent && !document.hidden) {
       since = since || Date.now();
       if (Date.now() - since > 3000 && ids.some(i => !seen.includes(i))) { seen = [...new Set(seen.concat(ids))].slice(-400); try { localStorage.setItem(KEY, JSON.stringify(seen)); } catch (e) {} }
     } else since = 0;
     const unread = ids.filter(i => !seen.includes(i)).length, req = window.somiReqs.length;
     mark(document.querySelector('.nav-btn[data-tab="history"]'), unread);
-    document.querySelectorAll('#grp-bar [data-sub="online"], #grp-bar [data-m="onl"]').forEach(e => mark(e, unread));
+    document.querySelectorAll('#grp-bar [data-sub="stg"], #grp-bar [data-m="onl"]').forEach(e => mark(e, unread));
     mark(document.querySelector('.nav-btn[data-tab="inventory"]'), req);
     mark(document.querySelector('[onclick^="sbGo(\'inventory\',\'retn\'"]'), req);
   }

@@ -2334,7 +2334,7 @@ function myOrdBar() {
     if (!sn.exists) { box.innerHTML = ''; return; }
     var o = sn.data(), L = {new: '⏳ অপেক্ষমাণ (Pending) — এডিট/বাতিল করা যাবে', confirmed: '✅ কনফার্ম হয়েছে', shipped: '🚚 ডেলিভারির পথে', delivered: '📦 ডেলিভারি হয়েছে', cancelled: '❌ বাতিল হয়েছে'};
     if (o.status === 'delivered' || o.status === 'cancelled') { m.fin = 1; ls.set('somi_my', my); }
-    box.innerHTML = '<div class="ban in" style="cursor:pointer;margin:8px 12px" data-act="tr" data-id="' + esc(m.id) + '"><b>আপনার সর্বশেষ অর্ডার ' + fmtCode(m.id) + '</b><br>' + (L[o.status] || esc(o.status)) + ' — দেখতে ক্লিক করুন</div>';
+    box.innerHTML = '<div class="ban in" style="cursor:pointer;margin:8px 12px" data-act="tr" data-id="' + esc(m.id) + '"><b>আপনার সর্বশেষ অর্ডার ' + fmtCode(m.id) + '</b><br>' + (o.loc === 'shop_pickup' && o.status === 'shipped' ? '🏬 পিকআপের জন্য প্রস্তুত' : L[o.status] || esc(o.status)) + ' — দেখতে ক্লিক করুন</div>';
   }).catch(function () {});
 }
 function showTrackEntry() {
