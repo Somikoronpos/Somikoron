@@ -3347,54 +3347,6 @@ if(window.FB_MODE)return;const sid=sessionStorage.getItem('somi_uid'),u=appState
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script id="somi-split">
-/* ডেটা দুই ভাগ: স্টাফ যা পায় (কেনা দাম ছাড়া) আর শুধু অ্যাডমিনের অংশ */
-window.somiSplit = (function () {
-  const PUB = 'inventory savedItemNames customSizes customThanas inseams savedBrands hiddenNames itemPhotos itemCodes codeSeq deliveryMen deliverySettings couriers comboRules offers coupons custOffers banners shop closedDays weeklyOff holidays shopInfo labelSender letterExtra nextInvoiceNumber idSeq fileVer fileSavedAt fileSavedBy returnLog retHold entryLog lowStock vipRule firstOrder birthdays summaryPhone dmInfo'.split(' ');
-  const SECRET = ['buyPrice', 'landedCost', 'totalCost', 'netProfit'];
-  const strip = v => Array.isArray(v) ? v.map(strip) : v && typeof v === 'object' ? Object.keys(v).reduce((o, k) => { if (!SECRET.includes(k)) o[k] = strip(v[k]); return o; }, {}) : typeof v === 'string' && SECRET.some(k => v.includes('"' + k + '"')) ? '' : v;
-  const blank = v => Array.isArray(v) ? [] : v && typeof v === 'object' ? Object.keys(v).reduce((o, k) => { o[k] = blank(v[k]); return o; }, {}) : typeof v === 'number' ? 0 : typeof v === 'string' ? '' : v;
-  const hash = t => { let h = 5381; for (let i = 0; i < t.length; i++) h = (h * 33 ^ t.charCodeAt(i)) >>> 0; return h + ':' + t.length; };
-  const stub = l => (l || []).map(x => ({id: x.id, name: x.name, userId: x.userId, locked: x.locked, active: x.active}));
-  /* state (বিক্রি ও ইউজার বাদে) → {pub, priv}; পুরোনো কেনা দাম কখনো হারায় না */
-  function splitMeta(st, oldCost) {
-    const pub = {}, priv = {}, cost = Object.assign({}, oldCost);
-    Object.keys(st).forEach(k => { if (k === 'sales' || k === 'users' || k === 'brandLogo') return; if (PUB.includes(k)) pub[k] = strip(st[k]); else priv[k] = st[k]; });
-    (st.inventory || []).forEach(i => { if (i.buyPrice != null || i.landedCost != null) cost[i.id] = {buyPrice: i.buyPrice, landedCost: i.landedCost}; });
-    pub.partners = stub(st.partners); pub.staff = stub(st.staff);
-    priv.__cost = cost;
-    return {pub, priv};
-  }
-  function joinMeta(pub, priv, admin, local) {
-    const d = Object.assign({}, pub);
-    if (admin) {
-      const p = Object.assign({}, priv); const cost = p.__cost || {}; delete p.__cost;
-      delete d.partners; delete d.staff; Object.assign(d, p);
-      d.inventory = (d.inventory || []).map(i => Object.assign({}, i, cost[i.id]));
-    } else Object.keys(local || {}).forEach(k => { if (!(k in d) && k !== 'sales' && k !== 'users' && k !== 'brandLogo') d[k] = blank(local[k]); });
-    return d;
-  }
-  function splitSale(s) {
-    const pub = JSON.stringify(strip(s)), l = {};
-    (s.items || []).forEach(i => { if (i.landedCost != null) l[i.id] = i.landedCost; });
-    return {pub, cost: JSON.stringify({t: s.totalCost, p: s.netProfit, l, h: hash(pub)})};
-  }
-  /* অ্যাডমিনের জন্য কেনা দাম ফিরিয়ে বসানো; স্টাফ বিক্রি বা বদল করলে খরচ ও লাভ নতুন করে হিসাব */
-  function joinSale(pubJson, costJson, inv, cp) {
-    const s = JSON.parse(pubJson), c = costJson ? JSON.parse(costJson) : null;
-    (s.items || []).forEach(i => {
-      const x = c && c.l[i.id] != null ? c.l[i.id] : (inv || {})[i.id] && inv[i.id].landedCost;
-      if (x != null) i.landedCost = x;
-    });
-    if (c && c.h === hash(pubJson)) { s.totalCost = c.t; s.netProfit = c.p; return s; }
-    if (!c && JSON.parse(pubJson).totalCost != null) return s; /* পুরোনো বিক্রি যেমন আছে তেমন */
-    s.totalCost = (s.items || []).reduce((a, i) => a + Math.max(0, (i.qty || 0) - (i.returnedQty || 0)) * (Number(i.landedCost) || 0), 0);
-    s.netProfit = s.orderStatus === 'Cancelled' ? 0 : (Number(s.grandTotal) || 0) - (Number(s.deliveryCharge) || 0) - s.totalCost + (cp ? cp(s) : 0);
-    return s;
-  }
-  return {splitMeta, joinMeta, splitSale, joinSale, hash};
-})();
-</script>
 <script>
 /* ===== Somikoron: Firebase cloud sync (Auth + Firestore + presence/chat) ===== */
 (function(){
@@ -3430,66 +3382,29 @@ const rerender=()=>{['renderDashboard','renderInventoryTable','renderPOSSelector
 /* ---- sync ---- */
 const _save=window.saveState;
 window.saveState=function(){_save();if(!applying){clearTimeout(timer);timer=setTimeout(push,400)}};
-const X=window.somiSplit,isAdm=()=>!!me&&me.role==='admin';
-let M=null,P={},S=null,C={},pRaw='',seen='',costMap={},baseT=null,busy=false,again=false,unsaved=false;
-let salesSeen='';
-const live={m:false,s:false,p:false,c:false},fresh=()=>live.m&&live.s&&(!isAdm()||(live.p&&live.c));
-function badge(t,bad){if(bad){try{localStorage.setItem('somi_syncerr',new Date().toLocaleString('en-GB')+' '+t)}catch(e){}}let e=document.getElementById('sync-badge');if(!e){e=document.createElement('div');e.id='sync-badge';e.className='no-print';e.style.cssText='position:fixed;left:8px;bottom:8px;z-index:200;max-width:90vw;padding:5px 11px;border-radius:999px;font-size:11px;font-weight:700;color:#fff;box-shadow:0 3px 10px rgba(0,0,0,.25)';document.body.appendChild(e)}e.textContent=t;e.style.background=bad?'#be123c':'#0f766e';e.style.display='';clearTimeout(e._h);if(t.startsWith('☁'))e._h=setTimeout(()=>{e.style.display='none'},2500)}
-const okBadge=()=>{if(!unsaved&&!busy)badge(fresh()?'☁ সেভ আছে':'⏳ নতুন ডেটা আনা হচ্ছে...',!fresh())};
 async function push(){
-if(!ready.m||!ready.s||!me)return;
-if(!fresh()){unsaved=true;badge('⚠ সার্ভারের ডেটা আসেনি, সেভ হয়নি — ইন্টারনেট দেখে রিফ্রেশ দিন',true);return}
-if(busy){again=true;return}
-const sp=X.splitMeta(appState,costMap),m=JSON.stringify(sp.pub),p=JSON.stringify(sp.priv),dirty=[],adm=isAdm(),ops=[];
-if(m!==cacheMeta){cacheMeta=m;M={json:m,v:2};ops.push([['set','meta/main',{json:m,by:me.name,t:Date.now(),v:2}]])}
-if(adm&&p!==pRaw){pRaw=p;P=sp.priv;costMap=sp.priv.__cost;ops.unshift([['set','meta/priv',{json:p,t:Date.now()}]])}
-appState.sales.forEach((s,i)=>{if(!s.ts)s.ts=Date.now()-i*1000;const o=X.splitSale(s),j=adm?o.pub+o.cost:o.pub;if(cache[s.invoiceId]!==j){cache[s.invoiceId]=j;dirty.push(s.invoiceId);const g=[];if(adm)g.push(['set','salesCost/'+s.invoiceId,{json:o.cost}]);g.push(['set','sales/'+s.invoiceId,{json:o.pub,ts:s.ts,v:2}]);ops.push(g)}});
-Object.keys(cache).forEach(id=>{if(!appState.sales.some(s=>s.invoiceId===id)){delete cache[id];dirty.push(id);const g=[['delete','sales/'+id]];if(adm)g.push(['delete','salesCost/'+id]);ops.push(g)}});
-if(!ops.length){okBadge();return}
-if(!ops.some(g=>g.some(o=>o[1]==='meta/main')))ops.unshift([['set','meta/main',{json:m,by:me.name,t:Date.now(),v:2}]]);
-busy=true;unsaved=true;seen=m+'|'+pRaw;badge('⏳ সেভ হচ্ছে...',false);
-const now=Date.now();ops.forEach(g=>g.forEach(o=>{if(o[1]==='meta/main')o[2].t=now}));
-try{let k=0;
-await db.runTransaction(async tx=>{const sn=await tx.get(db.doc('meta/main'));if(sn.exists&&baseT!==null&&sn.data().t!==baseT)throw Error('STALE');k=0;const first=ops.slice(0,150);first.forEach(g=>g.forEach(([f,path,data])=>tx[f](db.doc(path),data)));k=first.length});
-baseT=now;
-for(;k<ops.length;k+=60){const b=db.batch();ops.slice(k,k+60).forEach(g=>g.forEach(([f,path,data])=>b[f](db.doc(path),data)));await b.commit()}
-unsaved=false;busy=false;seen=m+'|'+pRaw;okBadge();if(again){again=false;push()}
-}catch(e){busy=false;again=false;cacheMeta='';pRaw='';dirty.forEach(k=>cache[k]='');
-if(e.message==='STALE'){badge('⚠ সেভ হয়নি',true);alert('অন্য ডিভাইসে নতুন ডেটা সেভ হয়েছে। এই শেষ বদলটা সেভ হয়নি।\nপেজ রিলোড হবে, তারপর কাজটা আবার করুন।');location.reload();return}
-badge('⚠ সেভ হয়নি: '+(e.code||e.message),true);showToast('ক্লাউডে সেভ হয়নি: '+e.message,'error')}
-}
-function applyMeta(){
-if(!M)return;const legacy=M.v!==2,key=M.json+'|'+pRaw;if(key===seen)return;seen=key;
-const pub=JSON.parse(M.json),d=legacy?Object.assign({},P,pub):X.joinMeta(pub,P,isAdm(),appState);delete d.__cost;
-costMap=Object.assign({},P.__cost);if(legacy)(pub.inventory||[]).forEach(i=>{costMap[i.id]={buyPrice:i.buyPrice,landedCost:i.landedCost}});
-cacheMeta=legacy?'':M.json;
-const keep={sales:1,users:1,brandLogo:1};applying=true;Object.keys(appState).forEach(k=>{if(!keep[k])delete appState[k]});Object.assign(appState,d);saveState();applying=false;if(started)rerender();
-if(legacy&&isAdm()){db.doc('meta/backupv1').get().then(x=>{if(!x.exists)return db.doc('meta/backupv1').set({json:M.json,t:Date.now()})}).then(()=>{const run=()=>{if(!ready.m||!ready.s){setTimeout(run,1000);return}cacheMeta='';pRaw='';push()};setTimeout(run,1500)}).catch(e=>showToast('ব্যাকআপ হয়নি, ডেটা ভাগ করা হয়নি: '+e.message,'error'))}
-}
-function applySales(){
-if(!S)return;const l=[];cache={};
-S.forEach(d=>{const x=d.data(),c=C[d.id];l.push(isAdm()?X.joinSale(x.json,c,costMap,window.somiCP):JSON.parse(x.json));cache[d.id]=x.v===2?(isAdm()?x.json+(c||''):x.json):''});
-if(!ready.s&&!l.length&&appState.sales.length)missing=true;
-else{l.sort((a,b)=>(b.ts||0)-(a.ts||0));applying=true;appState.sales=l;saveState();applying=false;if(started)rerender()}
-ready.s=true;go();
+  if(!ready.m||!ready.s||!me)return;
+  const b=db.batch(),m=JSON.stringify(KEEP(appState)),dirty=[];
+  if(m!==cacheMeta){cacheMeta=m;b.set(db.doc('meta/main'),{json:m,by:me.name,t:Date.now(),v:2})}
+  appState.sales.forEach((s,i)=>{if(!s.ts)s.ts=Date.now()-i*1000;const j=JSON.stringify(s);if(cache[s.invoiceId]!==j){cache[s.invoiceId]=j;dirty.push(s.invoiceId);b.set(db.doc('sales/'+s.invoiceId),{json:j,ts:s.ts,v:2})}});
+  Object.keys(cache).forEach(id=>{if(!appState.sales.some(s=>s.invoiceId===id)){delete cache[id];dirty.push(id);b.delete(db.doc('sales/'+id))}});
+  try{await b.commit()}catch(e){cacheMeta='';dirty.forEach(k=>cache[k]='');showToast('ক্লাউডে সেভ হয়নি: '+e.message,'error')}
 }
 function listen(){
-const main=()=>{
-unsub.push(db.doc('meta/main').onSnapshot({includeMetadataChanges:true},sn=>{
-if(sn.metadata.hasPendingWrites)return;
-if(!sn.metadata.fromCache)live.m=true;
-if(sn.exists){M=sn.data();applyMeta();if(!sn.metadata.fromCache)baseT=M.t===undefined?null:M.t}else if(!ready.m){missing=true;cacheMeta=''}okBadge();
-ready.m=true;if(!unsub.salesOn){unsub.salesOn=true;
-unsub.push(db.collection('sales').onSnapshot({includeMetadataChanges:true},q=>{if(q.metadata.hasPendingWrites)return;S=q.docs;if(!q.metadata.fromCache)live.s=true;const k=S.map(d=>d.data().json).join('')+Object.values(C).join('');if(k!==salesSeen){salesSeen=k;applySales()}okBadge()},e=>showToast('বিক্রির ডেটা পড়া যায়নি: '+e.message,'error')))}
-go();
-},e=>showToast('ডেটা পড়া যায়নি: '+e.message,'error')))};
-if(!isAdm()){main()}else{
-let n=0;const step=()=>{if(++n===2)main()};let f1=true,f2=true;
-const err=e=>showToast('অ্যাডমিনের ডেটা পড়া যায়নি — নতুন Rules Publish করুন: '+e.message,'error');
-unsub.push(db.doc('meta/priv').onSnapshot({includeMetadataChanges:true},sn=>{if(sn.metadata.hasPendingWrites)return;if(!sn.metadata.fromCache)live.p=true;pRaw=sn.exists?sn.data().json:'';P=pRaw?JSON.parse(pRaw):{};applyMeta();if(f1){f1=false;step()}},err));
-unsub.push(db.collection('salesCost').onSnapshot({includeMetadataChanges:true},q=>{if(q.metadata.hasPendingWrites)return;if(!q.metadata.fromCache)live.c=true;C={};q.forEach(d=>{C[d.id]=d.data().json});applySales();if(f2){f2=false;step()}},err));
-}
-unsub.push(db.collection('users').onSnapshot(sn=>{
+  unsub.push(db.doc('meta/main').onSnapshot(sn=>{
+    if(sn.metadata.hasPendingWrites)return;
+    if(sn.exists){const j=sn.data().json;if(j!==cacheMeta){cacheMeta=j;const d=JSON.parse(j),keep={sales:1,users:1,brandLogo:1};applying=true;Object.keys(appState).forEach(k=>{if(!keep[k])delete appState[k]});Object.assign(appState,d);saveState();applying=false;if(started)rerender()}}
+    else if(!ready.m){missing=true;cacheMeta=''}
+    ready.m=true;go();
+  },e=>showToast('ডেটা পড়া যায়নি: '+e.message,'error')));
+  unsub.push(db.collection('sales').onSnapshot(sn=>{
+    if(sn.metadata.hasPendingWrites)return;
+    const l=[];cache={};sn.forEach(d=>{l.push(JSON.parse(d.data().json));cache[d.id]=d.data().json});
+    if(!ready.s&&!l.length&&appState.sales.length)missing=true;
+    else{l.sort((a,b)=>(b.ts||0)-(a.ts||0));applying=true;appState.sales=l;saveState();applying=false;if(started)rerender()}
+    ready.s=true;go();
+  },e=>showToast('বিক্রির ডেটা পড়া যায়নি: '+e.message,'error')));
+  unsub.push(db.collection('users').onSnapshot(sn=>{
     appState.users=sn.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.ct||0)-(b.ct||0)||((a.role==='admin'?0:1)-(b.role==='admin'?0:1))||String(a.name).localeCompare(String(b.name)));
     const m=appState.users.find(u=>u.id===me.id);
     if(!m){out();return}
@@ -10266,7 +10181,7 @@ window.openReturnModal = function (invoiceId) {
 /* সিঙ্ক পরীক্ষা: এই ডিভাইস আর সার্ভারের তথ্য পাশাপাশি; টাকা বা স্টক বদলায় না */
 (function () {
   async function run() {
-    const L = ['ফাইল: D1', 'ঠিকানা: ' + location.host + location.pathname];
+    const L = ['ফাইল: D2', 'ঠিকানা: ' + location.host + location.pathname];
     const box = document.createElement('div'); box.className = 'fixed inset-0 z-[220] bg-slate-900/70 flex items-center justify-center p-3 no-print';
     box.innerHTML = '<div class="bg-white rounded-2xl w-full max-w-md p-4 text-xs"><pre style="white-space:pre-wrap;word-break:break-all">পরীক্ষা চলছে...</pre><button type="button" class="mt-3 px-3 py-2 rounded-lg bg-slate-100 font-bold">বন্ধ</button></div>';
     box.querySelector('button').onclick = () => box.remove(); document.body.appendChild(box);
@@ -10279,8 +10194,8 @@ window.openReturnModal = function (invoiceId) {
       add('লগইন: ' + (u ? u.email : 'নেই'));
       try { const d = await wait(db.doc('users/' + u.uid).get({source: 'server'})); add('রোল: ' + (d.exists ? d.data().role : 'ইউজার ডকুমেন্ট নেই')); } catch (e) { add('রোল পড়া যায়নি: ' + why(e)); }
       try { const d = (await wait(db.doc('meta/main').get({source: 'server'}))).data() || {}; add('সার্ভারে শেষ সেভ: ' + (d.t ? new Date(d.t).toLocaleString('en-GB') : '?') + ' · ' + (d.by || '?') + ' · v' + (d.v || 1)); } catch (e) { add('মূল ডেটা পড়া যায়নি: ' + why(e)); }
-      for (const p of ['meta/priv', 'salesCost']) { try { await wait(p === 'salesCost' ? db.collection(p).limit(1).get({source: 'server'}) : db.doc(p).get({source: 'server'})); add(p + ' পড়া: ঠিক'); } catch (e) { add(p + ' পড়া: ' + why(e)); } }
-      try { await wait(db.doc('meta/main').update({ping: Date.now()})); add('সার্ভারে লেখা: ঠিক'); } catch (e) { add('সার্ভারে লেখা: ' + why(e)); }
+      for (const p of []) { try { await wait(p === 'salesCost' ? db.collection(p).limit(1).get({source: 'server'}) : db.doc(p).get({source: 'server'})); add(p + ' পড়া: ঠিক'); } catch (e) { add(p + ' পড়া: ' + why(e)); } }
+      try { await wait(db.doc('meta/main').update({ping: Date.now(), v: 2})); add('সার্ভারে লেখা: ঠিক'); } catch (e) { add('সার্ভারে লেখা: ' + why(e)); }
       for (const s of appState.sales.slice().sort((a, b) => String(a.invoiceId).localeCompare(String(b.invoiceId)))) {
         try { const d = await wait(db.doc('sales/' + s.invoiceId).get({source: 'server'})); const x = d.exists ? JSON.parse(d.data().json) : null; add(s.invoiceId + ': এই ডিভাইস ৳' + s.grandTotal + ' / সার্ভার ' + (x ? '৳' + x.grandTotal : 'নেই')); } catch (e) { add(s.invoiceId + ': ' + why(e)); }
         if (L.length > 22) break;
