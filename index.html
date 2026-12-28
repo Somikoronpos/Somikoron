@@ -6382,6 +6382,7 @@ function lowCount() {
     (appState.inventory || []).filter(i => !i.closed).forEach(i => { if ((Number(i.qty) || 0) <= thr) g.add(itemKeyOf(i) + '|' + i.color); }); return g.size;
 }
 function anBadge() {
+    return; /* লাল সংখ্যা এখন somi-badges থেকে */
     const b = document.querySelector('#an-bar [data-k="sales"]'); if (!b) return;
     let s = b.querySelector('.an-low'); const n = isAdmin() ? lowCount() : 0;
     if (!n) { if (s) s.remove(); return; }
@@ -7253,6 +7254,7 @@ function beep() {
   try { const a = new (window.AudioContext || window.webkitAudioContext)(), o = a.createOscillator(), g = a.createGain(); o.connect(g); g.connect(a.destination); o.frequency.value = 880; g.gain.setValueAtTime(.2, a.currentTime); o.start(); o.stop(a.currentTime + .3); setTimeout(() => a.close(), 500); } catch (e) {}
 }
 window.somiNewOrders = () => ORD.filter(o => o.status === 'new').map(o => o.id);
+window.somiNewList = () => ORD.filter(o => o.status === 'new');
 /* নতুন অনলাইন অর্ডার: অর্ডার স্ট্যাটাস পাতার উপরে কনফার্ম/বাতিল */
 function newBox() {
   const stg = $('stg-card'); if (!stg) return;
@@ -8436,7 +8438,7 @@ window.__takeInvNo=function(){const u=usedNos();let n;if(rsv&&!u.has(rsv))n=rsv;
 setInterval(()=>{if(rsv&&window.FB_MODE&&navigator.onLine)firebase.firestore().doc('invres/'+rsv).set({uid:(firebase.auth().currentUser||{}).uid||'',t:Date.now()}).catch(()=>{})},30000);
 addEventListener('pagehide',()=>{try{if(rsv)firebase.firestore().doc('invres/'+rsv).delete().catch(()=>{})}catch(e){}});
 async function claimSess(uid){const ref=firebase.firestore().doc('sess/'+uid);let sid=localStorage.getItem('somi_sid');
- try{if(!sid){sid=Math.random().toString(36).slice(2)+Date.now().toString(36);localStorage.setItem('somi_sid',sid);await ref.set({sid,t:Date.now()})}
+ try{if(!sid){sid=Math.random().toString(36).slice(2)+Date.now().toString(36);localStorage.setItem('somi_sid',sid);await ref.set({sid,t:Date.now()},{merge:true})}
   sessUnsub=ref.onSnapshot(sn=>{const d=sn.data();if(d&&d.sid&&d.sid!==localStorage.getItem('somi_sid')){try{sessUnsub&&sessUnsub()}catch(e){}sessUnsub=null;localStorage.removeItem('somi_sid');if(typeof somiLogout==='function')somiLogout();if(typeof showLogin==='function')showLogin('অন্য ডিভাইসে আপনার আইডি দিয়ে লগইন হয়েছে, তাই এখান থেকে লগআউট করা হলো।')}})}
  catch(e){localStorage.removeItem('somi_sid')}}
 const _lo=window.somiLogout;if(typeof _lo==='function')window.somiLogout=function(){try{localStorage.removeItem('somi_sid')}catch(e){}return _lo.apply(this,arguments)};
@@ -9710,8 +9712,10 @@ window.somiDescSave = function (b) {
 </script>
 <style>
 .db-off{display:none !important}
-#db-tabs{display:grid;grid-template-columns:1fr 1.6fr 1fr;gap:8px;margin-top:20px}
-#db-tabs button{padding:10px;border-radius:14px;border:1px solid #e2e8f0;background:#fff;color:#1f2a44;font-weight:800;font-size:14px}
+#db-tabs{display:flex;flex-wrap:nowrap;gap:6px;margin-top:12px;overflow-x:auto}
+#db-tabs button{flex:0 0 auto;white-space:nowrap;padding:7px 12px;border-radius:12px;border:1px solid #e2e8f0;background:#fff;color:#1f2a44;font-weight:800;font-size:12px}
+#tab-dashboard>#tab-analysis{margin-top:8px !important}
+#tab-analysis>#tab-cost,#tab-analysis>#an-sales,#tab-analysis>#an-staff{margin-top:8px !important}
 #db-tabs button.on{background:#1f2a44;color:#fff;box-shadow:inset 0 -3px 0 #ea7a1a}
 .db-short tr:nth-child(n+7){display:none}
 .db-btn{display:block;margin:8px 0;padding:7px 14px;border-radius:10px;background:#fff3e4;color:#9a3f08;border:1px solid #f4cf9f;font-weight:800;font-size:12px}
@@ -10099,7 +10103,7 @@ window.somiShrinkVideo = async function (file) {
     }
     merge();
   });
-  function rename(b, text) { const x = [...b.querySelectorAll('span')].pop(); if (x) { if (x.textContent !== text) x.textContent = text; } }
+  function rename(b, text) { const x = [...b.querySelectorAll('span:not(.somi-n)')].pop(); if (x) { if (x.textContent !== text) x.textContent = text; } }
   function merge() {
     const any = document.querySelector('.tab-content'); if (!any) return;
     let bar = $('grp-bar');
@@ -10326,10 +10330,6 @@ window.openReturnModal = function (invoiceId) {
       if (Date.now() - since > 3000 && ids.some(i => !seen.includes(i))) { seen = [...new Set(seen.concat(ids))].slice(-400); try { localStorage.setItem(KEY, JSON.stringify(seen)); } catch (e) {} }
     } else since = 0;
     const unread = ids.filter(i => !seen.includes(i)).length, req = window.somiReqs.length;
-    mark(document.querySelector('.nav-btn[data-tab="history"]'), unread);
-    document.querySelectorAll('#grp-bar [data-sub="stg"], #grp-bar [data-m="onl"]').forEach(e => mark(e, unread));
-    mark(document.querySelector('.nav-btn[data-tab="inventory"]'), req);
-    mark(document.querySelector('[onclick^="sbGo(\'inventory\',\'retn\'"]'), req);
   }
   setInterval(() => { try { tick(); } catch (e) { console.error(e); } }, 800);
 })();
@@ -10343,6 +10343,90 @@ window.openReturnModal = function (invoiceId) {
     const key = l.value + '|' + appState.sales.length;
     if (key !== last) { last = key; p.value = l.value === 'shop_pickup' ? 'Paid' : 'Pending'; p.dispatchEvent(new Event('change', {bubbles: true})); }
   }, 500);
+})();
+</script>
+<script id="somi-badges">
+/* লাল সংখ্যা ধাপে ধাপে: মূল বাটন → সাব-বাটন → শেষ বাটন।
+   না দেখা পর্যন্ত সব ধাপে থাকে; দেখা হলে উপরের ধাপ থেকে যায়, শেষ বাটনে কাজ না হওয়া পর্যন্ত থাকে। */
+(function () {
+  const $ = id => document.getElementById(id), q = s => document.querySelector(s);
+  const admin = () => !!(window.CUR_USER && CUR_USER.role === 'admin');
+  const newOrders = () => (window.somiNewOrders ? window.somiNewOrders() : []);
+  const lowKeys = () => {
+    if (!admin()) return [];
+    const t = isNaN(Number(appState.lowStock)) ? 2 : Number(appState.lowStock), g = new Set();
+    (appState.inventory || []).filter(i => !i.closed && (Number(i.qty) || 0) <= t).forEach(i => g.add((i.brand ? i.name + ' • ' + i.brand : i.name) + '|' + i.color));
+    return [...g];
+  };
+  const CHAINS = [
+    {key: 'low', ids: lowKeys, up: ['#main-nav [data-tab="dashboard"]', '#db-tabs [data-k="analysis"]'], leaf: ['#an-bar [data-k="sales"]'], view: 'an-sales'},
+    {key: 'ord', ids: newOrders, up: ['#main-nav [data-tab="history"]', '#grp-bar [data-m="onl"]'], leaf: ['#grp-bar [data-sub="stg"]'], view: 'onl-new'},
+    {key: 'ret', ids: () => (window.somiReqs || []).map(o => o.id), up: ['#main-nav [data-tab="inventory"]'], leaf: ['[onclick^="sbGo(\'inventory\',\'retn\'"]'], view: 'allret-card'}
+  ];
+  /* "দেখা হয়েছে" ইউজার আইডি ধরে সার্ভারে (sess/ইউজার আইডি) থাকে, তাই যে ফোন বা কম্পিউটারেই লগইন করুন একই থাকে */
+  let uid = null, seen = {}, since = {}, ready = false, off = null, warned = false;
+  const lkey = () => 'somi_seen_u_' + uid;
+  const fail = e => {
+    ready = true;
+    if (!warned) { warned = true; console.error(e); try { showToast('"দেখা হয়েছে" সার্ভারে রাখা যাচ্ছে না — Firestore Rules দেখুন (' + (e.code || e.message) + ')', 'warning'); } catch (x) {} }
+  };
+  const ref = () => (window.FB_MODE && typeof firebase !== 'undefined' && firebase.auth().currentUser) ? firebase.firestore().doc('sess/' + uid) : null;
+  function user() {
+    const id = (window.CUR_USER && CUR_USER.id) || null;
+    if (id === uid) return;
+    if (off) { off(); off = null; }
+    uid = id; since = {}; ready = false; seen = {};
+    if (!uid) return;
+    try { seen = JSON.parse(localStorage.getItem(lkey()) || '{}'); } catch (e) {}
+    try {
+      const r = ref();
+      if (!r) { ready = true; return; }
+      off = r.onSnapshot(sn => {
+        const d = (sn.data() || {}).seen; if (d) seen = Object.assign({}, seen, d);
+        /* সার্ভারের উত্তর আসার আগে কিছু দেখাবে না */
+        if (!sn.metadata.fromCache || d) ready = true;
+      }, fail);
+      setTimeout(() => { if (uid === id) ready = true; }, 8000);
+    } catch (e) { fail(e); }
+  }
+  function save(k, ids) {
+    seen[k] = ids;
+    try { localStorage.setItem(lkey(), JSON.stringify(seen)); } catch (e) {}
+    try { const r = ref(); if (r) r.set({seen: {[k]: ids}}, {merge: true}).catch(fail); } catch (e) { fail(e); }
+  }
+  function mark(sel, n) {
+    document.querySelectorAll(sel).forEach(el => {
+      let m = el.querySelector(':scope > .somi-n');
+      if (!n) { if (m) m.remove(); return; }
+      if (!m) { m = document.createElement('span'); m.className = 'somi-n'; el.appendChild(m); }
+      if (m.textContent !== String(n)) m.textContent = n;
+    });
+  }
+  function tick() {
+    if (typeof appState === 'undefined') return;
+    user();
+    /* লগআউট থাকলে কোনো সংখ্যা থাকবে না */
+    if (!uid) { CHAINS.forEach(c => c.up.concat(c.leaf).forEach(x => mark(x, 0))); return; }
+    if (!ready) return;
+    CHAINS.forEach(c => {
+      const ids = c.ids(); let old = seen[c.key] || [];
+      const v = $(c.view), open = v && v.getClientRects().length && !document.hidden && ids.some(i => !old.includes(i));
+      /* পাতাটা দেড় সেকেন্ড খোলা থাকলে দেখা হয়েছে ধরা হয় */
+      if (open) since[c.key] = since[c.key] || Date.now(); else since[c.key] = 0;
+      if (open && Date.now() - since[c.key] > 1500) {
+        old = ids.slice(); since[c.key] = 0;
+        save(c.key, old);
+      }
+      const unread = ids.filter(i => !old.includes(i)).length;
+      c.up.forEach(s => mark(s, unread));
+      c.leaf.forEach(s => mark(s, ids.length));
+    });
+    /* নতুন অনলাইন অর্ডার দোকান থেকে নেবে, নাকি কুরিয়ারে */
+    const list = window.somiNewList ? window.somiNewList() : [];
+    mark('#grp-bar [data-d="pickup"]', list.filter(o => o.loc === 'shop_pickup').length);
+    mark('#grp-bar [data-d="courier"]', list.filter(o => o.loc !== 'shop_pickup').length);
+  }
+  setInterval(() => { try { tick(); } catch (e) { console.error(e); } }, 400);
 })();
 </script>
 </body>
