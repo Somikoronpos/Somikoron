@@ -5359,15 +5359,17 @@ window.somiToggleTheme = function () { let d = document.body.classList.contains(
 /* ---------- লো-স্টক অ্যালার্ট ---------- */
 function renderLow() {
     const tab = $('an-sales'); if (!tab) return;
-    const thr = Number(appState.lowStock); const T = isNaN(thr) ? 2 : thr;
+    const thr = Number(appState.lowStock); const T = appState.lowOff ? -1 : isNaN(thr) ? 2 : thr;
     const groups = {}; (appState.inventory || []).filter(i => !i.closed).forEach(i => { const q = Number(i.qty) || 0; if (q <= T) { const k = itemKeyOf(i) + '|' + i.color; (groups[k] = groups[k] || { name: itemKeyOf(i), color: i.color, sz: [] }).sz.push({ s: szDisp(i.size) + (i.measure ? '×' + i.measure : ''), q }); } });
     const list = Object.values(groups); window.__lowCount = list.length;
     let c = $('low-card'); if (!c) { c = document.createElement('div'); c.id = 'low-card'; tab.prepend(c); }
     if (tab.firstElementChild !== c) tab.prepend(c);
     c.className = 'rounded-2xl border shadow-sm p-4 ' + (list.length ? 'bg-rose-50 border-rose-300' : 'bg-emerald-50 border-emerald-200');
-    c.innerHTML = `<div class="flex flex-wrap items-center gap-2 mb-1"><b class="text-sm ${list.length ? 'text-rose-700' : 'text-emerald-700'}">${list.length ? '⚠ লো-স্টক অ্যালার্ট — এই ' + toBn(list.length) + 'টি প্রোডাক্ট এখনই আনুন' : '✔ সব প্রোডাক্টের স্টক ঠিক আছে'}</b>${list.length ? '<button onclick="reoOpen()" class="bg-rose-600 text-white px-3 py-1 rounded-lg text-xs font-bold">📋 রিঅর্ডার লিস্ট</button>' : ''}<span class="ml-auto text-[11px] text-slate-600">অ্যালার্ট: <input type="number" min="0" value="${T}" onchange="lowSet(this.value)" class="w-12 ${IN}"> পিস বা তার কম হলে</span></div>` +
+    if (appState.lowOff) { c.className = 'rounded-2xl border border-slate-200 bg-white p-3 flex flex-wrap items-center justify-between gap-2'; c.innerHTML = '<span class="text-xs font-bold text-slate-500">🔕 লো-স্টক অ্যালার্ট বন্ধ আছে</span><button type="button" onclick="lowToggle()" class="bg-indigo-600 text-white px-3 py-1 rounded-lg text-xs font-bold">🔔 চালু করুন</button>'; return; }
+c.innerHTML = `<div class="flex flex-wrap items-center gap-2 mb-1"><button type="button" onclick="lowToggle()" class="bg-white border border-slate-300 text-slate-700 px-3 py-1 rounded-lg text-xs font-bold">🔕 বন্ধ রাখুন</button><b class="text-sm ${list.length ? 'text-rose-700' : 'text-emerald-700'}">${list.length ? '⚠ লো-স্টক অ্যালার্ট — এই ' + toBn(list.length) + 'টি প্রোডাক্ট এখনই আনুন' : '✔ সব প্রোডাক্টের স্টক ঠিক আছে'}</b>${list.length ? '<button onclick="reoOpen()" class="bg-rose-600 text-white px-3 py-1 rounded-lg text-xs font-bold">📋 রিঅর্ডার লিস্ট</button>' : ''}<span class="ml-auto text-[11px] text-slate-600">অ্যালার্ট: <input type="number" min="0" value="${T}" onchange="lowSet(this.value)" class="w-12 ${IN}"> পিস বা তার কম হলে</span></div>` +
         (list.length ? `<div class="grid md:grid-cols-2 gap-2 mt-2">${list.slice(0, 40).map(g => `<div class="bg-white border border-rose-200 rounded-xl p-2 text-xs"><b>${esc(g.name)}</b> <span class="text-slate-500">· ${esc(g.color)}</span><div class="mt-1 flex flex-wrap gap-1">${g.sz.map(z => `<span class="px-2 py-0.5 rounded-full font-bold ${z.q <= 0 ? 'bg-rose-600 text-white' : 'bg-amber-100 text-amber-800'}">${esc(z.s)}: ${z.q <= 0 ? 'শেষ' : toBn(z.q) + ' পিস'}</span>`).join('')}</div></div>`).join('')}</div>${list.length > 40 ? '<p class="text-[11px] text-slate-500 mt-1">আরও ' + toBn(list.length - 40) + 'টি আছে</p>' : ''}` : '');
 }
+window.lowToggle = () => { appState.lowOff = !appState.lowOff; saveState(); const p = $('low-notify'); if (p) p.remove(); renderLow(); };
 window.lowSet = v => { appState.lowStock = Math.max(0, parseInt(v) || 0); saveState(); renderLow(); };
 
 /* ---------- কাস্টমার খাতা ---------- */
@@ -5484,7 +5486,7 @@ switchTab = function (n) { const r = _sw3.apply(this, arguments); try { if (n ==
 document.addEventListener('DOMContentLoaded', () => {
     applyTheme();
     const b = document.createElement('button'); b.id = 'theme-fab'; b.title = 'ডার্ক / লাইট থিম'; b.onclick = somiToggleTheme;
-    b.className = 'fixed bottom-3 left-1.5 z-40 w-10 h-10 rounded-full shadow-lg text-base bg-slate-800 text-white flex items-center justify-center opacity-90 hover:opacity-100'; document.body.appendChild(b); applyTheme();
+    b.className = 'fixed bottom-3 left-1.5 z-40 w-10 h-10 rounded-full shadow-lg text-base bg-slate-800 text-white flex items-center justify-center opacity-90 hover:opacity-100'; b.style.cssText = 'width:30px;height:30px;min-width:0;min-height:0;padding:0;font-size:17px;line-height:1'; document.body.appendChild(b); applyTheme();
     setTimeout(() => { try { renderLow(); } catch (e) {} }, 800);
 });
 })();
@@ -5832,7 +5834,7 @@ window.sumSend = function () {
     const D = cdData(d), exp = D.L.filter(l => l.t.startsWith('শোরুম খরচ')).reduce((a, l) => a + l.a, 0), cl = (appState.closedDays || {})[d];
     const P = {}; S.forEach(s => (s.items || []).forEach(i => { const k = itemKeyOf(i); P[k] = (P[k] || 0) + Math.max(0, i.qty - (i.returnedQty || 0)); }));
     const top = Object.entries(P).sort((a, b) => b[1] - a[1])[0];
-    const low = (appState.inventory || []).filter(i => !i.closed && (Number(i.qty) || 0) <= (isNaN(Number(appState.lowStock)) ? 2 : Number(appState.lowStock))).length;
+    const low = (appState.inventory || []).filter(i => !i.closed && (Number(i.qty) || 0) <= (appState.lowOff ? -1 : isNaN(Number(appState.lowStock)) ? 2 : Number(appState.lowStock))).length;
     const msg = `📊 সমীকরণ — দিনের সারাংশ (${d})\n\nইনভয়েস: ${n}টি · পিস: ${pcs}\nমোট বিক্রি: ${M(tot)}\nপেইড: ${M(paid)} · বাকি/COD: ${M(pend)}\nনিট লাভ: ${M(profit)}\nরিটার্ন: ${ret} পিস\nশোরুম খরচ: ${M(exp)}${top ? '\nসেরা প্রোডাক্ট: ' + top[0] + ' (' + top[1] + ' পিস)' : ''}${low ? '\n⚠ লো-স্টক: ' + low + 'টি আইটেম' : ''}${cl ? '\n💰 ক্যাশ: প্রকৃত ' + M(cl.actual) + ' (পার্থক্য ' + M(cl.actual - cl.expected) + ')' : ''}`;
     let ph = String(($('sum-phone') || {}).value || '').replace(/\D/g, ''); if (ph.length >= 10) { ph = ph.startsWith('0') ? '88' + ph : (ph.startsWith('880') ? ph : '880' + ph.slice(-10)); }
     window.open('https://wa.me/' + (ph.length >= 10 ? ph : '') + '?text=' + encodeURIComponent(msg), '_blank');
@@ -6288,7 +6290,7 @@ window.anSub = function (k) {
 
 /* ---------- লো-স্টক: অ্যাডমিন নোটিফিকেশন ---------- */
 function lowCount() {
-    const thr = isNaN(Number(appState.lowStock)) ? 2 : Number(appState.lowStock), g = new Set();
+    const thr = appState.lowOff ? -1 : isNaN(Number(appState.lowStock)) ? 2 : Number(appState.lowStock), g = new Set();
     (appState.inventory || []).filter(i => !i.closed).forEach(i => { if ((Number(i.qty) || 0) <= thr) g.add(itemKeyOf(i) + '|' + i.color); }); return g.size;
 }
 function lowBadge() {
@@ -6378,7 +6380,7 @@ function renderRL() {
    ২) অ্যানালাইসিসের "বিক্রয় বিশ্লেষণ" সাব-ট্যাবে লাল নোটিফিকেশন
    ===================================================================== */
 function lowCount() {
-    const thr = isNaN(Number(appState.lowStock)) ? 2 : Number(appState.lowStock), g = new Set();
+    const thr = appState.lowOff ? -1 : isNaN(Number(appState.lowStock)) ? 2 : Number(appState.lowStock), g = new Set();
     (appState.inventory || []).filter(i => !i.closed).forEach(i => { if ((Number(i.qty) || 0) <= thr) g.add(itemKeyOf(i) + '|' + i.color); }); return g.size;
 }
 function anBadge() {
@@ -8721,7 +8723,7 @@ window.somiBold = function (b) {
   function realProfit(s) { return Number(s.netProfit) || 0; }
 
   function lowList() {
-    var thr = Number(appState.lowStock), T = isNaN(thr) ? 2 : thr, g = {};
+    var thr = Number(appState.lowStock), T = appState.lowOff ? -1 : isNaN(thr) ? 2 : thr, g = {};
     (appState.inventory || []).filter(function (i) { return !i.closed; }).forEach(function (i) {
       if ((Number(i.qty) || 0) <= T) g[keyOf(i) + '|' + i.color] = keyOf(i) + (i.color ? ' · ' + i.color : '');
     });
@@ -8921,7 +8923,7 @@ window.somiBold = function (b) {
     },
     inventory: function () {
       var inv = (appState.inventory || []).filter(function (i) { return !i.closed; }), pcs = inv.reduce(function (a, i) { return a + (Number(i.qty) || 0); }, 0);
-      var T = isNaN(Number(appState.lowStock)) ? 2 : Number(appState.lowStock), low = inv.filter(function (i) { return (Number(i.qty) || 0) <= T; }).length;
+      var T = appState.lowOff ? -1 : isNaN(Number(appState.lowStock)) ? 2 : Number(appState.lowStock), low = inv.filter(function (i) { return (Number(i.qty) || 0) <= T; }).length;
       return ['📦 ক্রয়, কস্টিং ও স্টক', 'ক্রয় − বিক্রি = স্টক', chip('মোট স্টক', bn(pcs) + ' পিস', 'c5') + op('·') + chip('কম স্টক আইটেম', bn(low) + 'টি', low ? 'c3' : 'c4')];
     },
     history: function () {
@@ -10069,14 +10071,14 @@ window.somiShrinkVideo = async function (file) {
     {main: 'history', other: 'online', name: 'অর্ডার', items: [['history', '🏬 দোকানের অর্ডার'], ['online', '🌐 অনলাইন অর্ডার']]}];
   /* অর্ডার: দোকান (শুধু মেমো) | অনলাইন (স্ট্যাটাস সহ) | সব মেমো */
   const SUBS = {web: [], shop: [['inv', '🧾 বিক্রির মেমো ও রিপোর্ট'], ['cust', '👥 কাস্টমার খাতা']],
-    onl: [['stg', '📋 অর্ডার স্ট্যাটাস'], ['inv', '🧾 বিক্রির মেমো ও রিপোর্ট'], ['cust', '👥 কাস্টমার খাতা'], ['cod', '🚚 কুরিয়ার পাওনা']], all: [['inv', '🧾 সব বিক্রির মেমো ও রিপোর্ট'], ['cust', '👥 সব কাস্টমার খাতা']]};
+    onl: [['stg', '📋 অর্ডার স্ট্যাটাস'], ['inv', '🧾 বিক্রির মেমো ও রিপোর্ট'], ['cust', '👥 কাস্টমার খাতা'], ['cod', '🚚 কুরিয়ার পাওনা']], all: []};
   const sub = {shop: 'inv', onl: 'stg', all: 'inv'};
   const mode = () => shown('online') ? 'web' : (window.somiMode = window.somiMode || 'onl');
   const btn = (attr, label, on) => '<button type="button" ' + attr + ' class="px-4 py-2 rounded-xl text-xs font-bold ' + (on ? 'bg-indigo-600 text-white' : 'bg-white border border-slate-300 text-slate-700') + '">' + label + '</button>';
   const row = h => h ? '<div class="w-full flex gap-2 flex-wrap">' + h + '</div>' : '';
   function orderBar() {
     const m = mode(), cur = sub[m];
-    let h = btn('data-m="shop"', '🏬 দোকানের অর্ডার', m === 'shop') + btn('data-m="onl"', '🌐 অনলাইন অর্ডার', m === 'onl') + btn('data-m="all"', '🧾 সব মেমো ও রিপোর্ট', m === 'all') + btn('data-m="web"', '🛍️ অনলাইন শপ সেটআপ', m === 'web') +
+    let h = btn('data-m="shop"', '🏬 দোকানের অর্ডার', m === 'shop') + btn('data-m="onl"', '🌐 অনলাইন অর্ডার', m === 'onl') + btn('data-m="all"', '🧾 সব মেমো ও রিপোর্ট', m === 'all' && sub.all === 'inv') + btn('data-m="cust"', '👥 সব কাস্টমার খাতা', m === 'all' && sub.all === 'cust') + btn('data-m="web"', '🛍️ অনলাইন শপ সেটআপ', m === 'web') +
       row(SUBS[m].map(([k, l]) => btn('data-sub="' + k + '"', l, cur === k)).join(''));
     if (m === 'onl' && cur === 'stg') h += row([['', 'সব'], ['pickup', '🏬 দোকান থেকে নেবে'], ['courier', '🚚 কুরিয়ারে যাবে']].map(([k, l]) => {
       const c = appState.sales.filter(s => (s.orderStatus || 'Active') === 'Active' && somiOnl(s) && (!k || (k === 'pickup') === (s.location === 'shop_pickup'))).length;
@@ -10098,7 +10100,8 @@ window.somiShrinkVideo = async function (file) {
     if (d.d !== undefined) { window.somiDlv = d.d; if (window.stgFil) stgFil('all'); }
     else if (d.m === 'web') switchTab('online');
     else {
-      if (d.m) window.somiMode = d.m; else sub[mode()] = d.sub;
+      if (d.m === 'all' || d.m === 'cust') { window.somiMode = 'all'; sub.all = d.m === 'cust' ? 'cust' : 'inv'; }
+else if (d.m) window.somiMode = d.m; else sub[mode()] = d.sub;
       switchTab('history'); sbGo('history', sub[window.somiMode]); if (window.renderSalesHistory) renderSalesHistory(); if (window.stgFil) stgFil('all');
     }
     merge();
@@ -10321,7 +10324,7 @@ window.openReturnModal = function (invoiceId) {
   const newOrders = () => (window.somiNewOrders ? window.somiNewOrders() : []);
   const lowKeys = () => {
     if (!admin()) return [];
-    const t = isNaN(Number(appState.lowStock)) ? 2 : Number(appState.lowStock), g = new Set();
+    const t = appState.lowOff ? -1 : isNaN(Number(appState.lowStock)) ? 2 : Number(appState.lowStock), g = new Set();
     (appState.inventory || []).filter(i => !i.closed && (Number(i.qty) || 0) <= t).forEach(i => g.add((i.brand ? i.name + ' • ' + i.brand : i.name) + '|' + i.color));
     return [...g];
   };
