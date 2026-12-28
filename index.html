@@ -1285,7 +1285,7 @@ function exQty(s) { const m = String((s && s.returnNote) || '').match(/\((\d+) �
 function exOnly(s) { return exQty(s) > 0 && exQty(s) === (Number(s.returnedPieces) || 0); }
 /* অনলাইন অর্ডার = অনলাইন শপ থেকে আসা; দোকান = হাতে বানানো ইনভয়েস */
 function somiOnl(s) { return !!(s && (s.onlineId || String(s.promoNote || '').includes('অনলাইন অর্ডার'))); }
-function somiSrc(s) { return somiOnl(s) === (window.somiMode === 'onl'); }
+function somiSrc(s) { return window.somiMode === 'all' || somiOnl(s) === (window.somiMode !== 'shop'); }
 function somiRetDays() { try { const d = parseInt(((appState.shop || {}).cfg || {}).retDays, 10); return d > 0 ? d : 7; } catch (e) { return 7; } }
 function somiRetWhy() { try { const w = ((appState.shop || {}).cfg || {}).retWhy; if (Array.isArray(w) && w.length) return w; } catch (e) {} return ['পণ্য ছেঁড়া বা ফাটা', 'সেলাই ত্রুটি', 'রঙের ত্রুটি বা দাগ', 'প্রিন্ট ত্রুটি']; }
 function somiRetText() { return somiRetDays().toLocaleString('bn-BD') + ' দিনের মধ্যে ট্যাগ ও প্যাকেট অক্ষত থাকতে হবে। রিটার্ন শুধু এই ত্রুটিতে: ' + somiRetWhy().join(', ') + '। অন্য কারণে (সাইজ, রঙ, ফিটিং) স্টকে থাকা সাপেক্ষে শুধু এক্সচেঞ্জ।'; }
@@ -2632,7 +2632,7 @@ if (fileEl) fileEl.value = '';
                     (s.trxId && s.trxId.toLowerCase().includes(query)) ||
                     (s.trxPhone && s.trxPhone.toLowerCase().includes(query));
 
-                if (!matchesSearch) return false;
+                if (!matchesSearch || !somiSrc(s)) return false;
                 if (statusFilter === 'all') return true;
                 if (statusFilter === 'open') { const st = s.orderStatus || 'Active'; return st === 'Active' || st === 'Hold'; }
                 if (statusFilter === 'Returned') return (s.returnedPieces || 0) > 0;
@@ -6068,7 +6068,7 @@ let stgF = 'all'; const sel = {};
 function renderStg() {
     const tab = $('tab-history'); if (!tab) return;
     if (!$('stg-card')) tab.insertAdjacentHTML('afterbegin', `<div id="stg-card" class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden"><div class="px-5 py-3 bg-slate-50 border-b border-slate-100 font-bold text-sm text-slate-800">চলমান অর্ডার — স্ট্যাটাস বোর্ড <span class="font-normal text-xs text-slate-500">(নতুন → প্যাক → পাঠানো → ডেলিভারড)</span></div><div class="p-4 space-y-3" id="stg-body"></div></div>`);
-    const act = (appState.sales || []).filter(s => (s.orderStatus || 'Active') === 'Active' && somiSrc(s)), cnt = k => act.filter(s => stage(s) === k).length;
+    const act = (appState.sales || []).filter(s => (s.orderStatus || 'Active') === 'Active' && somiOnl(s) && (!window.somiDlv || (window.somiDlv === 'pickup') === (s.location === 'shop_pickup'))), cnt = k => act.filter(s => stage(s) === k).length;
     const list = act.filter(s => stgF === 'all' || stage(s) === stgF).sort((a, b) => (b.iso || '').localeCompare(a.iso || ''));
     const chip = (k, l, n) => `<button onclick="stgFil('${k}')" class="px-3 py-1 rounded-full text-xs font-bold border ${stgF === k ? 'bg-indigo-600 text-white border-indigo-600' : 'border-slate-300 text-slate-600'}">${l} (${toBn(n)})</button>`;
     const rows = list.slice(0, 60).map(s => { const cur = stage(s), cod = s.paymentStatus === 'Paid' ? '<span class="text-emerald-600 font-bold">Paid</span>' : '<b class="text-rose-600">' + M(s.grandTotal) + '</b>'; return `<tr class="border-t"><td class="${TD}"><input type="checkbox" ${sel[s.invoiceId] ? 'checked' : ''} onchange="stgTick('${esc(s.invoiceId)}',this.checked)"></td><td class="${TD} font-bold">${esc(s.invoiceId)}<span class="block text-[10px] text-slate-400 font-normal">${somiDMY(s.iso || '')}</span></td><td class="${TD}">${esc(s.customer)}<span class="block text-[10px] text-slate-400">${esc(s.phone || '')}</span></td><td class="${TD}">${esc(s.locationLabel || '')}<span class="block text-[10px] text-slate-400">${esc(s.deliveryMan ? 'ডেলিভারিম্যান: ' + s.deliveryMan : (s.courierMedium || ''))}</span></td><td class="${TD}">${cod}</td><td class="${TD} whitespace-nowrap">${ST.map(([k, l]) => `<button onclick="stgSet('${esc(s.invoiceId)}','${k}')" class="px-2 py-0.5 rounded-full text-[10px] font-bold border mr-0.5 ${k === cur ? 'bg-indigo-600 text-white border-indigo-600' : 'border-slate-300 text-slate-500'}">${l}</button>`).join('')}</td><td class="${TD} whitespace-nowrap">${cur !== 'delivered' ? `<button onclick="stgNext('${esc(s.invoiceId)}')" class="bg-slate-800 text-white px-2 py-0.5 rounded-lg text-[11px] font-bold">পরের ধাপ →</button> ` : ''}<button onclick="stgWa('${esc(s.invoiceId)}')" class="bg-green-600 text-white px-2 py-0.5 rounded-lg text-[11px] font-bold">💬</button> <button onclick="lblPrintOne('${esc(s.invoiceId)}')" class="border border-slate-400 px-2 py-0.5 rounded-lg text-[11px] font-bold">📦</button></td></tr>`; }).join('');
@@ -10023,14 +10023,42 @@ window.somiShrinkVideo = async function (file) {
   const GROUPS = [
     {main: 'history', other: 'online', name: 'অর্ডার', items: [['history', '🏬 দোকানের অর্ডার'], ['online', '🌐 অনলাইন অর্ডার']]},
     {main: 'daily', other: 'analysis', name: 'রিপোর্ট', items: [['daily', '📅 দিন/মাস/বছরের হিসাব'], ['analysis', '📈 খরচ ও বিক্রয় বিশ্লেষণ']]}];
+  /* অর্ডার: দোকান (শুধু মেমো) | অনলাইন (স্ট্যাটাস সহ) | সব মেমো */
+  const SUBS = {shop: [['inv', '🧾 বিক্রির মেমো ও রিপোর্ট'], ['cust', '👥 কাস্টমার খাতা']],
+    onl: [['stg', '📋 অর্ডার স্ট্যাটাস'], ['online', '📥 নতুন অর্ডার, ক্যাটালগ ও রিভিউ'], ['inv', '🧾 বিক্রির মেমো ও রিপোর্ট'], ['cust', '👥 কাস্টমার খাতা'], ['cod', '🚚 কুরিয়ার পাওনা']], all: []};
+  const sub = {shop: 'inv', onl: 'stg', all: 'inv'};
+  const mode = () => shown('online') ? 'onl' : (window.somiMode = window.somiMode || 'onl');
+  const btn = (attr, label, on) => '<button type="button" ' + attr + ' class="px-4 py-2 rounded-xl text-xs font-bold ' + (on ? 'bg-indigo-600 text-white' : 'bg-white border border-slate-300 text-slate-700') + '">' + label + '</button>';
+  const row = h => h ? '<div class="w-full flex gap-2 flex-wrap">' + h + '</div>' : '';
   function orderBar() {
-    const onl = window.somiMode === 'onl' || shown('online');
-    const btn = (go, label, on, extra) => '<button type="button" data-go="' + go + '" class="px-4 py-2 rounded-xl text-xs font-bold ' + (on ? 'bg-indigo-600 text-white' : 'bg-white border border-slate-300 text-slate-700') + (extra || '') + '">' + label + '</button>';
-    return btn('shop', '🏬 দোকানের অর্ডার', !onl) + btn('onl', '🌐 অনলাইন অর্ডার', onl) +
-      (onl ? '<div class="w-full flex gap-2 flex-wrap">' + btn('onl', '📋 অর্ডার স্ট্যাটাস', shown('history')) + btn('online', '📥 নতুন অর্ডার, ক্যাটালগ ও রিভিউ', shown('online')) + '</div>' : '');
+    const m = mode(), cur = shown('online') ? 'online' : sub[m];
+    let h = btn('data-m="shop"', '🏬 দোকানের অর্ডার', m === 'shop') + btn('data-m="onl"', '🌐 অনলাইন অর্ডার', m === 'onl') + btn('data-m="all"', '🧾 সব মেমো ও রিপোর্ট', m === 'all') +
+      row(SUBS[m].map(([k, l]) => btn('data-sub="' + k + '"', l, cur === k)).join(''));
+    if (m === 'onl' && cur === 'stg') h += row([['', 'সব'], ['pickup', '🏬 দোকান থেকে নেবে'], ['courier', '🚚 কুরিয়ারে যাবে']].map(([k, l]) => {
+      const c = appState.sales.filter(s => (s.orderStatus || 'Active') === 'Active' && somiOnl(s) && (!k || (k === 'pickup') === (s.location === 'shop_pickup'))).length;
+      return btn('data-d="' + k + '"', l + ' (' + c + ')', (window.somiDlv || '') === k);
+    }).join(''));
+    return h;
   }
-  /* অনলাইন অর্ডারে শুধু স্ট্যাটাস বোর্ড; মেমো, খাতা, কুরিয়ার পাওনা দোকানের নিচে (সব অর্ডার মিলিয়ে) */
-  function hideSubs() { const b = document.querySelector('[onclick^="sbGo(\'history\'"]'); if (b) b.parentElement.style.display = window.somiMode === 'onl' ? 'none' : ''; }
+  function hideSubs() {
+    const b = document.querySelector('[onclick^="sbGo(\'history\'"]'); if (b) b.parentElement.style.display = 'none';
+    if (shown('history')) {
+      const c = document.getElementById({stg: 'stg-card', inv: 'rpt-bar', cust: 'cust-card', cod: 'cod-card'}[sub[mode()]]);
+      if (c && c.classList.contains('sb-off')) sbGo('history', sub[mode()]);
+    }
+    const th = document.getElementById('sm-th-history'); if (th) th.style.display = mode() === 'onl' ? '' : 'none';
+  }
+  document.addEventListener('click', e => {
+    const b = e.target.closest('#grp-bar [data-m], #grp-bar [data-sub], #grp-bar [data-d]'); if (!b) return;
+    const d = b.dataset;
+    if (d.d !== undefined) { window.somiDlv = d.d; if (window.stgFil) stgFil('all'); }
+    else {
+      if (d.m) window.somiMode = d.m; else if (d.sub !== 'online') sub[mode()] = d.sub;
+      if (d.sub === 'online') { window.somiMode = 'onl'; switchTab('online'); }
+      else { if (shown('online')) window.somiMode = d.m || 'onl'; switchTab('history'); sbGo('history', sub[window.somiMode]); if (window.renderSalesHistory) renderSalesHistory(); if (window.stgFil) stgFil('all'); }
+    }
+    merge();
+  });
   function rename(b, text) { const x = [...b.querySelectorAll('span')].pop(); if (x) { if (x.textContent !== text) x.textContent = text; } }
   function merge() {
     const any = document.querySelector('.tab-content'); if (!any) return;
@@ -10255,11 +10283,22 @@ window.openReturnModal = function (invoiceId) {
     } else since = 0;
     const unread = ids.filter(i => !seen.includes(i)).length, req = window.somiReqs.length;
     mark(document.querySelector('.nav-btn[data-tab="history"]'), unread);
-    document.querySelectorAll('#grp-bar [data-go="online"], #grp-bar > [data-go="onl"]').forEach(e => mark(e, unread));
+    document.querySelectorAll('#grp-bar [data-sub="online"], #grp-bar [data-m="onl"]').forEach(e => mark(e, unread));
     mark(document.querySelector('.nav-btn[data-tab="inventory"]'), req);
     mark(document.querySelector('[onclick^="sbGo(\'inventory\',\'retn\'"]'), req);
   }
   setInterval(() => { try { tick(); } catch (e) { console.error(e); } }, 800);
+})();
+</script>
+<script id="somi-cash">
+/* দোকান থেকে হাতে হাতে বিক্রি: পেমেন্ট নিজে থেকেই পেইড (দরকার হলে বদলানো যায়) */
+(function () {
+  let last = '';
+  setInterval(() => {
+    const l = document.getElementById('pos-location'), p = document.getElementById('pos-payment-status'); if (!l || !p || typeof appState === 'undefined') return;
+    const key = l.value + '|' + appState.sales.length;
+    if (key !== last) { last = key; p.value = l.value === 'shop_pickup' ? 'Paid' : 'Pending'; p.dispatchEvent(new Event('change', {bubbles: true})); }
+  }, 500);
 })();
 </script>
 </body>
