@@ -5467,7 +5467,7 @@ function renderRet() {
     const tab = $('tab-history'); if (!tab) return;
     let c = $('ret-card'); if (!c) { tab.insertAdjacentHTML('beforeend', CARD('ret-card', 'রিটার্নের কারণ বিশ্লেষণ <span class="font-normal text-xs text-slate-500">(কোন প্রোডাক্টে কী সমস্যা হচ্ছে)</span>', '<div id="ret-body"></div>')); c = $('ret-card'); }
     const L = appState.returnLog || [], by = {}, prod = {}; L.forEach(x => { by[x.cat] = (by[x.cat] || 0) + x.qty; const p = prod[x.key] = prod[x.key] || { n: 0, r: {} }; p.n += x.qty; p.r[x.cat] = (p.r[x.cat] || 0) + x.qty; });
-    const sold = {}; liveSales().forEach(s => (s.items || []).forEach(i => { const k = itemKeyOf(i); sold[k] = (sold[k] || 0) + (i.qty || 0); }));
+    const sold = {}; liveSales().forEach(s => (s.items || []).forEach(i => { const k = itemKeyOf(i); sold[k] = (sold[k] || 0) + Math.max(0, (i.qty || 0) - (i.returnedQty || 0)); }));
     const mx = Math.max(1, ...Object.values(by));
     const bars = Object.entries(by).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<div class="flex items-center gap-2 text-xs"><span class="w-44 shrink-0">${esc(k)}</span><div class="flex-1 h-3 bg-slate-100 rounded"><div class="h-3 rounded bg-rose-500" style="width:${Math.max(4, v / mx * 100)}%"></div></div><b>${toBn(v)} পিস</b></div>`).join('');
     const rows = Object.entries(prod).sort((a, b) => b[1].n - a[1].n).map(([k, p]) => { const top = Object.entries(p.r).sort((a, b) => b[1] - a[1])[0]; const sd = sold[k] || 0; return `<tr class="border-t"><td class="${TD} font-bold">${esc(k)}</td><td class="${TD}">${toBn(p.n)}</td><td class="${TD}">${sd ? toBn(Math.round(p.n / sd * 100)) + '%' : '—'}</td><td class="${TD}">${esc(top[0])} (${toBn(top[1])})</td></tr>`; }).join('');
@@ -7069,7 +7069,7 @@ function soldToday() {
   (appState.sales || []).forEach(x => {
     if ((x.orderStatus || 'Active') === 'Cancelled' || (x.iso !== t1 && x.iso !== t2)) return;
     const seen = new Set();
-    (x.items || []).forEach(it => { const pid = idMap[it.id]; if (pid && !seen.has(pid)) { seen.add(pid); out[pid] = (out[pid] || 0) + 1; } });
+    (x.items || []).forEach(it => { const pid = idMap[it.id]; if (pid && (+it.qty || 0) > (+it.returnedQty || 0) && !seen.has(pid)) { seen.add(pid); out[pid] = (out[pid] || 0) + 1; } });
   });
   return out;
 }
@@ -7078,7 +7078,7 @@ function soldAllOut() {
   const out = {};
   (appState.sales || []).forEach(x => {
     if ((x.orderStatus || 'Active') === 'Cancelled') return;
-    (x.items || []).forEach(it => { const pid = idMap[it.id]; if (pid) out[pid] = (out[pid] || 0) + (+it.qty || 0); });
+    (x.items || []).forEach(it => { const pid = idMap[it.id]; if (pid) out[pid] = (out[pid] || 0) + Math.max(0, (+it.qty || 0) - (+it.returnedQty || 0)); });
   });
   Object.keys(out).forEach(k => { if (out[k] <= 0) delete out[k]; });
   return out;
@@ -8246,7 +8246,7 @@ const $=id=>document.getElementById(id),bn=n=>String(n).replace(/\d/g,d=>'০১
 const K=x=>x.brand?x.name+' • '+x.brand:x.name,ago=n=>{const d=new Date();d.setDate(d.getDate()-n);return iso(d)};
 const sales=()=>(appState.sales||[]).filter(s=>(s.orderStatus||'Active')!=='Cancelled'&&s.iso);
 function stock(){const m={};(appState.inventory||[]).filter(i=>!i.closed).forEach(i=>{const k=K(i),o=m[k]||(m[k]={k,q:0,cost:0,w:0,sell:i.sellPrice||0});o.q+=i.qty||0;const c=i.landedCost||i.buyPrice||0;o.cost+=c*(i.qty||1);o.w+=(i.qty||1)});Object.values(m).forEach(o=>{o.c=o.w?o.cost/o.w:0});return m}
-function sold(days){const f=ago(days),m={};sales().filter(s=>s.iso>=f).forEach(s=>(s.items||[]).forEach(x=>{const k=K(x),o=m[k]||(m[k]={q:0,rev:0});o.q+=x.qty||0;o.rev+=(x.qty||0)*(x.sellPrice||0)}));return m}
+function sold(days){const f=ago(days),m={};sales().filter(s=>s.iso>=f).forEach(s=>(s.items||[]).forEach(x=>{const k=K(x),o=m[k]||(m[k]={q:0,rev:0});o.q+=Math.max(0,(x.qty||0)-(x.returnedQty||0));o.rev+=((x.qty||0)-(x.returnedQty||0)||0)*(x.sellPrice||0)}));return m}
 const sec=(t,b)=>`<div class="border rounded-xl p-3 mb-3"><h3 class="font-bold text-sm mb-2">${t}</h3>${b||'<p class="text-xs text-slate-400">এখনো যথেষ্ট তথ্য নেই — বিক্রি জমলে এখানে দেখাবে</p>'}</div>`;
 window.smSlow=function(k){const t=new Date(),e=new Date();e.setDate(e.getDate()+14);appState.offers=appState.offers||[];appState.offers.push({id:'of'+Date.now(),name:'ক্লিয়ারেন্স সেল',all:false,keys:[k],key:k,type:'pct',value:15,from:iso(t),to:iso(e),active:true,online:false});saveState();alert('✅ "'+k+'" এ ১৫% ছাড়ের অফার তৈরি হয়েছে (১৪ দিন)। অনলাইনে দিতে চাইলে সিজন অফার ট্যাবে টিক দিন।');};
 function migrate(){const a=appState;try{if(Array.isArray(a.suppliers)){const m=a.suppliers.filter(z=>Array.isArray(z.e)&&z.n&&!z.name);if(m.length){a.smSuppliers=(a.smSuppliers||[]).concat(m);a.suppliers=a.suppliers.filter(z=>!m.includes(z))}}
@@ -8446,7 +8446,7 @@ setInterval(()=>{if(!window.FB_MODE||typeof firebase==='undefined')return;const 
 
 window.smOpen=function(){let o=$('sm-ov');if(!o){o=document.createElement('div');o.id='sm-ov';o.className='fixed inset-0 z-[2147483100] bg-black/50 flex items-end sm:items-center justify-center p-2';document.body.appendChild(o)}
  o.style.display='flex';o.innerHTML='<div class="bg-white rounded-2xl w-full max-w-2xl max-h-[88vh] overflow-y-auto p-4"><div class="flex justify-between items-center mb-3"><h2 class="font-bold text-base">📊 স্মার্ট রিপোর্ট <button onclick="smScan()" class="ml-2 text-xs bg-slate-800 text-white px-2 py-1 rounded-lg">📷 বারকোড স্ক্যান</button></h2><button onclick="document.getElementById(\'sm-ov\').style.display=\'none\'" class="text-2xl px-2">×</button></div>'+build()+'</div>';setTimeout(ntRender,50)};
-setInterval(()=>{const a=window.CUR_USER&&window.CUR_USER.role==='admin';let b=$('sm-btn');if(a&&!b){b=document.createElement('button');b.id='sm-btn';b.textContent='📊 স্মার্ট রিপোর্ট';b.className='no-print';b.onclick=smOpen;b.style.cssText='position:fixed;left:8px;bottom:calc(98px + env(safe-area-inset-bottom,0px));z-index:2147482000;background:#4f46e5;color:#fff;border:0;border-radius:999px;height:40px;padding:0 12px;font-weight:700;font-size:12px;opacity:.92;box-shadow:0 4px 14px rgba(0,0,0,.25)';document.body.appendChild(b);setTimeout(ntWatch,5000);setInterval(ntWatch,600000);try{if(!sessionStorage.smx){sessionStorage.smx=1;const T=iso(new Date()),ex=(appState.offers||[]).filter(o=>o.active&&o.to&&o.to>=T&&o.to<=ago(-2));if(ex.length&&typeof showToast==='function')showToast('⏰ '+ex.length+'টি অফার ২ দিনের মধ্যে শেষ হচ্ছে — 📊 স্মার্ট দেখুন','warning')}}catch(e){}}else if(!a&&b)b.remove()},1500);
+setInterval(()=>{const a=window.CUR_USER&&window.CUR_USER.role==='admin';let b=$('sm-btn');if(a&&!b){b=document.createElement('button');b.id='sm-btn';b.textContent='📊';b.title='স্মার্ট রিপোর্ট';b.className='no-print';b.onclick=smOpen;b.style.cssText='position:fixed;left:2px;bottom:calc(98px + env(safe-area-inset-bottom,0px));z-index:2147482000;width:34px;height:34px;padding:0;border:0;border-radius:999px;background:#4f46e5;font-size:16px;opacity:.85;box-shadow:0 3px 10px rgba(0,0,0,.25)';document.body.appendChild(b);setTimeout(ntWatch,5000);setInterval(ntWatch,600000);try{if(!sessionStorage.smx){sessionStorage.smx=1;const T=iso(new Date()),ex=(appState.offers||[]).filter(o=>o.active&&o.to&&o.to>=T&&o.to<=ago(-2));if(ex.length&&typeof showToast==='function')showToast('⏰ '+ex.length+'টি অফার ২ দিনের মধ্যে শেষ হচ্ছে — 📊 স্মার্ট দেখুন','warning')}}catch(e){}}else if(!a&&b)b.remove()},1500);
 })();
 </script>
 <script>
@@ -10269,39 +10269,6 @@ window.openReturnModal = function (invoiceId) {
   document.body.appendChild(box); show();
 };
 </script>
-<script id="somi-diag">
-/* সিঙ্ক পরীক্ষা: এই ডিভাইস আর সার্ভারের তথ্য পাশাপাশি; টাকা বা স্টক বদলায় না */
-(function () {
-  async function run() {
-    const L = ['ফাইল: D2', 'ঠিকানা: ' + location.host + location.pathname];
-    const box = document.createElement('div'); box.className = 'fixed inset-0 z-[220] bg-slate-900/70 flex items-center justify-center p-3 no-print';
-    box.innerHTML = '<div class="bg-white rounded-2xl w-full max-w-md p-4 text-xs"><pre style="white-space:pre-wrap;word-break:break-all">পরীক্ষা চলছে...</pre><button type="button" class="mt-3 px-3 py-2 rounded-lg bg-slate-100 font-bold">বন্ধ</button></div>';
-    box.querySelector('button').onclick = () => box.remove(); document.body.appendChild(box);
-    const out = box.querySelector('pre'), add = t => { L.push(t); out.textContent = L.join('\n'); };
-    const why = e => (e && (e.code || e.message)) || String(e);
-    const wait = q => Promise.race([q, new Promise((_, no) => setTimeout(() => no(Error('১০ সেকেন্ডে উত্তর নেই')), 10000))]);
-    try {
-      const db = window.__onl.db(), u = firebase.auth().currentUser;
-      add('প্রজেক্ট: ' + firebase.app().options.projectId);
-      add('লগইন: ' + (u ? u.email : 'নেই'));
-      try { const d = await wait(db.doc('users/' + u.uid).get({source: 'server'})); add('রোল: ' + (d.exists ? d.data().role : 'ইউজার ডকুমেন্ট নেই')); } catch (e) { add('রোল পড়া যায়নি: ' + why(e)); }
-      try { const d = (await wait(db.doc('meta/main').get({source: 'server'}))).data() || {}; add('সার্ভারে শেষ সেভ: ' + (d.t ? new Date(d.t).toLocaleString('en-GB') : '?') + ' · ' + (d.by || '?') + ' · v' + (d.v || 1)); } catch (e) { add('মূল ডেটা পড়া যায়নি: ' + why(e)); }
-      for (const p of []) { try { await wait(p === 'salesCost' ? db.collection(p).limit(1).get({source: 'server'}) : db.doc(p).get({source: 'server'})); add(p + ' পড়া: ঠিক'); } catch (e) { add(p + ' পড়া: ' + why(e)); } }
-      try { await wait(db.doc('meta/main').update({ping: Date.now(), v: 2})); add('সার্ভারে লেখা: ঠিক'); } catch (e) { add('সার্ভারে লেখা: ' + why(e)); }
-      for (const s of appState.sales.slice().sort((a, b) => String(a.invoiceId).localeCompare(String(b.invoiceId)))) {
-        try { const d = await wait(db.doc('sales/' + s.invoiceId).get({source: 'server'})); const x = d.exists ? JSON.parse(d.data().json) : null; add(s.invoiceId + ': এই ডিভাইস ৳' + s.grandTotal + ' / সার্ভার ' + (x ? '৳' + x.grandTotal : 'নেই')); } catch (e) { add(s.invoiceId + ': ' + why(e)); }
-        if (L.length > 22) break;
-      }
-    } catch (e) { add('পরীক্ষা থেমেছে: ' + why(e)); }
-    let last = ''; try { last = localStorage.getItem('somi_syncerr') || 'কিছু নেই'; } catch (e) {}
-    add('শেষ সেভ-সমস্যা: ' + last);
-  }
-  const b = document.createElement('button'); b.type = 'button'; b.className = 'no-print';
-  b.textContent = '🔍 সিঙ্ক পরীক্ষা';
-  b.style.cssText = 'position:fixed;left:8px;bottom:60px;z-index:200;padding:6px 11px;border-radius:999px;border:1px solid #cbd5e1;background:#fff;color:#0f172a;font-size:11px;font-weight:700;box-shadow:0 3px 10px rgba(0,0,0,.2)';
-  b.onclick = run; document.body.appendChild(b);
-})();
-</script>
 <style>.somi-n{display:inline-block;min-width:18px;padding:0 5px;margin-left:5px;border-radius:999px;background:#e11d48;color:#fff;font-size:10px;font-weight:800;line-height:18px;text-align:center}</style>
 <script id="somi-alerts">
 /* লাল সংখ্যা: মূল বাটন ও তার ভিতরের সাব-বাটনে একই খবর */
@@ -10427,6 +10394,39 @@ window.openReturnModal = function (invoiceId) {
     mark('#grp-bar [data-d="courier"]', list.filter(o => o.loc !== 'shop_pickup').length);
   }
   setInterval(() => { try { tick(); } catch (e) { console.error(e); } }, 400);
+})();
+</script>
+<script id="somi-billmode">
+/* দোকানের বিল (ডিফল্ট) আর কুরিয়ার অর্ডার আলাদা বাটনে */
+(function () {
+  const $ = id => document.getElementById(id);
+  const loc = $('pos-location'), adr = $('pos-customer-address');
+  if (!loc || !adr) return;
+  const grid = loc.closest('.grid'), adrBox = adr.closest('[class*="col-span-2"]'), body = adrBox.parentElement.parentElement;
+  const bar = document.createElement('div'); bar.className = 'grid grid-cols-2 gap-2';
+  bar.innerHTML = '<button type="button" data-m="shop">🏪 দোকানের বিল</button><button type="button" data-m="courier">🚚 কুরিয়ার অর্ডার</button>';
+  body.prepend(bar);
+  let mode = 'shop';
+  function set(m) {
+    mode = m; const shop = m === 'shop';
+    bar.querySelectorAll('button').forEach(b => b.className = 'rounded-xl py-2 text-xs font-bold border ' + (b.dataset.m === m ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-700 border-slate-300'));
+    grid.style.display = adrBox.style.display = shop ? 'none' : '';
+    loc.value = shop ? 'shop_pickup' : 'ctg_city';
+    $('pos-payment-method').value = shop ? 'Cash' : 'Cash on Delivery (COD)';
+    $('pos-payment-status').value = shop ? 'Paid' : 'Pending';
+    if (shop) { const c = $('pos-actual-courier'); if (c) c.value = ''; const d = $('pos-delivery-man'); if (d) d.value = ''; }
+    loc.dispatchEvent(new Event('change', {bubbles: true}));
+    try { toggleMobileBankingFields(); recalculatePOS(); } catch (e) {}
+  }
+  bar.addEventListener('click', e => { const b = e.target.closest('button'); if (b) set(b.dataset.m); });
+  const done = completeSale;
+  completeSale = function () {
+    if (mode === 'shop') loc.value = 'shop_pickup';
+    const n = (appState.sales || []).length, r = done.apply(this, arguments);
+    if ((appState.sales || []).length > n) set('shop');
+    return r;
+  };
+  set('shop');
 })();
 </script>
 </body>
