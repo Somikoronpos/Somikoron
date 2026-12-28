@@ -5486,7 +5486,7 @@ switchTab = function (n) { const r = _sw3.apply(this, arguments); try { if (n ==
 document.addEventListener('DOMContentLoaded', () => {
     applyTheme();
     const b = document.createElement('button'); b.id = 'theme-fab'; b.title = 'ডার্ক / লাইট থিম'; b.onclick = somiToggleTheme;
-    b.className = 'fixed bottom-3 left-1.5 z-40 w-10 h-10 rounded-full shadow-lg text-base bg-slate-800 text-white flex items-center justify-center opacity-90 hover:opacity-100'; b.style.cssText = 'width:30px;height:30px;min-width:0;min-height:0;padding:0;font-size:17px;line-height:1'; document.body.appendChild(b); applyTheme();
+    b.className = 'fixed bottom-3 left-1.5 z-40 w-10 h-10 rounded-full shadow-lg text-base bg-slate-800 text-white flex items-center justify-center opacity-90 hover:opacity-100'; b.style.cssText = 'left:4px;width:32px;height:32px;min-width:0;min-height:0;padding:0;font-size:17px;line-height:1'; document.body.appendChild(b); applyTheme();
     setTimeout(() => { try { renderLow(); } catch (e) {} }, 800);
 });
 })();
@@ -5722,10 +5722,10 @@ const MN = ['জানুয়ারি', 'ফেব্রুয়ারি', 
 function renderMR() {
     const host = $('an-sales'); if (!host) return;
     let c = $('mr-card');
-    if (!c) { host.insertAdjacentHTML('beforeend', `<div id="mr-card" class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden"><div class="px-5 py-3 bg-slate-50 border-b border-slate-100 font-bold text-sm text-slate-800">মাসিক রিপোর্ট <span class="font-normal text-xs text-slate-500">(বিক্রি, লাভ, খরচ ও সেরা প্রোডাক্ট — এক পাতায় প্রিন্ট / PDF)</span></div><div class="p-4 flex flex-wrap items-end gap-2"><label class="text-[11px] font-bold text-slate-600">মাস<input id="mr-month" type="month" value="${new Date().toISOString().slice(0, 7)}" class="block ${IN}"></label><button onclick="mrPrint()" class="bg-indigo-600 text-white px-3 py-1.5 rounded-lg text-xs font-bold">🖨 রিপোর্ট প্রিন্ট / PDF</button></div></div>`); }
+    if (!c) { host.insertAdjacentHTML('beforeend', `<div id="mr-card" class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden"><div class="px-5 py-3 bg-slate-50 border-b border-slate-100 font-bold text-sm text-slate-800">মাসিক রিপোর্ট <span class="font-normal text-xs text-slate-500">(বিক্রি, লাভ, খরচ ও সেরা প্রোডাক্ট — এক পাতায় প্রিন্ট / PDF)</span></div><div class="p-4 flex flex-wrap items-end gap-2"><label class="text-[11px] font-bold text-slate-600">মাস<input id="mr-month" type="month" value="${new Date().toISOString().slice(0, 7)}" class="block ${IN}"></label><button onclick="mrPrint()" class="bg-indigo-600 text-white px-3 py-1.5 rounded-lg text-xs font-bold">🖨 রিপোর্ট প্রিন্ট / PDF</button><button onclick="mrPrint('jpg', this)" class="bg-emerald-600 text-white px-3 py-1.5 rounded-lg text-xs font-bold">🖼 JPG রিপোর্ট</button></div></div>`); }
     else if (c.parentElement !== host) host.appendChild(c);
 }
-window.mrPrint = function () {
+window.mrPrint = function (mode, btn) {
     const m = ($('mr-month') || {}).value; if (!m) { toast('মাস বাছুন', 'warning'); return; }
     const S = live().filter(s => (s.iso || '').startsWith(m)), sum = (a, f) => a.reduce((x, y) => x + (Number(f(y)) || 0), 0);
     const inv = S.length, pcs = sum(S, s => (s.totalPieces || 0) - (s.returnedPieces || 0)), gross = sum(S, s => (s.subtotal || 0) - (s.returnDeductionAmount || 0)), disc = sum(S, s => (s.comboDiscount || 0) + (s.extraDiscount || 0)), dlv = sum(S, s => s.deliveryCharge), cost = sum(S, s => s.totalCost), profit = sum(S, s => s.netProfit), ret = sum(S, s => s.returnedPieces), pend = sum(S.filter(s => s.paymentStatus !== 'Paid'), s => s.grandTotal), cpn = S.filter(s => s.couponCode).length;
@@ -5739,13 +5739,32 @@ window.mrPrint = function () {
     const P = {}; S.forEach(s => { const base = (s.items || []).reduce((a, i) => a + Math.max(0, i.qty - (i.returnedQty || 0)) * i.sellPrice, 0) || 1, d = (Number(s.comboDiscount) || 0) + (Number(s.extraDiscount) || 0); (s.items || []).forEach(i => { const q = Math.max(0, i.qty - (i.returnedQty || 0)); if (!q) return; const k = itemKeyOf(i), rev = q * i.sellPrice, p = P[k] = P[k] || { q: 0, rev: 0, cost: 0 }; p.q += q; p.rev += rev - d * rev / base; p.cost += q * (i.landedCost || i.buyPrice || 0); }); });
     const top = Object.entries(P).map(([k, p]) => ({ k, ...p, pr: p.rev - p.cost })).sort((a, b) => b.pr - a.pr).slice(0, 8);
     const R = (a, b, cls) => `<tr><td>${a}</td><td class="r ${cls || ''}">${b}</td></tr>`;
-    const w = window.open('', '_blank'); if (!w) { toast('পপ-আপ অনুমতি দিন', 'warning'); return; }
+    const jpg = mode === 'jpg';
+let fr = null, w;
+if (jpg) {
+if (typeof html2canvas !== 'function') { toast('ছবি তৈরির অংশ লোড হয়নি, ইন্টারনেট দেখে আবার চাপুন', 'warning'); return; }
+fr = document.createElement('iframe'); fr.style.cssText = 'position:fixed;left:-10000px;top:0;width:800px;height:1200px;border:0'; document.body.appendChild(fr); w = fr.contentWindow;
+if (btn) btn.disabled = true;
+} else { w = window.open('', '_blank'); if (!w) { toast('পপ-আপ অনুমতি দিন', 'warning'); return; } }
     w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>মাসিক রিপোর্ট ${m}</title><style>body{font-family:Arial,sans-serif;padding:24px;color:#0f172a}h1{margin:0;font-size:22px}h2{font-size:14px;margin:18px 0 6px;border-bottom:2px solid #f59e0b;padding-bottom:3px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #cbd5e1;padding:6px 9px;font-size:13px;text-align:left}th{background:#f1f5f9}.r{text-align:right;font-weight:700}.g{color:#047857}.n{color:#be123c}.sub{color:#64748b;font-size:12px}</style></head><body><h1>সমীকরণ — মাসিক রিপোর্ট</h1><p class="sub">${MN[mm - 1]} ${yy} · তৈরির তারিখ ${new Date().toISOString().slice(0, 10)}</p>
 <h2>বিক্রি</h2><table>${R('মোট ইনভয়েস', toBn(inv))}${R('বিক্রিত পিস (রিটার্ন বাদে)', toBn(pcs))}${R('পণ্যের বিক্রি (রিটার্ন বাদে)', M(gross))}${R('ডিসকাউন্ট দেওয়া হয়েছে', M(disc))}${R('ডেলিভারি চার্জ আদায়', M(dlv))}${R('রিটার্ন পিস', toBn(ret))}${R('কুপন ব্যবহার', toBn(cpn) + ' বার')}${R('নতুন কাস্টমার', toBn(newC) + ' জন')}${R('পেমেন্ট বাকি / COD পেন্ডিং', M(pend), pend ? 'n' : '')}</table>
 <h2>লাভ</h2><table>${R('পণ্যের খরচ', M(cost))}${R('সফটওয়্যারের হিসাবে নিট লাভ', M(profit), profit >= 0 ? 'g' : 'n')}</table><p class="sub">নিট লাভ ইনভয়েসের হিসাব অনুযায়ী। শোরুম খরচ পণ্যের খরচে আগেই ভাগ হয়ে থাকলে নিচের খরচ আবার বাদ দেবেন না।</p>
 <h2>খরচ ও বেতন (শুধু তথ্য)</h2><table>${R('মাসিক খরচ (ভাড়া, বিল ইত্যাদি)', M(expM))}${R('এককালীন খরচের এই মাসের অংশ', M(expS))}${R('স্টাফ বেতন', M(sal))}${R('নষ্ট/ক্ষতিগ্রস্ত পণ্যের খরচ', M(lossM), lossM ? 'n' : '')}</table>
 <h2>সেরা প্রোডাক্ট (লাভ অনুযায়ী)</h2>${top.length ? `<table><tr><th>প্রোডাক্ট</th><th>পিস</th><th>বিক্রি</th><th>লাভ</th></tr>${top.map(x => `<tr><td>${esc(x.k)}</td><td>${toBn(x.q)}</td><td>${M(x.rev)}</td><td class="r ${x.pr >= 0 ? 'g' : 'n'}">${M(x.pr)}</td></tr>`).join('')}</table>` : '<p class="sub">এই মাসে কোনো বিক্রি নেই</p>'}
-<script>setTimeout(function(){window.print()},400)<\/script></body></html>`); w.document.close();
+${jpg ? '' : '<script>setTimeout(function(){window.print()},400)<\/script>'}</body></html>`); w.document.close();
+if (jpg) setTimeout(async () => {
+try {
+const cv = await html2canvas(w.document.body, {scale: 2, backgroundColor: '#ffffff', windowWidth: 800});
+const blob = await new Promise(ok => cv.toBlob(ok, 'image/jpeg', 0.93)), name = 'somikoron-report-' + m + '.jpg';
+const file = new File([blob], name, {type: 'image/jpeg'});
+if (matchMedia('(pointer: coarse)').matches && navigator.canShare && navigator.canShare({files: [file]})) {
+try { await navigator.share({files: [file]}); return; } catch (e) { if (e.name === 'AbortError') return; }
+}
+const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+toast('JPG ডাউনলোড হয়েছে', 'success');
+} catch (e) { console.error(e); toast('JPG তৈরি হয়নি, আবার চেষ্টা করুন', 'error'); }
+finally { fr.remove(); if (btn) btn.disabled = false; }
+}, 300);
 };
 const _rd5 = renderDashboard; renderDashboard = function () { const r = _rd5.apply(this, arguments); try { renderMR(); } catch (e) { console.error(e); } return r; };
 const _sw5 = switchTab; switchTab = function (n) { const r = _sw5.apply(this, arguments); if (n === 'analysis') setTimeout(() => { try { renderMR(); } catch (e) {} }, 80); return r; };
@@ -8448,7 +8467,7 @@ setInterval(()=>{if(!window.FB_MODE||typeof firebase==='undefined')return;const 
 
 window.smOpen=function(){let o=$('sm-ov');if(!o){o=document.createElement('div');o.id='sm-ov';o.className='fixed inset-0 z-[2147483100] bg-black/50 flex items-end sm:items-center justify-center p-2';document.body.appendChild(o)}
  o.style.display='flex';o.innerHTML='<div class="bg-white rounded-2xl w-full max-w-2xl max-h-[88vh] overflow-y-auto p-4"><div class="flex justify-between items-center mb-3"><h2 class="font-bold text-base">📊 স্মার্ট রিপোর্ট <button onclick="smScan()" class="ml-2 text-xs bg-slate-800 text-white px-2 py-1 rounded-lg">📷 বারকোড স্ক্যান</button></h2><button onclick="document.getElementById(\'sm-ov\').style.display=\'none\'" class="text-2xl px-2">×</button></div>'+build()+'</div>';setTimeout(ntRender,50)};
-setInterval(()=>{const a=window.CUR_USER&&window.CUR_USER.role==='admin';let b=$('sm-btn');if(a&&!b){b=document.createElement('button');b.id='sm-btn';b.textContent='📊';b.title='স্মার্ট রিপোর্ট';b.className='no-print';b.onclick=smOpen;b.style.cssText='position:fixed;left:2px;bottom:calc(98px + env(safe-area-inset-bottom,0px));z-index:2147482000;width:34px;height:34px;padding:0;border:0;border-radius:999px;background:#4f46e5;font-size:16px;opacity:.85;box-shadow:0 3px 10px rgba(0,0,0,.25)';document.body.appendChild(b);setTimeout(ntWatch,5000);setInterval(ntWatch,600000);try{if(!sessionStorage.smx){sessionStorage.smx=1;const T=iso(new Date()),ex=(appState.offers||[]).filter(o=>o.active&&o.to&&o.to>=T&&o.to<=ago(-2));if(ex.length&&typeof showToast==='function')showToast('⏰ '+ex.length+'টি অফার ২ দিনের মধ্যে শেষ হচ্ছে — 📊 স্মার্ট দেখুন','warning')}}catch(e){}}else if(!a&&b)b.remove()},1500);
+setInterval(()=>{const a=window.CUR_USER&&window.CUR_USER.role==='admin';let b=$('sm-btn');if(a&&!b){b=document.createElement('button');b.id='sm-btn';b.textContent='📊';b.title='স্মার্ট রিপোর্ট';b.className='no-print';b.onclick=smOpen;b.style.cssText='position:fixed;left:4px;bottom:calc(98px + env(safe-area-inset-bottom,0px));z-index:2147482000;width:32px;height:32px;min-width:0;min-height:0;padding:0;line-height:1;border:0;border-radius:999px;background:#4f46e5;font-size:17px;opacity:.85;box-shadow:0 3px 10px rgba(0,0,0,.25)';document.body.appendChild(b);setTimeout(ntWatch,5000);setInterval(ntWatch,600000);try{if(!sessionStorage.smx){sessionStorage.smx=1;const T=iso(new Date()),ex=(appState.offers||[]).filter(o=>o.active&&o.to&&o.to>=T&&o.to<=ago(-2));if(ex.length&&typeof showToast==='function')showToast('⏰ '+ex.length+'টি অফার ২ দিনের মধ্যে শেষ হচ্ছে — 📊 স্মার্ট দেখুন','warning')}}catch(e){}}else if(!a&&b)b.remove()},1500);
 })();
 </script>
 <script>
