@@ -4830,8 +4830,8 @@ window.renderAdmin = function () {
     _ra.apply(this, arguments);
     const el = $('tab-admin'); if (!el) return;
     const old = $('adm-people-card'); if (old) old.remove();
-    const kids = [...el.children], P = window.__admPart, tb = (k, l) => `<button onclick="admShow('${k}')" class="px-4 py-2 rounded-xl text-sm font-bold ${P === k ? 'bg-indigo-600 text-white shadow-sm' : 'bg-white border border-slate-300 text-slate-700'}">${l}</button>`;
-    el.innerHTML = `<div class="flex flex-wrap gap-2 mb-4">${tb('members', 'মেম্বার লিস্ট')}${tb('log', 'এন্ট্রি লগ')}${tb('settings', 'ইউজার ও সেটিংস')}</div><div id="adm-pane"></div>`;
+    const kids = [...el.children], P = window.__admPart, tb = (k, l) => `<button onclick="admShow('${k}')" class="st-tab${P === k ? ' on' : ''}">${l}</button>`;
+    el.innerHTML = `<div class="st-main solo mb-4">${tb('members', 'মেম্বার লিস্ট')}${tb('log', 'এন্ট্রি লগ')}${tb('settings', 'ইউজার ও সেটিংস')}</div><div id="adm-pane"></div>`;
     const pane = $('adm-pane');
     if (P === 'log') pane.innerHTML = logCard();
     else if (P === 'settings') { pane.className = 'space-y-6'; kids.forEach(k => pane.appendChild(k)); }
@@ -6432,17 +6432,31 @@ const CFG = {
 };
 const act = { inventory: 'main', history: 'stg', offers: 'season' };
 Object.keys(act).forEach(k => { try { const v = sessionStorage.getItem('somi_sub_' + k); if (v && CFG[k].some(s => s[0] === v)) act[k] = v; } catch (e) {} });
+window.somiGroups = {
+    inventory: [['buy', '📦 ক্রয় ও লট', ['main', 'lots', 'rec']], ['stk', '📊 স্টক ও পণ্যের ছবি', ['stock', 'photo']], ['ret', '↩ রিটার্ন ও নষ্ট পণ্য', ['retn', 'loss']]],
+    offers: [['of', '🎁 অফার', ['season', 'combo', 'cpn', 'cust', 'online']], ['set', '⚙️ সেটিংস', ['dlv', 'retd']], ['web', '🛍️ অনলাইন শপ সেটআপ', ['shop']]]
+};
+/* বড় ট্যাব উপরে, সাব-ট্যাব নিচের বক্সে। items = [[key, label]] */
+window.somiTabs = function (tab, items, cur, attr) {
+    const has = k => items.some(i => i[0] === k);
+    const groups = window.somiGroups[tab].map(g => [g[0], g[1], g[2].filter(has)]).filter(g => g[2].length);
+    const on = groups.find(g => g[2].includes(cur)) || groups[0];
+    const main = groups.map(g => `<button type="button" data-g="${g[0]}" ${attr(g[2][0], true)} class="st-tab${g === on ? ' on' : ''}">${g[1]}</button>`).join('');
+    const subs = items.map(([k, l]) => `<button type="button" ${attr(k, false)} class="st-sub${k === cur ? ' on' : ''}"${on[2].includes(k) ? '' : ' style="display:none"'}>${l}</button>`).join('');
+    return `<div class="st-wrap"><div class="st-main${on[2].length < 2 ? ' solo' : ''}">${main}</div><div class="st-box"${on[2].length < 2 ? ' style="display:none"' : ''}>${subs}</div></div>`;
+};
 function organize(tab) {
     const sec = $('tab-' + tab), cfg = CFG[tab]; if (!sec) return;
     let bar = $('sb-' + tab);
-    if (!bar) { bar = document.createElement('div'); bar.id = 'sb-' + tab; bar.className = 'flex flex-wrap gap-2'; sec.prepend(bar); }
+    if (!bar) { bar = document.createElement('div'); bar.id = 'sb-' + tab; bar.className = tab === 'history' ? 'flex flex-wrap gap-2' : 'st-host'; sec.prepend(bar); }
     else if (sec.firstElementChild !== bar) sec.prepend(bar);
     const adm = isAdmin(), only = k => k === 'lots' || k === 'rec' || k === 'prof';
     const ob = document.querySelector('#main-nav [data-tab="online"]'), web = !!ob && !ob.classList.contains('hidden') && ob.style.display !== 'none';
     if (!adm && only(act[tab])) act[tab] = 'main';
     if (bar.dataset.act !== act[tab] + adm + web) {
         bar.dataset.act = act[tab] + adm + web;
-        bar.innerHTML = cfg.filter(s => (adm || !only(s[0])) && (s[0] !== 'shop' || web)).map(([k, l]) => `<button onclick="sbGo('${tab}','${k}')" class="px-4 py-2 rounded-xl text-sm font-bold ${k === act[tab] ? 'bg-indigo-600 text-white shadow-sm' : 'bg-white border border-slate-300 text-slate-700'}">${l}</button>`).join('');
+        const vis = cfg.filter(s => (adm || !only(s[0])) && (s[0] !== 'shop' || web));
+        bar.innerHTML = window.somiGroups[tab] ? window.somiTabs(tab, vis, act[tab], (k, m) => `onclick="${m ? 'stGo' : 'sbGo'}('${tab}','${k}')"`) : vis.map(([k, l]) => `<button onclick="sbGo('${tab}','${k}')" class="px-4 py-2 rounded-xl text-sm font-bold ${k === act[tab] ? 'bg-indigo-600 text-white shadow-sm' : 'bg-white border border-slate-300 text-slate-700'}">${l}</button>`).join('');
     }
     let prev = bar;
     cfg.forEach(([k, l, ids]) => ids.forEach(id => {
@@ -6453,6 +6467,7 @@ function organize(tab) {
     }));
 }
 const organizeAll = () => Object.keys(CFG).forEach(t => { try { organize(t); } catch (e) { console.error(e); } });
+window.stGo = (tab, k) => window.sbGo(tab, k);
 window.sbGo = function (tab, k) { if (tab === 'offers' && k === 'shop') { switchTab('online'); return; } act[tab] = k; try { sessionStorage.setItem('somi_sub_' + tab, k); } catch (e) {} organize(tab); };
 
 /* রিটার্ন রেকর্ড (ইনভয়েসে রিটার্ন করলেই অটো যোগ হয়) */
@@ -10430,8 +10445,7 @@ window.somiShrinkVideo = async function (file) {
   const row = h => h ? '<div class="w-full flex gap-2 flex-wrap">' + h + '</div>' : '';
   const canOffers = () => !!allowed(nav('offers'));
   function setupBar() {
-    return '<div class="gb-of">' + [['season', '🏷 সিজন অফার'], ['combo', '🎁 কম্বো অফার'], ['cpn', '🎟 কুপন'], ['cust', '👤 কাস্টমার অফার'], ['online', '🛍️ অনলাইন অফার'], ['dlv', '🚚 ডেলিভারি চার্জ'], ['retd', '↩ রিটার্ন দিন ও দোকানের তথ্য'], ['shop', '🛍️ অনলাইন শপ সেটআপ']]
-      .map(([k, l]) => '<button type="button" data-of="' + k + '" class="' + (k === 'shop' ? 'on' : '') + '">' + l + '</button>').join('') + '</div>';
+    return '<div class="gb-of">' + window.somiTabs('offers', [['season', '🏷 সিজন অফার'], ['combo', '🎁 কম্বো অফার'], ['cpn', '🎟 কুপন'], ['cust', '👤 কাস্টমার অফার'], ['online', '🛍️ অনলাইন অফার'], ['dlv', '🚚 ডেলিভারি চার্জ'], ['retd', '↩ রিটার্ন দিন ও দোকানের তথ্য'], ['shop', '🛍️ অনলাইন শপ সেটআপ']], 'shop', k => 'data-of="' + k + '"') + '</div>';
   }
   function orderBar() {
     const m = mode(), cur = sub[m];
@@ -10699,7 +10713,7 @@ window.openReturnModal = function (invoiceId) {
   const CHAINS = [
     {key: 'low', ids: lowKeys, up: ['#main-nav [data-tab="dashboard"]', '#db-tabs [data-k="analysis"]'], leaf: ['#an-bar [data-k="sales"]'], view: 'an-sales'},
     {key: 'ord', ids: newOrders, up: ['#main-nav [data-tab="history"]', '#grp-bar [data-m="onl"]'], leaf: ['#grp-bar [data-sub="stg"]'], view: 'onl-new'},
-    {key: 'ret', ids: () => (window.somiReqs || []).map(o => o.id), up: ['#main-nav [data-tab="inventory"]'], leaf: ['[onclick^="sbGo(\'inventory\',\'retn\'"]'], view: 'allret-card'}
+    {key: 'ret', ids: () => (window.somiReqs || []).map(o => o.id), up: ['#main-nav [data-tab="inventory"]', '#sb-inventory [data-g="ret"]'], leaf: ['[onclick^="sbGo(\'inventory\',\'retn\'"]'], view: 'allret-card'}
   ];
   /* "দেখা হয়েছে" ইউজার আইডি ধরে সার্ভারে (sess/ইউজার আইডি) থাকে, তাই যে ফোন বা কম্পিউটারেই লগইন করুন একই থাকে */
   let uid = null, seen = {}, since = {}, ready = false, off = null, warned = false;
@@ -10804,10 +10818,16 @@ window.openReturnModal = function (invoiceId) {
 #cust-card td button{display:inline-flex;align-items:center;justify-content:center;min-width:128px;height:28px;margin:2px 4px 2px 0;vertical-align:middle}
 </style>
 <style id="somi-subtab-style">
-/* সব পেজের সাব-ট্যাব অর্ডারের সাব-ট্যাবের মতো */
-#grp-bar .gb-of,#sb-inventory,#sb-offers,#sb-history,#an-bar{gap:0 4px!important;border:2px solid #312e81;border-radius:14px;background:#eef2ff;padding:4px 10px 8px}
-#grp-bar .gb-of button,#sb-inventory button,#sb-offers button,#sb-history button,#an-bar button{padding:8px!important;font-size:12px!important;font-weight:700;border:0!important;border-bottom:3px solid transparent!important;border-radius:0!important;background:transparent!important;color:#475569!important;box-shadow:none!important}
-#grp-bar .gb-of button.on,#sb-inventory button.on,#sb-offers button.on,#sb-history button.on,#an-bar button.on,#grp-bar .gb-of button.bg-indigo-600,#sb-inventory button.bg-indigo-600,#sb-offers button.bg-indigo-600,#sb-history button.bg-indigo-600,#an-bar button.bg-indigo-600{color:#312e81!important;border-bottom-color:#312e81!important}
+/* সব পেজের ট্যাব অর্ডার পেজের মতো */
+.st-wrap{display:block!important;width:100%}
+.st-main{display:flex;gap:4px;margin-bottom:-2px}
+.st-main.solo{margin-bottom:0}
+.st-main .st-tab,#an-bar button{flex:1;max-width:240px;padding:11px 10px;font-size:14px!important;font-weight:700;border:2px solid #cbd5e1!important;border-bottom:0!important;border-radius:14px 14px 0 0!important;background:#fff!important;color:#475569!important;box-shadow:none!important}
+.st-main.solo .st-tab,#an-bar button{border-bottom:2px solid #cbd5e1!important;border-radius:14px!important}
+.st-main .st-tab.on,#an-bar button.bg-indigo-600{background:#312e81!important;border-color:#312e81!important;color:#fff!important}
+.st-box{display:flex;flex-wrap:wrap;column-gap:4px;border:2px solid #312e81;border-radius:0 14px 14px 14px;background:#eef2ff;padding:6px 10px 10px}
+.st-box .st-sub{padding:8px!important;font-size:12px!important;font-weight:700;border:0!important;border-bottom:3px solid transparent!important;border-radius:0!important;background:transparent!important;color:#475569!important}
+.st-box .st-sub.on{color:#312e81!important;border-bottom-color:#312e81!important}
 </style>
 </body>
 </html>
