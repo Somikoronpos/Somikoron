@@ -2268,16 +2268,8 @@ function ordInfo0(id, o) {
   return {id: id, t: o.t || 0, total: o.total || 0, st: o.status, cb: o.status === 'cancelled' ? (me ? 'আপনি নিজে বাতিল করেছেন' : 'দোকান থেকে বাতিল করা হয়েছে') : '', ct: cxh ? cxh.t : 0, rs: o.status === 'cancelled' && !me ? (o.reason || o.cx || '') : ''};
 }
 /* অ্যাকাউন্ট ছাড়া করা পুরোনো অর্ডার: একই মোবাইল নম্বর ও নাম হলে অ্যাকাউন্টে যুক্ত হয় */
-function linkOld() {
-  if (!cu || !db) return Promise.resolve();
-  var uid = cu.uid, key = 'somi_linked_' + uid;
-  var clean = function (s) { return String(s || '').normalize('NFC').toLowerCase().replace(/[\s.]+/g, ''); };
-  var ph = String(cu.email || '').replace(/^c/, '').replace(/@.*$/, ''), nm = clean(cu.displayName);
-  if (!nm || ls.get(key, 0)) return Promise.resolve();
-  return db.collection('orders').where('phone', '==', ph).get().then(function (sn) {
-    return Promise.all(sn.docs.filter(function (d) { var o = d.data(); return !o.uid && clean(o.name) === nm; }).map(function (d) { return d.ref.update({uid: uid}); }));
-  }).then(function () { ls.set(key, 1); }).catch(function () {});
-}
+/* নিরাপত্তা: শুধু নিজের অ্যাকাউন্ট থেকে করা অর্ডার দেখানো হয়, ফোন নম্বর মিলিয়ে নয় */
+function linkOld() { return Promise.resolve(); }
 function acctOrders(boxId) {
   if (!cu || !db) return;
   var uid = cu.uid, box = $(boxId); if (!box) return;
@@ -2551,6 +2543,7 @@ function drawTrack(id, o) {
       return '<div class="st ' + cls + '"><div class="dot">' + (cls === 'done' ? '✓' : bn(i + 1)) + '</div><div><b>' + esc(lab) + '</b><small>' + (times[st[0]] ? dt(times[st[0]]) + ' • ' : '') + esc(cls === 'todo' ? '' : sub) + '</small></div></div>';
     }).join('') + '</div>';
   }
+  if ((o.cour || o.trk) && !cancelled) h += '<div class="ban in" style="margin-bottom:12px">🚚 ' + (o.cour ? 'কুরিয়ার: <b>' + esc(o.cour) + '</b>' : '') + (o.trk ? '<br>ট্র্যাকিং নম্বর: <b style="user-select:all">' + esc(o.trk) + '</b>' : '') + '</div>';
   h += '<div class="h2">পণ্যসমূহ</div>' + (o.items || []).map(function (x) {
     return '<div class="ln"><div class="t"><b>' + esc(x.name) + '</b>' + esc(x.color || '') + (x.size && x.size !== 'No Size' ? ' • ' + esc(x.size) : '') + (x.measure ? ' × ' + esc(x.measure) : '') + ' — ' + bn(x.qty) + ' পিস</div><b>' + money(x.qty * x.price) + '</b></div>';
   }).join('');
