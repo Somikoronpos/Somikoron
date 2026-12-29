@@ -2167,17 +2167,53 @@ function accHead() {
   var lg = ($('logo') || {}).src || '';
   return '<div style="position:relative;margin:-16px -16px 14px;padding:22px 20px 18px;border-radius:20px 20px 0 0;background:linear-gradient(135deg,#fffaf0,#fdebd0 60%,#fff6e6);border-bottom:3px solid #ea7a1a"><button class="x" type="button" data-act="closeSheet" aria-label="বন্ধ" style="position:absolute;top:10px;right:10px;background:rgba(255,255,255,.55)">✕</button><div style="display:flex;flex-direction:column;align-items:center;gap:6px;width:100%"><img src="' + esc(lg) + '" style="height:64px;width:auto;max-width:100%;display:block;object-fit:contain;filter:drop-shadow(0 1px 2px rgba(15,23,42,.28))" alt="সমীকরণ"><div style="font-size:9px;letter-spacing:.22em;color:#b45309;font-weight:700">THE EQUATION OF MODERN WEAR</div></div></div>';
 }
+/* নতুন অ্যাকাউন্ট ফর্ম: বিবাহবার্ষিকী, ঠিকানা, ছবি */
+var su = {};
+window.suSet = function (k, v) { su[k] = v; if (k === 'div') { su.dist = ''; su.thana = ''; } if (k === 'dist') su.thana = ''; if (k === 'div' || k === 'dist') $('su-geo').innerHTML = suGeo(); };
+function suIn(k, label, type) { return '<div class="f"><label>' + label + '</label><input type="' + (type || 'text') + '" value="' + esc(su[k] || '') + '" oninput="suSet(\'' + k + '\',this.value)"></div>'; }
+function suSel(k, label, list, ph) { return '<div class="f"><label>' + label + '</label><select onchange="suSet(\'' + k + '\',this.value)">' + geoOpts(list, su[k], ph) + '</select></div>'; }
+function suGeo() {
+  var t = LL('থানা / উপজেলা', 'Thana / Upazila') + ' *';
+  return suSel('div', LL('বিভাগ', 'Division') + ' *', Object.keys(GEO), LL('বিভাগ বাছুন', 'Select division')) + suSel('dist', LL('জেলা', 'District') + ' *', GEO[su.div] || [], LL('জেলা বাছুন', 'Select district')) +
+    (TH[su.dist] ? suSel('thana', t, TH[su.dist], LL('থানা বাছুন', 'Select thana')) : suIn('thana', t));
+}
+function suExtra() {
+  return '<div class="h2" style="margin:10px 0 4px">📍 ' + LL('ডেলিভারি ঠিকানা', 'Delivery address') + ' *</div><div id="su-geo">' + suGeo() + '</div>' + suIn('address', LL('বাসা, রোড, এলাকা', 'House, road, area') + ' *') +
+    '<div class="h2" style="margin:12px 0 4px">' + LL('ঐচ্ছিক (চাইলে দিন)', 'Optional') + '</div>' +
+    '<div class="f"><label>🎂 ' + LL('জন্মতারিখ', 'Date of birth') + '</label><input id="ac-d" type="date" value="' + esc(su.d || '') + '" oninput="suSet(\'d\',this.value)"></div>' +
+    suIn('m', '💍 ' + LL('বিবাহবার্ষিকী', 'Marriage anniversary'), 'date') +
+    '<div class="f"><label>📷 ' + LL('প্রোফাইল ছবি', 'Profile picture') + '</label><input type="file" accept="image/*" onchange="suPic(this.files[0])"></div>';
+}
+window.suPic = function (f) {
+  if (!f) return;
+  var img = new Image(), url = URL.createObjectURL(f);
+  img.onload = function () { var cv = document.createElement('canvas'), m = Math.min(img.width, img.height); cv.width = cv.height = 160; cv.getContext('2d').drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, 0, 0, 160, 160); su.pic = cv.toDataURL('image/jpeg', 0.8); URL.revokeObjectURL(url); };
+  img.src = url;
+};
+function suHasAddr() { return !!(su.div || su.dist || su.thana || (su.address || '').trim()); }
+function suSave(phone, name, dob) {
+  var data = {n: name.slice(0, 60)};
+  if (dob) data.d = dob;
+  if (su.m) data.m = su.m;
+  if (suHasAddr()) {
+    data.a = {home: {name: name.slice(0, 80), phone: phone, div: su.div, dist: su.dist, thana: su.thana.trim().slice(0, 60), address: su.address.trim().slice(0, 200)}, def: 'home'};
+    ['div', 'dist', 'thana', 'address'].forEach(function (k) { form[k] = data.a.home[k]; });
+    form.method = 'home'; form.loc = geoLoc(); ls.set('somi_form', form);
+  }
+  if (su.pic) db.doc('cphoto/' + phone).set({ph: phone, p: su.pic}).then(function () { acPhoto = su.pic; su = {}; }).catch(function () {});
+  return profSave(phone, data).then(function () { return profLoad(true); }).catch(function () { toast(LL('ঠিকানা সেভ হয়নি, অ্যাকাউন্ট থেকে আবার দিন', 'Profile not saved, please add it from My account')); });
+}
 function acctSheet(mode, msg) {
   if (typeof firebase === 'undefined' || !firebase.auth) { toast('অ্যাকাউন্ট সিস্টেম লোড হয়নি — পেজ রিফ্রেশ করুন'); return; }
   if (cu) return acctHome();
   mode = mode || 'login';
   var h = accHead() + '<div class="opts" style="margin-bottom:8px"><button class="opt' + (mode === 'login' ? ' on' : '') + '" data-act="acctMode" data-m="login">লগইন</button><button class="opt' + (mode === 'signup' ? ' on' : '') + '" data-act="acctMode" data-m="signup">নতুন অ্যাকাউন্ট</button></div>';
-  if (mode === 'signup') h += '<div class="f"><label>আপনার নাম</label><input id="ac-n" autocomplete="name" value="' + esc(form.name || '') + '"></div><div class="f"><label>🎂 জন্মতারিখ (ঐচ্ছিক)</label><input id="ac-d" type="date"></div>';
-  h += '<div class="f"><label>মোবাইল নম্বর</label><input id="ac-p" type="tel" inputmode="numeric" autocomplete="username" placeholder="01XXXXXXXXX" value="' + esc(form.phone || '') + '"></div>' +
+  if (mode === 'signup') h += '<div class="f"><label>' + LL('আপনার নাম', 'Your name') + ' *</label><input id="ac-n" autocomplete="name" value="' + esc(form.name || '') + '"></div>';
+  h += '<div class="f"><label>মোবাইল নম্বর' + (mode === 'signup' ? ' *' : '') + '</label><input id="ac-p" type="tel" inputmode="numeric" autocomplete="username" placeholder="01XXXXXXXXX" value="' + esc(form.phone || '') + '"></div>' +
     '<div class="f"><label>পাসওয়ার্ড' + (mode === 'signup' ? ' (কমপক্ষে ৬ অক্ষর)' : '') + '</label><input id="ac-w" type="password" autocomplete="' + (mode === 'signup' ? 'new-password' : 'current-password') + '"></div>';
   if (mode === 'signup') h += '<div class="f"><label>পাসওয়ার্ড আবার লিখুন</label><input id="ac-w2" type="password" autocomplete="new-password"></div>' +
     '<div class="f"><label>🔐 নিরাপত্তা প্রশ্ন (পাসওয়ার্ড ভুলে গেলে লাগবে)</label><select id="ac-q">' + REC_Q.map(function (q) { return '<option>' + esc(q) + '</option>'; }).join('') + '</select></div>' +
-    '<div class="f"><label>প্রশ্নের উত্তর (মনে রাখবেন)</label><input id="ac-a" autocomplete="off"></div>';
+    '<div class="f"><label>প্রশ্নের উত্তর (মনে রাখবেন)</label><input id="ac-a" autocomplete="off"></div>' + suExtra();
   h += '<div id="ac-m" class="mini" style="color:#dc2626;min-height:18px;margin:6px 0">' + esc(msg || '') + '</div>' +
     '<button class="btn" id="ac-go" data-act="acctGo" data-m="' + mode + '">' + (mode === 'signup' ? 'অ্যাকাউন্ট খুলুন' : 'লগইন করুন') + '</button>' +
     (mode === 'login' ? '<button type="button" class="chip" style="margin:10px auto 0;display:block" data-act="acctForgot">🔑 পাসওয়ার্ড ভুলে গেছেন?</button>' : '') +
@@ -2243,13 +2279,14 @@ function acctSubmit(mode) {
   var ph = ($('ac-p') || {}).value || '', pw = ($('ac-w') || {}).value || '', say = function (m) { var x = $('ac-m'); if (x) x.textContent = m; };
   if (!phoneOk(ph)) return say('সঠিক মোবাইল নম্বর দিন (01XXXXXXXXX)');
   if (pw.length < 6) return say('পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের দিন');
+  if (mode === 'signup' && (!su.div || !su.dist || !(su.thana || '').trim() || (su.address || '').trim().length < 4)) return say(LL('ডেলিভারি ঠিকানার সব ঘর পূরণ করুন (বিভাগ, জেলা, থানা, বাসা/রোড)', 'Fill in the full delivery address (division, district, thana, house/road)'));
   var nm = '';
   if (mode === 'signup') { nm = (($('ac-n') || {}).value || '').trim(); if (!nm) return say('আপনার নাম লিখুন'); if (pw !== (($('ac-w2') || {}).value || '')) return say('দুটি পাসওয়ার্ড মিলছে না'); var qa = recNorm(($('ac-a') || {}).value); if (qa.length < 6) return say('নিরাপত্তা উত্তর কমপক্ষে ৬ অক্ষর দিন'); }
   acctBusy = true; var b = $('ac-go'); if (b) { b.disabled = true; b.textContent = 'অপেক্ষা করুন...'; }
   var a = AUTH(), em = accEmail(ph), rq = ($('ac-q') || {}).value || '', ra = ($('ac-a') || {}).value || '';
   var dob = ($('ac-d') || {}).value || '';
   var job = mode === 'signup'
-    ? a.createUserWithEmailAndPassword(em, pw).then(function (r) { return r.user.updateProfile({displayName: nm.slice(0, 60)}).then(function () { cu = r.user; form.name = nm; form.phone = normPhone(ph); ls.set('somi_form', form); if (dob) profSave(normPhone(ph), {d: dob, n: nm.slice(0, 60)}).catch(function () {}); return recSave(ph, pw, rq, ra).then(function () { recErr = ''; }, function (e) { recErr = (e && (e.code || e.message)) || 'unknown'; console.error('recSave', e); }); }); })
+    ? a.createUserWithEmailAndPassword(em, pw).then(function (r) { return r.user.updateProfile({displayName: nm.slice(0, 60)}).then(function () { cu = r.user; form.name = nm; form.phone = normPhone(ph); ls.set('somi_form', form); suSave(normPhone(ph), nm, dob); return recSave(ph, pw, rq, ra).then(function () { recErr = ''; }, function (e) { recErr = (e && (e.code || e.message)) || 'unknown'; console.error('recSave', e); }); }); })
     : a.signInWithEmailAndPassword(em, pw);
   job.then(function () {
     acctBusy = false; toast(mode === 'signup' ? 'অ্যাকাউন্ট তৈরি হয়েছে ✓' : 'লগইন হয়েছে ✓');
