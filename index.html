@@ -6362,7 +6362,7 @@ const fmtTs = ts => { if (!ts) return ''; const d = new Date(+ts), p = n => Stri
    ===================================================================== */
 const CFG = {
     inventory: [['main', '📦 ক্রয় ও কস্টিং', ['pur-card']], ['stock', '📊 স্টক / ইনভেন্টরি', ['stk-card']], ['photo', '🖼 প্রোডাক্টের ছবি', ['ph-card']], ['loss', '⚠ নষ্ট / ক্ষতিগ্রস্ত', ['ls-card']], ['retn', '↩ রিটার্ন ও এক্সচেঞ্জ', ['hold-card', 'allret-card', 'rl-card', 'ret-card']], ['lots', '🚚 লটের ইতিহাস', ['lh-card']], ['rec', '🧾 কেনার ইনভয়েস ও সাপ্লায়ার', ['tab-records']]],
-    history: [['stg', '📋 অর্ডার স্ট্যাটাস', ['stg-card']], ['inv', '🧾 বিক্রির মেমো ও রিপোর্ট', ['rpt-bar', 'pdf-report-area']], ['cust', '👥 কাস্টমার খাতা', ['cust-card', 'bday-card']], ['cod', '🚚 কুরিয়ার পাওনা', ['cod-card']], ['acart', '🛒 ফেলে রাখা কার্ট', ['acart-card']], ['rvdue', '⭐ রিভিউ বাকি', ['rvdue-card']]],
+    history: [['stg', '📋 অর্ডার স্ট্যাটাস', ['stg-card']], ['inv', '🧾 বিক্রির মেমো ও রিপোর্ট', ['rpt-bar', 'pdf-report-area']], ['cust', '👥 কাস্টমার খাতা', ['cust-card', 'bday-card']], ['cod', '🚚 কুরিয়ার পাওনা', ['cod-card']], ['acart', '🛒 ফেলে রাখা কার্ট', ['acart-card']], ['rvdue', '⭐ রিভিউ বাকি', ['rvdue-card']], ['prof', '👤 কাস্টমার প্রোফাইল', ['prof-card']]],
     offers: [['season', '🏷 সিজন অফার', ['of-card']], ['combo', '🎁 কম্বো অফার', ['cb-card']], ['cpn', '🎟 কুপন', ['cpn-card']], ['cust', '👤 কাস্টমার অফার', ['co-sec']], ['online', '🛍️ অনলাইন অফার', ['onoff-card']], ['dlv', '🚚 ডেলিভারি চার্জ', ['dlv-card']], ['retd', '↩ রিটার্ন দিন ও দোকানের তথ্য', ['retd-card']], ['shop', '🛍️ অনলাইন শপ সেটআপ', []]]
 };
 const act = { inventory: 'main', history: 'stg', offers: 'season' };
@@ -6372,7 +6372,7 @@ function organize(tab) {
     let bar = $('sb-' + tab);
     if (!bar) { bar = document.createElement('div'); bar.id = 'sb-' + tab; bar.className = 'flex flex-wrap gap-2'; sec.prepend(bar); }
     else if (sec.firstElementChild !== bar) sec.prepend(bar);
-    const adm = isAdmin(), only = k => k === 'lots' || k === 'rec';
+    const adm = isAdmin(), only = k => k === 'lots' || k === 'rec' || k === 'prof';
     const ob = document.querySelector('#main-nav [data-tab="online"]'), web = !!ob && !ob.classList.contains('hidden') && ob.style.display !== 'none';
     if (!adm && only(act[tab])) act[tab] = 'main';
     if (bar.dataset.act !== act[tab] + adm + web) {
@@ -10166,6 +10166,7 @@ window.somiShrinkVideo = async function (file) {
 <script id="somi-bday">
 /* কাস্টমার প্রোফাইল: এক নম্বরে এক সারি (জন্মদিন, বিবাহবার্ষিকী, জেন্ডার, ঠিকানা) */
 (function () {
+  const isAdmin = () => !!(window.CUR_USER && window.CUR_USER.role === 'admin');
   const $ = id => document.getElementById(id);
   const esc = x => String(x == null ? '' : x).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const bn = n => Number(n).toLocaleString('bn-BD', {useGrouping: false});
@@ -10178,7 +10179,7 @@ window.somiShrinkVideo = async function (file) {
     m: {ic: '💍', name: 'বিবাহবার্ষিকী', key: 'wm', msg: 'anMsg', def: 'শুভ বিবাহবার্ষিকী {name}! 💍 আপনাদের জন্য সমীকরণে বিশেষ অফার চলছে। একবার ঘুরে যান।', hi: n => '💍 শুভ বিবাহবার্ষিকী ' + n + '!'}};
   let rows = [], at = 0, err = '';
   const fail = () => showToast('কাস্টমারের তথ্য সেভ হয়নি (Firebase Rules দেখুন)', 'warning');
-  function put(ph, data) { const f = fs(); if (!f) return fail(); return f.doc('cdob/' + ph).set(Object.assign(data, {ph: ph, t: Date.now()}), {merge: true}).then(() => { at = 0; return true; }, fail); }
+  function put(ph, data) { const f = fs(); if (!f) return fail(); return f.doc('cdob/' + ph).set(Object.assign(data, {ph: ph, t: Date.now(), by: 's'}), {merge: true}).then(() => { at = 0; return true; }, fail); }
 
   function hook() {
     const sale = window.completeSale; if (typeof sale !== 'function') return;
@@ -10199,7 +10200,7 @@ window.somiShrinkVideo = async function (file) {
   const view = window.custView;
   if (view) window.custView = function (p) {
     const r = view.apply(this, arguments), box = document.querySelector('#cust-ov > div'), ph = phone(p), f = fs();
-    if (!box || !f || !valid(ph)) return r;
+    if (!box || !f || !valid(ph) || !isAdmin()) return r;
     const el = document.createElement('div'); el.className = 'rounded-xl border border-slate-200 p-3 text-xs space-y-2'; el.innerHTML = 'প্রোফাইল লোড হচ্ছে...'; box.appendChild(el);
     Promise.all([f.doc('cdob/' + ph).get(), f.doc('cphoto/' + ph).get().catch(() => null)]).then(res => {
       const v = res[0].exists ? res[0].data() : {}, pic = res[1] && res[1].exists ? res[1].data().p : '';
@@ -10258,13 +10259,88 @@ window.somiShrinkVideo = async function (file) {
     const tab = $('tab-history'); if (!tab || typeof appState === 'undefined') return;
     let c = $('bday-card');
     if (!c) { c = document.createElement('div'); c.id = 'bday-card'; c.className = 'sb-off bg-white rounded-2xl border border-slate-200 p-4'; tab.appendChild(c); draw(); }
-    if (!c.classList.contains('sb-off') && !tab.classList.contains('hidden') && Date.now() - at > 60000) load();
+    c.style.display = isAdmin() ? '' : 'none';
+    if (isAdmin() && !c.classList.contains('sb-off') && !tab.classList.contains('hidden') && Date.now() - at > 60000) load();
+  }, 700);
+})();
+</script>
+<script id="somi-prof">
+/* কাস্টমার প্রোফাইল — শুধু অ্যাডমিন: অ্যাকাউন্ট, অনলাইন অর্ডার ও দোকানের ইনভয়েস মিলিয়ে এক নম্বরে এক সারি */
+(function () {
+  const isAdmin = () => !!(window.CUR_USER && window.CUR_USER.role === 'admin');
+  const $ = id => document.getElementById(id);
+  const esc = x => String(x == null ? '' : x).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const bn = n => Number(n).toLocaleString('bn-BD');
+  const fs = () => window.FB_MODE && window.firebase && firebase.apps.length ? firebase.firestore() : null;
+  const phone = p => String(p || '').replace(/\D/g, '').slice(-11);
+  const valid = p => /^01[3-9]\d{8}$/.test(p);
+  const day = d => /^\d{4}-\d{2}-\d{2}$/.test(d || '') ? d.split('-').reverse().join('/') : '';
+  const ago = t => { const m = Math.max(1, Math.round((Date.now() - t) / 60000)); return m < 60 ? bn(m) + ' মিনিট আগে' : m < 1440 ? bn(Math.floor(m / 60)) + ' ঘণ্টা আগে' : bn(Math.floor(m / 1440)) + ' দিন আগে'; };
+  const KEY = 'somi_prof_seen';
+  const seen = () => { try { return +localStorage.getItem(KEY) || 0; } catch (e) { return 0; } };
+  let rows = [], at = 0, err = '', q = '', f = 'all', since = null, show = 100;
+
+  async function load() {
+    const db = fs(); if (!db || !isAdmin()) return;
+    at = Date.now(); err = '';
+    const all = {}, get = p => all[p] || (all[p] = {ph: p, orders: 0, shop: 0});
+    const read = async (query, each) => { try { (await query.get()).docs.forEach(x => each(x.data(), x.id)); } catch (e) { err = e.code === 'permission-denied' ? 'কিছু তথ্য দেখার অনুমতি নেই। Firebase Rules আপডেট করুন।' : 'সব তথ্য লোড হয়নি: ' + (e.code || e.message); } };
+    await Promise.all([
+      read(db.collection('cdob'), v => { if (valid(v.ph)) Object.assign(get(v.ph), {p: v}); }),
+      read(db.collection('recov'), (v, id) => { if (valid(id)) get(id).acct = true; }),
+      read(db.collection('cphoto'), v => { if (valid(v.ph) && /^data:image\/jpeg;base64,/.test(v.p || '')) get(v.ph).pic = v.p; }),
+      read(db.collection('orders').orderBy('t', 'desc').limit(1000), v => { const p = phone(v.phone); if (valid(p) && v.status !== 'cancelled') { const r = get(p); r.orders++; r.on = r.on || v.name; } })
+    ]);
+    (appState.sales || []).forEach(x => { const p = phone(x.phone); if (valid(p) && !somiOnl(x)) { const r = get(p); r.shop++; r.sn = r.sn || x.customer || x.customerName; } });
+    rows = Object.values(all).map(r => Object.assign(r, {n: (r.p && r.p.n) || r.on || r.sn || '', t: (r.p && r.p.t) || 0, acct: r.acct || !!(r.p && r.p.by === 'c')})).sort((a, b) => b.t - a.t || String(a.n).localeCompare(String(b.n)));
+    if (since === null) since = seen();
+    window.somiProfNew = rows.filter(r => r.t > since && r.p && r.p.by === 'c').length;
+    list();
+  }
+  function list() {
+    const box = $('prof-list'); if (!box) return;
+    const s = q.trim().toLowerCase();
+    const l = rows.filter(r => (f === 'all' || (f === 'acct' ? r.acct : r.orders + r.shop > 0)) && (!s || (r.n + ' ' + r.ph).toLowerCase().includes(s)));
+    box.innerHTML = (err ? '<p class="text-xs text-rose-600">' + esc(err) + '</p>' : '') + '<p class="text-xs text-slate-500">মোট ' + bn(l.length) + ' জন</p>' + l.slice(0, show).map(r => {
+      const p = r.p || {}, info = [day(p.d) && '🎂 ' + day(p.d), day(p.m) && '💍 ' + day(p.m), {male: 'পুরুষ', female: 'নারী', other: 'অন্যান্য'}[p.g]].filter(Boolean).join(' · ');
+      const adr = ['home', 'office'].map(k => { const a = p.a && p.a[k]; return a ? '<div>' + (k === 'home' ? '🏠 ' : '🏢 ') + esc([a.name, a.phone, a.address, a.thana, a.dist].filter(Boolean).join(', ')) + '</div>' : ''; }).join('');
+      return '<div class="flex gap-2 border-t mt-2 pt-2 text-xs">' + (r.pic ? '<img src="' + esc(r.pic) + '" class="w-10 h-10 rounded-full">' : '<span class="text-2xl">👤</span>') + '<div class="flex-1"><b class="text-sm">' + esc(r.n || 'নাম নেই') + '</b> · ' + esc(r.ph) + (r.t > since && p.by === 'c' ? ' <span class="px-1.5 rounded bg-rose-600 text-white font-bold">নতুন</span>' : '') +
+        '<div class="text-slate-500">' + [r.acct ? '✅ অ্যাকাউন্ট আছে' : 'অ্যাকাউন্ট নেই', r.orders ? 'অনলাইন অর্ডার ' + bn(r.orders) : '', r.shop ? 'দোকানে ' + bn(r.shop) : ''].filter(Boolean).join(' · ') + '</div>' + (info ? '<div>' + info + '</div>' : '') + adr +
+        (r.t ? '<div class="text-slate-400">' + (p.by === 'c' ? 'কাস্টমার নিজে' : p.by === 's' ? 'দোকান থেকে' : 'আপডেট') + ' · ' + ago(r.t) + '</div>' : '') + '</div></div>';
+    }).join('') + (l.length > show ? '<button type="button" data-pf="more" class="mt-2 px-3 py-1.5 rounded-lg bg-slate-100 text-xs font-bold">আরও দেখুন</button>' : '');
+  }
+  function frame(c) {
+    c.innerHTML = '<div class="flex flex-wrap gap-2 items-center mb-2"><input id="prof-q" placeholder="নাম বা নম্বর দিয়ে খুঁজুন" class="flex-1 min-w-0 border border-slate-300 rounded-lg px-3 py-1.5 text-sm">' +
+      [['all', 'সব'], ['acct', 'অ্যাকাউন্ট আছে'], ['buy', 'অর্ডার করেছে']].map(x => '<button type="button" data-pf="' + x[0] + '" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700">' + x[1] + '</button>').join('') + '<button type="button" data-pf="re" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700">↻</button></div><div id="prof-list"></div>';
+    paint();
+  }
+  const paint = () => document.querySelectorAll('#prof-card [data-pf]').forEach(b => { const on = b.dataset.pf === f; ['bg-indigo-600', 'text-white'].forEach(x => b.classList.toggle(x, on)); ['bg-slate-100', 'text-slate-700'].forEach(x => b.classList.toggle(x, !on)); });
+  document.addEventListener('input', e => { if (e.target.id === 'prof-q') { q = e.target.value; show = 100; list(); } });
+  document.addEventListener('click', e => {
+    const b = e.target.closest('#prof-card [data-pf]'); if (!b) return;
+    const k = b.dataset.pf;
+    if (k === 're') load(); else if (k === 'more') { show += 100; list(); } else { f = k; show = 100; paint(); list(); }
+  });
+  let open = false;
+  setInterval(() => {
+    const tab = $('tab-history'); if (!tab || typeof appState === 'undefined') return;
+    let c = $('prof-card');
+    if (!c) { c = document.createElement('div'); c.id = 'prof-card'; c.className = 'sb-off bg-white rounded-2xl border border-slate-200 p-4'; tab.appendChild(c); frame(c); }
+    if (!isAdmin()) { if (rows.length) { rows = []; at = 0; window.somiProfNew = 0; frame(c); } c.style.display = 'none'; return; } /* অন্য কেউ লগইন করলে তথ্য মুছে যায় */
+    c.style.display = '';
+    const vis = !c.classList.contains('sb-off') && !tab.classList.contains('hidden');
+    const inAll = window.somiMode === 'all' && !tab.classList.contains('hidden');
+    if ((vis && (!open || Date.now() - at > 60000)) || (inAll && !at)) load();
+    if (vis && !open) try { localStorage.setItem(KEY, Date.now()); } catch (e) {}
+    if (!vis && open) { since = seen(); window.somiProfNew = 0; }
+    open = vis;
   }, 700);
 })();
 </script>
 <script id="somi-merge">
 /* অর্ডার ও রিপোর্ট এক জায়গায়, সব রিটার্ন এক তালিকায়, স্টক সতর্কতা এক কার্ডে */
 (function () {
+  const isAdmin = () => !!(window.CUR_USER && window.CUR_USER.role === 'admin');
   const $ = id => document.getElementById(id);
   const esc = x => String(x == null ? '' : x).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const nav = t => document.querySelector('.nav-btn[data-tab="' + t + '"]');
@@ -10274,7 +10350,7 @@ window.somiShrinkVideo = async function (file) {
     {main: 'history', other: 'online', name: 'অর্ডার', items: [['history', '🏬 দোকানের অর্ডার'], ['online', '🌐 অনলাইন অর্ডার']]}];
   /* অর্ডার: দোকান (শুধু মেমো) | অনলাইন (স্ট্যাটাস সহ) | সব মেমো */
   const SUBS = {web: [], shop: [],
-    onl: [['stg', '📋 অর্ডার স্ট্যাটাস'], ['cod', '🚚 কুরিয়ার পাওনা'], ['acart', '🛒 ফেলে রাখা কার্ট'], ['rvdue', '⭐ রিভিউ বাকি']], all: [['inv', '🧾 সব মেমো ও রিপোর্ট'], ['cust', '👥 সব কাস্টমার খাতা']]};
+    onl: [['stg', '📋 অর্ডার স্ট্যাটাস'], ['cod', '🚚 কুরিয়ার পাওনা'], ['acart', '🛒 ফেলে রাখা কার্ট'], ['rvdue', '⭐ রিভিউ বাকি']], all: [['inv', '🧾 সব মেমো ও রিপোর্ট'], ['cust', '👥 সব কাস্টমার খাতা'], ['prof', '👤 কাস্টমার প্রোফাইল']]};
   const sub = {shop: 'inv', onl: 'stg', all: 'inv'};
   const mode = () => shown('online') ? 'web' : (window.somiMode = window.somiMode || 'onl');
   const btn = (attr, label, on) => '<button type="button" ' + attr + ' class="px-4 py-2 rounded-xl text-xs font-bold ' + (on ? 'bg-indigo-600 text-white' : 'bg-white border border-slate-300 text-slate-700') + '">' + label + '</button>';
@@ -10290,18 +10366,18 @@ window.somiShrinkVideo = async function (file) {
     let h = canOffers() ? '' : '<div class="gb-util">' + b('data-m="web"', '🛍️ অনলাইন শপ সেটআপ', 'gb-link', m === 'web') + '</div>';
     h += '<div class="gb-main' + (SUBS[m].length ? '' : ' solo') + '">' + b('data-m="shop"', '🏬 দোকানের অর্ডার', 'gb-tab', m === 'shop') + b('data-m="onl"', '🌐 অনলাইন অর্ডার', 'gb-tab', m === 'onl') + b('data-m="all"', '👥 কাস্টমার ও মেমো', 'gb-tab', m === 'all') + '</div>';
     if (!SUBS[m].length) return h;
-    h += '<div class="gb-box"><div class="gb-subs">' + SUBS[m].map(([k, l]) => b('data-sub="' + k + '"', l, 'gb-sub', cur === k)).join('') + '</div>';
+    h += '<div class="gb-box"><div class="gb-subs">' + SUBS[m].filter(([k]) => k !== 'prof' || isAdmin()).map(([k, l]) => b('data-sub="' + k + '"', l + (k === 'prof' && window.somiProfNew ? ' (' + window.somiProfNew.toLocaleString('bn-BD') + ' নতুন)' : ''), 'gb-sub', cur === k)).join('') + '</div>';
     if (m === 'onl' && cur === 'stg') h += '<div class="gb-chips">' + [['', 'সব'], ['pickup', '🏬 দোকান থেকে নেবে'], ['courier', '🚚 কুরিয়ারে যাবে']].map(([k, l]) => {
       const c = appState.sales.filter(s => (s.orderStatus || 'Active') === 'Active' && somiOnl(s) && (!k || (k === 'pickup') === (s.location === 'shop_pickup'))).length;
       return b('data-d="' + k + '"', l + ' (' + c + ')', 'gb-chip', (window.somiDlv || '') === k);
     }).join('') + '</div>';
-    if (m === 'all') h += '<div class="gb-chips">' + [['', 'সব'], ['shop', '🏬 দোকান'], ['onl', '🌐 অনলাইন']].map(([k, l]) => b('data-f="' + k + '"', l, 'gb-chip', (window.somiAllF || '') === k)).join('') + '</div>';
+    if (m === 'all' && cur !== 'prof') h += '<div class="gb-chips">' + [['', 'সব'], ['shop', '🏬 দোকান'], ['onl', '🌐 অনলাইন']].map(([k, l]) => b('data-f="' + k + '"', l, 'gb-chip', (window.somiAllF || '') === k)).join('') + '</div>';
     return h + '</div>';
   }
   function hideSubs() {
     const b = document.querySelector('[onclick^="sbGo(\'history\'"]'); if (b) b.parentElement.style.display = 'none';
     if (shown('history')) {
-      const c = document.getElementById({stg: 'stg-card', inv: 'rpt-bar', cust: 'cust-card', cod: 'cod-card', acart: 'acart-card', rvdue: 'rvdue-card'}[sub[mode()]]);
+      const c = document.getElementById({stg: 'stg-card', inv: 'rpt-bar', cust: 'cust-card', cod: 'cod-card', acart: 'acart-card', rvdue: 'rvdue-card', prof: 'prof-card'}[sub[mode()]]);
       if (c && c.classList.contains('sb-off')) sbGo('history', sub[mode()]);
     }
     const th = document.getElementById('sm-th-history'); if (th) th.style.display = mode() === 'onl' ? '' : 'none';

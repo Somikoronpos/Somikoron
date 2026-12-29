@@ -2691,7 +2691,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') { navigator.
 /* ---------- আমার অ্যাকাউন্ট: প্রোফাইল, ঠিকানা, ছবি, অর্ডারের ভাগ ---------- */
 var acProf = null, acProfPh = '', acPhoto = '', acList = null, acCat = 'all', adEd = null;
 function acPh() { return cu ? String(cu.email || '').replace(/^c/, '').replace(/@.*$/, '') : ''; }
-function profSave(ph, data) { data.ph = ph; data.t = Date.now(); return db.doc('cdob/' + ph).set(data, {merge: true}); }
+function profSave(ph, data) { data.ph = ph; data.t = Date.now(); data.by = 'c'; return db.doc('cdob/' + ph).set(data, {merge: true}); }
 function profLoad(force) {
   var ph = acPh();
   if (!ph || !db) { acProf = null; acProfPh = ''; acPhoto = ''; return Promise.resolve(); }
@@ -2700,6 +2700,7 @@ function profLoad(force) {
   return Promise.all([db.doc('cdob/' + ph).get(), db.doc('cphoto/' + ph).get().catch(function () { return null; })]).then(function (r) {
     if (ph !== acPh()) return;
     acProf = r[0].exists ? r[0].data() : {};
+    if (!r[0].exists && cu && cu.displayName) profSave(ph, {n: String(cu.displayName).slice(0, 60)}).catch(function () {}); /* অ্যাকাউন্ট থাকলেই প্রোফাইলের সারি */
     acPhoto = r[1] && r[1].exists ? r[1].data().p || '' : '';
     var def = acProf.a && acProf.a.def, ad = def && acProf.a[def];
     if (ad && !form.address) useAddr(def);
