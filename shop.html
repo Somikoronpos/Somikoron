@@ -2211,17 +2211,27 @@ function suSave(phone, name, dob) {
 }
 /* স্পেশাল ডে: বিবাহবার্ষিকী m-এ, বাকিগুলো sp-তে থাকে */
 var SP = [['ann', 'বিবাহবার্ষিকী', 'Marriage anniversary'], ['spouse', 'জীবনসঙ্গীর জন্মদিন', "Spouse's birthday"], ['father', 'বাবার জন্মদিন', "Father's birthday"], ['mother', 'মায়ের জন্মদিন', "Mother's birthday"], ['child', 'সন্তানের জন্মদিন', "Child's birthday"], ['parents', 'বাবা-মায়ের বিবাহবার্ষিকী', "Parents' anniversary"], ['other', 'অন্যান্য', 'Other']];
-var spO = {}, spK = 'ann';
+var spO = {}, spRows = [''];
 function spVal(k) { return (k === 'ann' ? spO.m : (spO.sp || {})[k]) || ''; }
-function spSaved() { return SP.filter(function (x) { return spVal(x[0]); }).map(function (x) { return '✓ ' + LL(x[1], x[2]) + ': ' + spVal(x[0]).split('-').reverse().join('/'); }).join('<br>'); }
-window.spPick = function (k) { spK = k; $('sp-d').disabled = false; $('sp-d').value = spVal(k); };
-window.spSet = function (v) { if (spK === 'ann') spO.m = v; else { spO.sp = spO.sp || {}; spO.sp[spK] = v; } $('sp-list').innerHTML = spSaved(); };
-function spHtml(o) {
-  spO = o; spK = '';
-  return '<div class="f"><select onchange="spPick(this.value)"><option value="" selected disabled hidden>🎉 ' + LL('স্পেশাল ডে বাছুন', 'Choose a special day') + '</option>' + SP.map(function (x) { return '<option value="' + x[0] + '">' + LL(x[1], x[2]) + '</option>'; }).join('') + '</select></div>' +
-    '<div class="f"><input id="sp-d" type="date" disabled oninput="spSet(this.value)"></div><div id="sp-list" class="mini" style="margin-bottom:8px">' + spSaved() + '</div>';
+function spPut(k, v) { if (!k) return; if (k === 'ann') spO.m = v; else { spO.sp = spO.sp || {}; spO.sp[k] = v; } }
+function spBox() {
+  return spRows.map(function (k, i) {
+    return '<div class="f"><div style="display:flex;gap:6px;align-items:center;margin-bottom:6px"><select style="flex:1" onchange="spPick(' + i + ',this.value)"><option value="" selected disabled hidden>🎉 ' + LL('স্পেশাল ডে বাছুন', 'Choose a special day') + '</option>' +
+      SP.filter(function (x) { return x[0] === k || spRows.indexOf(x[0]) < 0; }).map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === k ? ' selected' : '') + '>' + LL(x[1], x[2]) + '</option>'; }).join('') + '</select>' +
+      (spRows.length > 1 || k ? '<button type="button" class="chip" aria-label="' + LL('মুছুন', 'Remove') + '" onclick="spDel(' + i + ')">✕</button>' : '') + '</div>' +
+      '<input type="date" value="' + esc(spVal(k)) + '"' + (k ? '' : ' disabled') + ' oninput="spSet(' + i + ',this.value)"></div>';
+  }).join('') + (spRows.length < SP.length ? '<button type="button" class="chip" style="margin-bottom:10px" onclick="spAdd()">➕ ' + LL('আরও স্পেশাল ডে যোগ করুন', 'Add another special day') + '</button>' : '');
 }
-function spNote() { return '<div class="mini" style="margin:0 0 8px">✨ ' + LL('আপনার স্পেশাল দিনগুলোতে সমীকরণ যেন আপনার সাথে থাকতে পারে, তাই তারিখগুলো দিয়ে রাখুন।', 'Share your special dates so Somikoron can be with you on your special days.') + '</div>'; }
+function spDraw() { $('sp-box').innerHTML = spBox(); }
+window.spPick = function (i, k) { var old = spRows[i], v = spVal(old); spPut(old, ''); spRows[i] = k; spPut(k, v || spVal(k)); spDraw(); };
+window.spSet = function (i, v) { spPut(spRows[i], v); };
+window.spAdd = function () { if (spRows.indexOf('') < 0) { spRows.push(''); spDraw(); } };
+window.spDel = function (i) { spPut(spRows[i], ''); spRows.splice(i, 1); if (!spRows.length) spRows = ['']; spDraw(); };
+function spHtml(o) {
+  spO = o; spRows = SP.map(function (x) { return x[0]; }).filter(spVal); if (!spRows.length) spRows = [''];
+  return '<div id="sp-box">' + spBox() + '</div>';
+}
+function spNote() { return '<div class="mini" style="margin:0 0 8px">✨ ' + LL('আপনার স্পেশাল দিনগুলোতে সমীকরণ যেন আপনার সাথে থাকতে পারে, তাই তারিখগুলো দিয়ে রাখুন।', 'Share your special dates so Somikoron can be with you.') + '</div>'; }
 function acctSheet(mode, msg) {
   if (typeof firebase === 'undefined' || !firebase.auth) { toast('অ্যাকাউন্ট সিস্টেম লোড হয়নি — পেজ রিফ্রেশ করুন'); return; }
   if (cu) return acctHome();
