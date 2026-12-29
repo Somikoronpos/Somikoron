@@ -1285,7 +1285,7 @@ function exQty(s) { const m = String((s && s.returnNote) || '').match(/\((\d+) �
 function exOnly(s) { return exQty(s) > 0 && exQty(s) === (Number(s.returnedPieces) || 0); }
 /* অনলাইন অর্ডার = অনলাইন শপ থেকে আসা; দোকান = হাতে বানানো ইনভয়েস */
 function somiOnl(s) { return !!(s && (s.onlineId || String(s.promoNote || '').includes('অনলাইন অর্ডার'))); }
-function somiSrc(s) { return window.somiMode === 'all' || somiOnl(s) === (window.somiMode !== 'shop'); }
+function somiSrc(s) { if (window.somiMode === 'all') return !window.somiAllF || somiOnl(s) === (window.somiAllF === 'onl'); return somiOnl(s) === (window.somiMode !== 'shop'); }
 function somiRetDays() { try { const d = parseInt(((appState.shop || {}).cfg || {}).retDays, 10); return d > 0 ? d : 7; } catch (e) { return 7; } }
 function somiRetWhy() { try { const w = ((appState.shop || {}).cfg || {}).retWhy; if (Array.isArray(w) && w.length) return w; } catch (e) {} return ['পণ্য ছেঁড়া বা ফাটা', 'সেলাই ত্রুটি', 'রঙের ত্রুটি বা দাগ', 'প্রিন্ট ত্রুটি']; }
 function somiRetText() { return somiRetDays().toLocaleString('bn-BD') + ' দিনের মধ্যে ট্যাগ ও প্যাকেট অক্ষত থাকতে হবে। রিটার্ন শুধু এই ত্রুটিতে: ' + somiRetWhy().join(', ') + '। অন্য কারণে (সাইজ, রঙ, ফিটিং) স্টকে থাকা সাপেক্ষে শুধু এক্সচেঞ্জ।'; }
@@ -6980,6 +6980,7 @@ function groups() {
   });
   return [...m.values()];
 }
+window.somiOnCount = () => { const it = (appState.shop && appState.shop.items) || {}; return groups().filter(g => (it[g.pid] || {}).on).length; };
 const me = () => (window.CUR_USER || {}).name || '';
 const shopUrl = src => { try { const u = new URL('shop.html', location.href); if (src) u.searchParams.set('src', src); return u.href; } catch (e) { return 'shop.html'; } };
 const trackUrl = id => shopUrl() + '#track=' + id;
@@ -8946,7 +8947,7 @@ window.somiBold = function (b) {
     },
     online: function () {
       var it = (appState.shop && appState.shop.items) || {}, n = Object.keys(it).filter(function (k) { return it[k].on; }).length;
-      return ['🛍️ অনলাইন শপ সেটআপ', 'ক্যাটালগ, রিভিউ, ওয়ালেট, লিংক ও ক্লিক', chip('অনলাইনে পণ্য', bn(n) + 'টি', 'c4')];
+      return ['🛍️ অনলাইন শপ সেটআপ', 'ক্যাটালগ, রিভিউ, ওয়ালেট, লিংক ও ক্লিক', chip('অনলাইনে পণ্য', bn(window.somiOnCount ? somiOnCount() : n) + 'টি', 'c4')];
     }
   };
   function render() {
@@ -10092,6 +10093,9 @@ window.somiShrinkVideo = async function (file) {
 #grp-bar .gb-subs{display:flex;flex-wrap:wrap;column-gap:4px;border-bottom:1px solid #c7d2fe}
 #grp-bar .gb-sub{padding:8px;border:0;border-bottom:3px solid transparent;border-radius:0;background:transparent;color:#475569}
 #grp-bar .gb-sub.on{color:#312e81;border-bottom-color:#312e81}
+#grp-bar .gb-main.solo{margin-bottom:0}
+#grp-bar .gb-main.solo .gb-tab{border-bottom:2px solid #cbd5e1;border-radius:14px}
+#grp-bar .gb-main.solo .gb-tab.on{border-color:#312e81}
 #grp-bar .gb-of{gap:8px}
 #grp-bar .gb-of button{padding:8px 16px;font-size:14px;border:1px solid #cbd5e1;border-radius:12px;background:#fff;color:#334155}
 #grp-bar .gb-of button.on{background:#1f2a44;border-color:#1f2a44;color:#fff}
@@ -10110,8 +10114,8 @@ window.somiShrinkVideo = async function (file) {
   const GROUPS = [
     {main: 'history', other: 'online', name: 'অর্ডার', items: [['history', '🏬 দোকানের অর্ডার'], ['online', '🌐 অনলাইন অর্ডার']]}];
   /* অর্ডার: দোকান (শুধু মেমো) | অনলাইন (স্ট্যাটাস সহ) | সব মেমো */
-  const SUBS = {web: [], shop: [['inv', '🧾 বিক্রির মেমো ও রিপোর্ট'], ['cust', '👥 কাস্টমার খাতা']],
-    onl: [['stg', '📋 অর্ডার স্ট্যাটাস'], ['inv', '🧾 বিক্রির মেমো ও রিপোর্ট'], ['cust', '👥 কাস্টমার খাতা'], ['cod', '🚚 কুরিয়ার পাওনা']], all: [['inv', '🧾 সব মেমো ও রিপোর্ট'], ['cust', '👥 সব কাস্টমার খাতা']]};
+  const SUBS = {web: [], shop: [],
+    onl: [['stg', '📋 অর্ডার স্ট্যাটাস'], ['cod', '🚚 কুরিয়ার পাওনা']], all: [['inv', '🧾 সব মেমো ও রিপোর্ট'], ['cust', '👥 সব কাস্টমার খাতা']]};
   const sub = {shop: 'inv', onl: 'stg', all: 'inv'};
   const mode = () => shown('online') ? 'web' : (window.somiMode = window.somiMode || 'onl');
   const btn = (attr, label, on) => '<button type="button" ' + attr + ' class="px-4 py-2 rounded-xl text-xs font-bold ' + (on ? 'bg-indigo-600 text-white' : 'bg-white border border-slate-300 text-slate-700') + '">' + label + '</button>';
@@ -10125,13 +10129,14 @@ window.somiShrinkVideo = async function (file) {
     const m = mode(), cur = sub[m];
     const b = (attr, label, cls, on) => '<button type="button" ' + attr + ' class="' + cls + (on ? ' on' : '') + '">' + label + '</button>';
     let h = canOffers() ? '' : '<div class="gb-util">' + b('data-m="web"', '🛍️ অনলাইন শপ সেটআপ', 'gb-link', m === 'web') + '</div>';
-    h += '<div class="gb-main">' + b('data-m="shop"', '🏬 দোকানের অর্ডার', 'gb-tab', m === 'shop') + b('data-m="onl"', '🌐 অনলাইন অর্ডার', 'gb-tab', m === 'onl') + b('data-m="all"', '👥 কাস্টমার ও মেমো', 'gb-tab', m === 'all') + '</div>';
+    h += '<div class="gb-main' + (SUBS[m].length ? '' : ' solo') + '">' + b('data-m="shop"', '🏬 দোকানের অর্ডার', 'gb-tab', m === 'shop') + b('data-m="onl"', '🌐 অনলাইন অর্ডার', 'gb-tab', m === 'onl') + b('data-m="all"', '👥 কাস্টমার ও মেমো', 'gb-tab', m === 'all') + '</div>';
     if (!SUBS[m].length) return h;
     h += '<div class="gb-box"><div class="gb-subs">' + SUBS[m].map(([k, l]) => b('data-sub="' + k + '"', l, 'gb-sub', cur === k)).join('') + '</div>';
     if (m === 'onl' && cur === 'stg') h += '<div class="gb-chips">' + [['', 'সব'], ['pickup', '🏬 দোকান থেকে নেবে'], ['courier', '🚚 কুরিয়ারে যাবে']].map(([k, l]) => {
       const c = appState.sales.filter(s => (s.orderStatus || 'Active') === 'Active' && somiOnl(s) && (!k || (k === 'pickup') === (s.location === 'shop_pickup'))).length;
       return b('data-d="' + k + '"', l + ' (' + c + ')', 'gb-chip', (window.somiDlv || '') === k);
     }).join('') + '</div>';
+    if (m === 'all') h += '<div class="gb-chips">' + [['', 'সব'], ['shop', '🏬 দোকান'], ['onl', '🌐 অনলাইন']].map(([k, l]) => b('data-f="' + k + '"', l, 'gb-chip', (window.somiAllF || '') === k)).join('') + '</div>';
     return h + '</div>';
   }
   function hideSubs() {
@@ -10143,13 +10148,14 @@ window.somiShrinkVideo = async function (file) {
     const th = document.getElementById('sm-th-history'); if (th) th.style.display = mode() === 'onl' ? '' : 'none';
   }
   document.addEventListener('click', e => {
-    const b = e.target.closest('#grp-bar [data-m], #grp-bar [data-sub], #grp-bar [data-d], #grp-bar [data-of]'); if (!b) return;
+    const b = e.target.closest('#grp-bar [data-m], #grp-bar [data-sub], #grp-bar [data-d], #grp-bar [data-of], #grp-bar [data-f]'); if (!b) return;
     const d = b.dataset;
     if (d.of !== undefined) { if (d.of !== 'shop') { switchTab('offers'); sbGo('offers', d.of); } }
     else if (d.d !== undefined) { window.somiDlv = d.d; if (window.stgFil) stgFil('all'); }
     else if (d.m === 'web') switchTab('online');
     else {
-      if (d.m === 'all') window.somiMode = 'all';
+      if (d.f !== undefined) window.somiAllF = d.f;
+      else if (d.m === 'all') window.somiMode = 'all';
 else if (d.m) window.somiMode = d.m; else sub[mode()] = d.sub;
       switchTab('history'); sbGo('history', sub[window.somiMode]); if (window.renderSalesHistory) renderSalesHistory(); if (window.stgFil) stgFil('all');
     }
