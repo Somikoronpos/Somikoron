@@ -5446,10 +5446,21 @@ window.somiCustomers = customers; window.somiIsVip = isVip;
 let custF = 'all', custDays = 30, custCpn = '';
 const waNum = p => { let d = String(p || '').replace(/\D/g, ''); if (d.length < 10) return ''; if (d.startsWith('0')) d = '88' + d; else if (!d.startsWith('880')) d = '880' + d.slice(-10); return d; };
 const daysSince = iso => iso ? Math.floor((Date.now() - new Date(iso).getTime()) / 864e5) : 9999;
+/* যাদের ডেলিভারি হওয়া অনলাইন অর্ডারে রিভিউ বাকি (১০ মিনিটে একবার পড়া হয়) */
+let rvDue = new Set(), rvAt = 0;
+const rvPh = p => String(p || '').replace(/\D/g, '').slice(-11);
+function loadRvDue() {
+    if (!window.FB_MODE || !window.firebase || !firebase.apps.length || !firebase.auth().currentUser || Date.now() - rvAt < 6e5) return;
+    rvAt = Date.now();
+    firebase.firestore().collection('orders').where('status', '==', 'delivered').limit(500).get().then(sn => { rvDue = new Set(sn.docs.map(d => d.data()).filter(o => !o.rv).map(o => rvPh(o.phone))); if (rvDue.size) renderCust(); }).catch(() => { rvAt = 0; });
+}
 window.custWa = function (ph, kind) {
     const c = customers(somiSrc).find(x => x.phone === ph); if (!c) return; const n = waNum(c.phone); if (!n) { toast('সঠিক মোবাইল নম্বর নেই', 'warning'); return; }
     let msg;
-    if (kind === 'due') {
+    if (kind === 'rv') {
+        const u = new URL('shop.html', location.href).href.split('#')[0] + '#review';
+        msg = `আসসালামু আলাইকুম ${c.name},\nসমীকরণ থেকে কেনাকাটার জন্য ধন্যবাদ। আপনার অ্যাকাউন্টে ঢুকে রিভিউগুলো সম্পন্ন করুন:\n${u}\n— সমীকরণ`;
+    } else if (kind === 'due') {
         const dues = c.list.filter(s => s.paymentStatus !== 'Paid');
         msg = `আসসালামু আলাইকুম ${c.name},\nসমীকরণ থেকে আপনার ${M(c.due)} বাকি আছে:\n${dues.map(s => `• ইনভয়েস #${s.invoiceId} — ${M(s.grandTotal)}`).join('\n')}\nঅনুগ্রহ করে সুবিধামতো পরিশোধ করুন। ধন্যবাদ।\n— সমীকরণ`;
     } else {
@@ -5458,13 +5469,14 @@ window.custWa = function (ph, kind) {
     window.open('https://wa.me/' + n + '?text=' + encodeURIComponent(msg), '_blank');
 };
 function renderCust() {
+    loadRvDue();
     const tab = $('tab-history'); if (!tab) return;
     let c = $('cust-card'); if (!c) { tab.insertAdjacentHTML('beforeend', CARD('cust-card', 'কাস্টমার খাতা <span class="font-normal text-xs text-slate-500">(মোবাইল নম্বর দিয়ে খুঁজুন — আগের অর্ডার, বাকি টাকা, VIP)</span>', '<div id="cust-body"></div>')); c = $('cust-card'); }
     const r = vipRule(), q = custQ.trim().toLowerCase();
     const all = customers(somiSrc).sort((a, b) => b.total - a.total);
     let f = all.filter(x => !q || x.phone.includes(q) || x.name.toLowerCase().includes(q));
     if (custF === 'due') f = f.filter(x => x.due > 0); else if (custF === 'inactive') f = f.filter(x => daysSince(x.last) >= custDays).sort((a, b) => daysSince(b.last) - daysSince(a.last)); else if (custF === 'vip') f = f.filter(isVip);
-    const rows = f.slice(0, 100).map(x => { const ds = daysSince(x.last); return `<tr class="border-t cursor-pointer hover:bg-slate-50" onclick="custView('${x.phone}')"><td class="${TD} font-bold">${esc(x.name)} ${isVip(x) ? '<span class="px-2 py-0.5 rounded-full bg-amber-400 text-slate-900 text-[10px] font-bold">⭐ VIP</span>' : ''}</td><td class="${TD}">${x.phone}</td><td class="${TD}">${toBn(x.orders)}</td><td class="${TD} font-bold">${M(x.total)}</td><td class="${TD} ${x.due ? 'text-rose-600 font-bold' : 'text-slate-400'}">${x.due ? M(x.due) : '—'}</td><td class="${TD}">${somiDMY(x.last)} <span class="text-slate-400">(${ds < 9999 ? toBn(ds) + ' দিন আগে' : '—'})</span></td><td class="${TD} whitespace-nowrap" onclick="event.stopPropagation()">${x.due ? `<button onclick="custWa('${x.phone}','due')" class="bg-green-600 text-white px-2 py-0.5 rounded-lg text-[11px] font-bold">💬 বাকির রিমাইন্ডার</button>` : ''} ${ds >= custDays && ds < 9999 ? `<button onclick="custWa('${x.phone}','back')" class="bg-indigo-600 text-white px-2 py-0.5 rounded-lg text-[11px] font-bold">💬 অফার মেসেজ</button>` : ''}</td></tr>`; }).join('');
+    const rows = f.slice(0, 100).map(x => { const ds = daysSince(x.last); return `<tr class="border-t cursor-pointer hover:bg-slate-50" onclick="custView('${x.phone}')"><td class="${TD} font-bold">${esc(x.name)} ${isVip(x) ? '<span class="px-2 py-0.5 rounded-full bg-amber-400 text-slate-900 text-[10px] font-bold">⭐ VIP</span>' : ''}</td><td class="${TD}">${x.phone}</td><td class="${TD}">${toBn(x.orders)}</td><td class="${TD} font-bold">${M(x.total)}</td><td class="${TD} ${x.due ? 'text-rose-600 font-bold' : 'text-slate-400'}">${x.due ? M(x.due) : '—'}</td><td class="${TD}">${somiDMY(x.last)} <span class="text-slate-400">(${ds < 9999 ? toBn(ds) + ' দিন আগে' : '—'})</span></td><td class="${TD} whitespace-nowrap" onclick="event.stopPropagation()">${x.due ? `<button onclick="custWa('${x.phone}','due')" class="bg-green-600 text-white px-2 py-0.5 rounded-lg text-[11px] font-bold">💬 বাকির রিমাইন্ডার</button>` : ''} ${ds >= custDays && ds < 9999 ? `<button onclick="custWa('${x.phone}','back')" class="bg-indigo-600 text-white px-2 py-0.5 rounded-lg text-[11px] font-bold">💬 অফার মেসেজ</button>` : ''} ${rvDue.has(rvPh(x.phone)) ? `<button onclick="custWa('${x.phone}','rv')" class="bg-amber-500 text-white px-2 py-0.5 rounded-lg text-[11px] font-bold">⭐ রিভিউ রিমাইন্ডার</button>` : ''}</td></tr>`; }).join('');
     const cps = (appState.coupons || []).filter(k => k.active).map(k => `<option ${custCpn === k.code ? 'selected' : ''}>${esc(k.code)}</option>`).join('');
     $('cust-body').innerHTML = `<div class="flex flex-wrap items-center gap-2"><input id="cust-q" placeholder="মোবাইল বা নাম" value="${esc(custQ)}" oninput="custSearch(this.value)" class="${IN} w-48"><select onchange="custFil(this.value)" class="${IN}"><option value="all" ${custF === 'all' ? 'selected' : ''}>সব কাস্টমার</option><option value="due" ${custF === 'due' ? 'selected' : ''}>বাকি আছে</option><option value="inactive" ${custF === 'inactive' ? 'selected' : ''}>অনেকদিন কেনেনি</option><option value="vip" ${custF === 'vip' ? 'selected' : ''}>শুধু VIP</option></select><span class="text-[11px] text-slate-600">"অনেকদিন" = <input type="number" min="1" value="${custDays}" onchange="custDaysSet(this.value)" class="w-14 ${IN}"> দিন</span><span class="text-[11px] text-slate-600">অফারে কুপন: <select onchange="custCpnSet(this.value)" class="${IN}"><option value="">— কুপন নেই —</option>${cps}</select></span></div><div class="flex flex-wrap items-center gap-2 text-[11px] text-slate-600">মোট ${toBn(all.length)} জন · VIP = <input type="number" min="1" value="${r.orders}" onchange="vipSet('orders',this.value)" class="w-12 ${IN}"> টা অর্ডার বা <input type="number" min="1" value="${r.amount}" onchange="vipSet('amount',this.value)" class="w-20 ${IN}"> ৳ কেনা · দেখাচ্ছে ${toBn(f.length)} জন</div><div class="overflow-x-auto"><table class="w-full text-xs"><tr class="bg-slate-50 font-bold text-slate-600"><th class="${TH}">নাম</th><th class="${TH}">মোবাইল</th><th class="${TH}">অর্ডার</th><th class="${TH}">মোট কেনা</th><th class="${TH}">বাকি (COD/Pending)</th><th class="${TH}">শেষ অর্ডার</th><th class="${TH}">মেসেজ (WhatsApp)</th></tr>${rows || `<tr><td colspan="7" class="${TD} text-slate-400">কোনো কাস্টমার নেই</td></tr>`}</table></div><p class="text-[11px] text-slate-500">খেয়াল রাখুন: "বাকি" এর মধ্যে কুরিয়ারে থাকা COD-ও ধরা হয়। যাদের পার্সেল ডেলিভারি হয়নি তাদের রিমাইন্ডার পাঠাবেন না।</p>`;
 }
@@ -10359,6 +10371,7 @@ window.somiShrinkVideo = async function (file) {
       const adr = ['home', 'office'].map(k => { const a = p.a && p.a[k]; return a ? '<div>' + (k === 'home' ? '🏠 ' : '🏢 ') + esc([a.name, a.phone, a.address, a.thana, a.dist].filter(Boolean).join(', ')) + '</div>' : ''; }).join('');
       return '<div class="flex gap-2 border-t mt-2 pt-2 text-xs">' + (r.pic ? '<img src="' + esc(r.pic) + '" class="w-10 h-10 rounded-full">' : '<span class="text-2xl">👤</span>') + '<div class="flex-1"><b class="text-sm">' + esc(r.n || 'নাম নেই') + '</b> · ' + esc(r.ph) + (r.t > since && p.by === 'c' ? ' <span class="px-1.5 rounded bg-rose-600 text-white font-bold">নতুন</span>' : '') +
         '<div class="text-slate-500">' + [r.acct ? '✅ অ্যাকাউন্ট আছে' : 'অ্যাকাউন্ট নেই', r.orders ? 'অনলাইন অর্ডার ' + bn(r.orders) : '', r.shop ? 'দোকানে ' + bn(r.shop) : ''].filter(Boolean).join(' · ') + '</div>' + (info ? '<div>' + info + '</div>' : '') + adr +
+        (!err && !r.orders && !r.shop ? '<button type="button" data-pdel="' + esc(r.ph) + '" class="mt-1 px-2 py-1 rounded-lg bg-rose-50 text-rose-700 font-bold">🗑️ প্রোফাইল মুছুন</button>' : '') +
         (r.t ? '<div class="text-slate-400">' + (p.by === 'c' ? 'কাস্টমার নিজে' : p.by === 's' ? 'দোকান থেকে' : 'আপডেট') + ' · ' + ago(r.t) + '</div>' : '') + '</div></div>';
     }).join('') + (l.length > show ? '<button type="button" data-pf="more" class="mt-2 px-3 py-1.5 rounded-lg bg-slate-100 text-xs font-bold">আরও দেখুন</button>' : '');
   }
@@ -10370,6 +10383,13 @@ window.somiShrinkVideo = async function (file) {
   const paint = () => document.querySelectorAll('#prof-card [data-pf]').forEach(b => { const on = b.dataset.pf === f; ['bg-indigo-600', 'text-white'].forEach(x => b.classList.toggle(x, on)); ['bg-slate-100', 'text-slate-700'].forEach(x => b.classList.toggle(x, !on)); });
   document.addEventListener('input', e => { if (e.target.id === 'prof-q') { q = e.target.value; show = 100; list(); } });
   document.addEventListener('click', e => {
+    const del = e.target.closest('#prof-card [data-pdel]');
+    if (del) {
+      const ph = del.dataset.pdel, db = fs();
+      if (db && isAdmin() && confirm(ph + ' — এই প্রোফাইল (ঠিকানা, ছবি, তারিখ) মুছে ফেলবেন?'))
+        Promise.all(['cdob/', 'cphoto/', 'recov/'].map(c => db.doc(c + ph).delete())).then(() => { showToast('প্রোফাইল মুছে ফেলা হয়েছে', 'success'); load(); }, x => showToast('মোছা যায়নি: ' + (x.code || x.message), 'error'));
+      return;
+    }
     const b = e.target.closest('#prof-card [data-pf]'); if (!b) return;
     const k = b.dataset.pf;
     if (k === 're') load(); else if (k === 'more') { show += 100; list(); } else { f = k; show = 100; paint(); list(); }

@@ -2144,6 +2144,10 @@ function placeOrder() {
 function AUTH() { return firebase.app('shop').auth(); }
 var cu = null, acctBack = '', acctBusy = false, authOk = false, recErr = '';
 var accEmail = function (ph) { return 'c' + normPhone(ph) + '@somikoron.shop'; };
+function openReview() {
+  if (cu) { acctHome(); acCat = 'review'; return; }
+  acctBack = 'review'; acctSheet('login', LL('রিভিউ দিতে লগইন করুন। অ্যাকাউন্ট না থাকলে একই নাম ও মোবাইল নম্বরে খুলুন।', 'Log in to review. No account yet? Create one with the same name and mobile number.'));
+}
 function accInit() {
   try { if (!firebase.auth) return; } catch (e) { return; }
   authOk = true;
@@ -2151,6 +2155,7 @@ function accInit() {
     try { AUTH().setPersistence(firebase.auth.Auth.Persistence.LOCAL); } catch (e) {}
     AUTH().onAuthStateChanged(function (u) {
       cu = u || null;
+      if (location.hash === '#review') { history.replaceState(null, '', location.pathname + location.search); setTimeout(openReview, 800); }
       var b = $('accbtn'); if (b) { var nm0 = (cu && cu.displayName) ? String(cu.displayName).trim().split(' ')[0].slice(0, 12) : ''; b.classList.toggle('ico', !nm0); b.setAttribute('aria-label', nm0 || 'লগইন'); b.setAttribute('title', nm0 || 'লগইন'); b.innerHTML = '<svg class="aic" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.2 3.6-7 8-7s8 2.8 8 7"/></svg>' + (nm0 ? '<span class="anm">' + esc(nm0) + '</span>' : ''); }
       if (cu) {
         var ph = String(cu.email || '').replace(/^c/, '').replace(/@.*$/, '');
@@ -2209,12 +2214,12 @@ var SP = [['ann', 'বিবাহবার্ষিকী', 'Marriage anniversa
 var spO = {}, spK = 'ann';
 function spVal(k) { return (k === 'ann' ? spO.m : (spO.sp || {})[k]) || ''; }
 function spSaved() { return SP.filter(function (x) { return spVal(x[0]); }).map(function (x) { return '✓ ' + LL(x[1], x[2]) + ': ' + spVal(x[0]).split('-').reverse().join('/'); }).join('<br>'); }
-window.spPick = function (k) { spK = k; $('sp-d').value = spVal(k); };
+window.spPick = function (k) { spK = k; $('sp-d').disabled = false; $('sp-d').value = spVal(k); };
 window.spSet = function (v) { if (spK === 'ann') spO.m = v; else { spO.sp = spO.sp || {}; spO.sp[spK] = v; } $('sp-list').innerHTML = spSaved(); };
 function spHtml(o) {
-  spO = o; spK = 'ann';
-  return '<div class="f"><label>🎉 ' + LL('স্পেশাল ডে', 'Special day') + '</label><select onchange="spPick(this.value)">' + SP.map(function (x) { return '<option value="' + x[0] + '">' + LL(x[1], x[2]) + '</option>'; }).join('') + '</select></div>' +
-    '<div class="f"><input id="sp-d" type="date" value="' + esc(spVal('ann')) + '" oninput="spSet(this.value)"></div><div id="sp-list" class="mini" style="margin-bottom:8px">' + spSaved() + '</div>';
+  spO = o; spK = '';
+  return '<div class="f"><select onchange="spPick(this.value)"><option value="" selected disabled hidden>🎉 ' + LL('স্পেশাল ডে বাছুন', 'Choose a special day') + '</option>' + SP.map(function (x) { return '<option value="' + x[0] + '">' + LL(x[1], x[2]) + '</option>'; }).join('') + '</select></div>' +
+    '<div class="f"><input id="sp-d" type="date" disabled oninput="spSet(this.value)"></div><div id="sp-list" class="mini" style="margin-bottom:8px">' + spSaved() + '</div>';
 }
 function spNote() { return '<div class="mini" style="margin:0 0 8px">✨ ' + LL('আপনার স্পেশাল দিনগুলোতে সমীকরণ যেন আপনার সাথে থাকতে পারে, তাই তারিখগুলো দিয়ে রাখুন।', 'Share your special dates so Somikoron can be with you on your special days.') + '</div>'; }
 function acctSheet(mode, msg) {
@@ -2306,7 +2311,7 @@ function acctSubmit(mode) {
     acctBusy = false; toast(mode === 'signup' ? 'অ্যাকাউন্ট তৈরি হয়েছে ✓' : 'লগইন হয়েছে ✓');
     linkOld();
     var bk = acctBack; acctBack = '';
-    if (bk === 'cart' && cart.length) openCart(); else acctHome();
+    if (bk === 'cart' && cart.length) openCart(); else if (bk === 'review') openReview(); else acctHome();
   }).catch(function (e) { acctBusy = false; acctSheet(mode, acctErr(e)); var x = $('ac-p'); if (x) x.value = ph; var y = $('ac-n'); if (y) y.value = nm; });
 }
 
