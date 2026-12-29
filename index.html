@@ -3419,7 +3419,7 @@ function listen(){
   },e=>showToast('ইউজার তালিকা পড়া যায়নি: '+e.message,'error')));
 }
 function gateMsg(){try{if(me.role==='admin')return '';const m=window.somiMemberOfUser&&somiMemberOfUser({id:me.id,memberId:me.memberId});if(!m)return 'আপনার ইউজার কোনো মেম্বারের সাথে যুক্ত নেই — অ্যাডমিনকে জানান।';if(m.kind==='owner'&&m.obj.locked)return 'আপনার ওনার আইডি লক করা আছে — অ্যাডমিনকে জানান।';if(m.kind==='staff'&&m.obj.active===false)return 'আপনি আর সক্রিয় মেম্বার নন।'}catch(e){}return ''}
-function go(){if(ready.m&&ready.s&&!started){const gm=gateMsg();if(gm){started=true;try{sessionStorage.setItem('somi_loginmsg',gm)}catch(e){}unsub.forEach(f=>f());auth.signOut().then(()=>location.reload());return}started=true;hide();unlock();__somi.set(me);const pl=document.createElement('div');pl.className='fixed bottom-4 left-4 z-50 bg-slate-900 text-white rounded-full pl-3 pr-1 py-1 text-xs flex items-center gap-2 shadow-lg';pl.innerHTML='<span>'+String(me.name).replace(/</g,'&lt;')+' · '+(me.role==='admin'?'Admin':'User')+'</span><button onclick="somiLogout()" class="bg-rose-500 rounded-full px-3 py-1 font-bold">লগআউট / ইউজার বদল</button>';/* bottom-left user pill removed: logout is in the header */if(missing)push();rerender();social();try{pwCheck()}catch(e){console.error(e)}}}
+function go(){if(ready.m&&ready.s&&!started){const gm=gateMsg();if(gm){started=true;try{sessionStorage.setItem('somi_loginmsg',gm)}catch(e){}unsub.forEach(f=>f());auth.signOut().then(()=>location.reload());return}started=true;hide();unlock();__somi.set(me);recNudge();const pl=document.createElement('div');pl.className='fixed bottom-4 left-4 z-50 bg-slate-900 text-white rounded-full pl-3 pr-1 py-1 text-xs flex items-center gap-2 shadow-lg';pl.innerHTML='<span>'+String(me.name).replace(/</g,'&lt;')+' · '+(me.role==='admin'?'Admin':'User')+'</span><button onclick="somiLogout()" class="bg-rose-500 rounded-full px-3 py-1 font-bold">লগআউট / ইউজার বদল</button>';/* bottom-left user pill removed: logout is in the header */if(missing)push();rerender();social();try{pwCheck()}catch(e){console.error(e)}}}
 
 /* ---- auth ---- */
 function loginUI(msg){try{if(!msg){msg=sessionStorage.getItem('somi_loginmsg')||'';sessionStorage.removeItem('somi_loginmsg')}}catch(e){}ov(`<div style="margin:-24px -24px 14px;padding:18px 20px;background:linear-gradient(135deg,#fffaf0,#fdebd0 60%,#fff6e6);display:flex;align-items:center;gap:14px;border-bottom:3px solid #ea7a1a"><div style="display:flex;flex-direction:column;align-items:center;gap:6px;width:100%"><img src="${window.somiLogoSrc?somiLogoSrc():''}" style="height:64px;width:auto;max-width:100%;display:block;object-fit:contain;filter:drop-shadow(0 1px 2px rgba(15,23,42,.28))" alt="সমীকরণ"><div style="font-size:9px;letter-spacing:.22em;color:#b45309;font-weight:700">THE EQUATION OF MODERN WEAR</div></div></div><p class="text-center text-xs font-bold text-slate-500">লগইন করুন</p><input id="fb-em" type="text" autocapitalize="none" autocomplete="username" placeholder="ইউজার নেম" class="${INP}"><div style="position:relative"><input id="fb-pw" type="password" placeholder="পাসওয়ার্ড" class="${INP}" style="padding-right:46px" onkeydown="if(event.key==='Enter')fbLogin()"><button type="button" onclick="fbEye(this)" aria-label="পাসওয়ার্ড দেখুন" style="position:absolute;right:12px;top:50%;transform:translateY(-50%);color:#64748b;display:flex"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="fb-slash" d="M4 4l16 16"/></svg></button></div><button class="${BTN}" onclick="fbLogin()">লগইন করুন</button><button class="w-full text-xs underline text-slate-600" onclick="fbReset()">পাসওয়ার্ড ভুলে গেছেন?</button><p class="text-xs text-rose-600">${msg||''}</p>`)}
@@ -3444,7 +3444,52 @@ window.fbLogin=async()=>{localStorage.removeItem('somi_sid');const u=normN(v('fb
   if(hits.length===1){try{await auth.signInWithEmailAndPassword(hits[0].em,pw)}catch(e){loginUI('লগইন হয়নি: '+(e.code||e.message))}return}
   pickHits=hits;pickPw=pw;const esc=t=>String(t).replace(/[<>&"]/g,'');
   ov(`<h2 class="text-lg font-bold">আপনি কোন জন?</h2><p class="text-xs text-slate-600">এই নাম ও পাসওয়ার্ডে একাধিক আইডি আছে। নিজেরটা বেছে নিন।</p>${hits.map((h,k)=>`<button class="${BTN}" onclick="fbPick(${k})">${esc(h.name)} — ${esc(h.mid||h.role)}</button>`).join('')}<button class="w-full text-xs underline text-slate-500" onclick="fbBack()">ফিরে যান</button>`)};
-window.fbReset=()=>{const em=v('fb-em');if(!em){loginUI('আগে ইউজার নেম লিখুন');return}if(!em.includes('@')){loginUI('পাসওয়ার্ড ভুলে গেলে অ্যাডমিনকে জানান — অ্যাডমিন আপনার জন্য নতুন ইউজার নেম খুলে দেবেন।');return}auth.sendPasswordResetEmail(em).then(()=>loginUI('রিসেট লিংক ইমেইলে পাঠানো হয়েছে')).catch(e=>loginUI('হয়নি: '+e.code))};
+/* ---- পাসওয়ার্ড ভুলে গেলে নিজে নিজে বদল ---- */
+const RQ=['আপনার মায়ের নাম কী?','আপনার প্রথম স্কুলের নাম কী?','আপনার জন্মস্থান কোনটা?','ছোটবেলার ডাকনাম কী?'];
+const rIn=(id,ph,t)=>`<input id="${id}" type="${t||'text'}" autocapitalize="none" placeholder="${ph}" class="${INP}">`;
+const rScr=(title,body,msg)=>ov(`<h2 class="text-lg font-bold">${title}</h2>${body}<p id="r-msg" class="text-xs text-rose-600">${msg||''}</p><button class="w-full text-xs underline text-slate-500" onclick="fbBack()">← লগইনে ফিরুন</button>`);
+const rSay=t=>{const x=document.getElementById('r-msg');if(x)x.textContent=t};
+const rAns=a=>String(a||'').normalize('NFC').trim().toLowerCase().replace(/\s+/g,'');
+const rId=async(u,m)=>'r'+await hx40('staffrec|'+normN(u)+'|'+m.replace(/\D/g,'').slice(-11));
+const rB=u=>btoa(String.fromCharCode(...new Uint8Array(u))),rU=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
+const rKey=async(a,salt)=>crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:600000,hash:'SHA-256'},await crypto.subtle.importKey('raw',new TextEncoder().encode(rAns(a)),'PBKDF2',false,['deriveKey']),{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+const rSave=async(d,id,uid,q,a,em,pw)=>{const s=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
+  const c=await crypto.subtle.encrypt({name:'AES-GCM',iv},await rKey(a,s),new TextEncoder().encode(JSON.stringify({e:em,p:pw})));
+  await d.doc('srecov/'+id).set({uid,q,s:rB(s),iv:rB(iv),c:rB(c),t:Date.now()})};
+const rSec=()=>firebase.apps.find(a=>a.name==='sec')||firebase.initializeApp(cfg,'sec');
+const rNew=()=>{const n=v('r-new');if(n.length<6){rSay('নতুন পাসওয়ার্ড কমপক্ষে ৬ অক্ষর');return ''}if(n!==v('r-new2')){rSay('দুটি নতুন পাসওয়ার্ড মিলছে না');return ''}return n};
+const rNewIn=()=>rIn('r-new','নতুন পাসওয়ার্ড','password')+rIn('r-new2','নতুন পাসওয়ার্ড আবার','password');
+window.fbReset=()=>rScr('পাসওয়ার্ড ভুলে গেছেন?',`<button class="${BTN}" onclick="fbRecQ()">নিরাপত্তা প্রশ্ন দিয়ে নতুন পাসওয়ার্ড</button><button class="${BTN}" onclick="fbRecOld()">পুরোনো / প্রাথমিক পাসওয়ার্ড মনে আছে</button>`);
+window.fbRecOld=()=>rScr('পাসওয়ার্ড বদলান',rIn('r-u','ইউজার নেম')+rIn('r-old','পুরোনো / প্রাথমিক পাসওয়ার্ড','password')+rNewIn()+`<button class="${BTN}" onclick="fbRecOldGo()">পাসওয়ার্ড বদলান</button>`);
+window.fbRecOldGo=async()=>{const u=normN(v('r-u')),old=v('r-old'),n=rNew();if(!u||!old||!n)return;rSay('অপেক্ষা করুন...');
+  try{const list=[...new Set([...(await dirGet(u)),await toEmA(u,0)])],a=rSec().auth();
+    for(const em of list){let c;try{c=await a.signInWithEmailAndPassword(em,old)}catch(e){continue}
+      await c.user.updatePassword(n);await a.signOut();loginUI('পাসওয়ার্ড বদলে গেছে — নতুন পাসওয়ার্ড দিয়ে লগইন করুন।');return}
+    rSay('ইউজার নেম বা পুরোনো পাসওয়ার্ড ভুল')}catch(e){rSay('হয়নি: '+(e.code||e.message))}};
+window.fbRecQ=()=>rScr('নিরাপত্তা প্রশ্ন',rIn('r-u','ইউজার নেম')+rIn('r-m','রিকভারিতে দেওয়া মোবাইল নম্বর','tel')+`<button class="${BTN}" onclick="fbRecFind()">পরের ধাপ</button>`);
+let rDoc=null,rDocId='';
+window.fbRecFind=async()=>{const u=v('r-u'),m=v('r-m');if(!u||!m){rSay('দুটি ঘরই পূরণ করুন');return}
+  try{rDocId=await rId(u,m);const d=await db.doc('srecov/'+rDocId).get();if(!d.exists){rSay('এই নাম ও নম্বরে রিকভারি সেট করা নেই। পুরোনো পাসওয়ার্ড মনে না থাকলে অ্যাডমিনকে জানান।');return}rDoc=d.data();
+    rScr('নিরাপত্তা প্রশ্ন',`<p class="text-sm font-bold">${RQ[rDoc.q]||RQ[0]}</p>`+rIn('r-a','আপনার উত্তর')+rNewIn()+`<button class="${BTN}" onclick="fbRecQGo()">নতুন পাসওয়ার্ড সেট করুন</button>`)}catch(e){rSay('হয়নি: '+(e.code||e.message))}};
+window.fbRecQGo=async()=>{const ans=v('r-a'),n=rNew();if(!ans||!n)return;rSay('অপেক্ষা করুন...');
+  let x;try{x=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:rU(rDoc.iv)},await rKey(ans,rU(rDoc.s)),rU(rDoc.c))))}catch(e){rSay('উত্তর মিলছে না');return}
+  try{const s=rSec(),c=await s.auth().signInWithEmailAndPassword(x.e,x.p);await c.user.updatePassword(n);
+    try{await rSave(s.firestore(),rDocId,c.user.uid,rDoc.q,ans,x.e,n)}catch(e){}
+    await s.auth().signOut();loginUI('পাসওয়ার্ড বদলে গেছে — নতুন পাসওয়ার্ড দিয়ে লগইন করুন।')}catch(e){rSay('হয়নি। পাসওয়ার্ড আগে অন্যভাবে বদলানো হয়ে থাকতে পারে ('+(e.code||e.message)+')')}};
+/* লগইনের পর একবার রিকভারি সেট করে রাখা */
+async function recNudge(){try{const d=await db.doc('sess/'+me.id).get();if(d.exists&&d.data().rec)return}catch(e){return}
+  if(document.getElementById('somi-rec-btn'))return;const b=document.createElement('button');b.id='somi-rec-btn';b.textContent='🛡️ পাসওয়ার্ড রিকভারি সেট করুন';
+  b.style.cssText='position:fixed;right:12px;bottom:76px;z-index:2147481000;background:#f59e0b;color:#1e1b4b;font-size:12px;font-weight:800;padding:8px 14px;border-radius:9999px';b.onclick=recSetup;document.body.appendChild(b)}
+function recSetup(){const o=document.createElement('div');o.id='somi-rec';o.style.cssText='position:fixed;inset:0;z-index:2147483000;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px';
+  o.innerHTML=`<div class="bg-white rounded-2xl p-6 w-full max-w-sm space-y-3"><b>পাসওয়ার্ড রিকভারি সেট করুন</b>${rIn('r-m','আপনার মোবাইল নম্বর','tel')}<select id="r-q" class="${INP}">${RQ.map((q,i)=>`<option value="${i}">${q}</option>`).join('')}</select>${rIn('r-a','উত্তর (কমপক্ষে ৬ অক্ষর)')}${rIn('r-pw','বর্তমান পাসওয়ার্ড','password')}<p id="r-msg" class="text-xs text-rose-600"></p><button id="r-go" class="${BTN}">সেভ করুন</button><button id="r-x" class="w-full text-xs underline">পরে করব</button></div>`;
+  document.body.appendChild(o);document.getElementById('r-x').onclick=()=>o.remove();
+  document.getElementById('r-go').onclick=async()=>{const m=v('r-m').replace(/\D/g,''),a=v('r-a'),pw=v('r-pw');
+    if(m.length<11){rSay('সঠিক মোবাইল নম্বর দিন');return}if(rAns(a).length<6){rSay('উত্তর কমপক্ষে ৬ অক্ষর দিন');return}
+    try{const u=auth.currentUser;await u.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(u.email,pw));
+      await rSave(db,await rId(me.name,m),u.uid,Number(v('r-q')),a,u.email,pw);await db.doc('sess/'+u.uid).set({rec:true},{merge:true});
+      o.remove();const b=document.getElementById('somi-rec-btn');if(b)b.remove();showToast('রিকভারি সেট হয়েছে ✅ ইউজার নেম: '+me.name,'success')}
+    catch(e){rSay(/password|credential/.test(e.code||'')?'বর্তমান পাসওয়ার্ড ভুল':'হয়নি: '+(e.code||e.message))}}}
+function recStale(){db.doc('sess/'+me.id).set({rec:false},{merge:true}).then(recNudge).catch(()=>{})}
 window.fbFirst=async()=>{const un=v('fb-em').toLowerCase(),pw=v('fb-pw');if(!un.includes('@')&&!UN_OK(un)){loginUI('ইউজার নেম ইংরেজি ছোট অক্ষর/সংখ্যা দিয়ে (কমপক্ষে ৩), যেমন: admin');return}if(pw.length<6){loginUI('পাসওয়ার্ড কমপক্ষে ৬ অক্ষর');return}const em=toEm(un);creating=true;
   try{const c=await auth.createUserWithEmailAndPassword(em,pw);
     try{await db.doc('users/'+c.user.uid).set({name:em.split('@')[0],email:em,role:'admin',pages:[]});await db.doc('meta/bootstrap').set({t:Date.now()})}
@@ -3500,7 +3545,7 @@ window.somiChangePw=function(forced){
     try{
       const u=auth.currentUser;
       await u.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(u.email,a));
-      await u.updatePassword(n);
+      await u.updatePassword(n);recStale();
       try{localStorage.setItem('somi_pwdone_'+me.id,'1')}catch(e){}
       window.somiLog&&somiLog({action:'edit',ref:me.name,changes:[{f:'পাসওয়ার্ড',a:'',b:'বদলানো হয়েছে'}]});if(me.mustChange){try{await db.doc('users/'+me.id).update({mustChange:false})}catch(e){console.warn('mustChange flag not cleared (check Rules)',e)}me.mustChange=false}
       o.remove();pwBanner();showToast('পাসওয়ার্ড আপডেট হয়েছে ✅','success');
