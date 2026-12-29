@@ -3426,9 +3426,10 @@ function loginUI(msg){try{if(!msg){msg=sessionStorage.getItem('somi_loginmsg')||
 let pickHits=[],pickPw='';
 window.fbBack=()=>loginUI();
 window.fbPick=async k=>{const h=pickHits[k];if(!h)return;try{await auth.signInWithEmailAndPassword(h.em,pickPw)}catch(e){loginUI('লগইন হয়নি: '+(e.code||e.message))}};
-window.fbLogin=async()=>{const u=normN(v('fb-em'));if(!u){loginUI('ইউজার নেম লিখুন');return}const pw=v('fb-pw'),BAD=['auth/invalid-credential','auth/wrong-password','auth/user-not-found','auth/invalid-login-credentials'];
+window.fbLogin=async()=>{localStorage.removeItem('somi_sid');const u=normN(v('fb-em'));if(!u){loginUI('ইউজার নেম লিখুন');return}const pw=v('fb-pw'),BAD=['auth/invalid-credential','auth/wrong-password','auth/user-not-found','auth/invalid-login-credentials'];
   if(u.includes('@')){try{await auth.signInWithEmailAndPassword(u,pw)}catch(e){loginUI(BAD.includes(e.code)?'ইমেইল বা পাসওয়ার্ড ভুল':'লগইন হয়নি: '+e.code)}return}
   let list;try{list=[...new Set([...(await dirGet(u)),await toEmA(u,0)])]}catch(e){loginUI('লগইন হয়নি: ব্রাউজার নিরাপদ (https) মোডে খুলুন');return}
+  if(list.length===1){try{await auth.signInWithEmailAndPassword(list[0],pw)}catch(e){loginUI(BAD.includes(e.code)?'ইউজার নেম বা পাসওয়ার্ড ভুল':'লগইন হয়নি: '+e.code)}return}
   const sec=firebase.apps.find(a=>a.name==='sec')||firebase.initializeApp(cfg,'sec'),secDb=sec.firestore(),hits=[];let other=null;
   for(const em of list){
     try{const c=await sec.auth().signInWithEmailAndPassword(em,pw);let d=null;try{d=await secDb.doc('users/'+c.user.uid).get()}catch(e){other=e}
@@ -3447,7 +3448,11 @@ window.fbFirst=async()=>{const un=v('fb-em').toLowerCase(),pw=v('fb-pw');if(!un.
     catch(e){await c.user.delete();creating=false;loginUI('অ্যাডমিন আগেই তৈরি আছে — অ্যাডমিনকে দিয়ে আপনার অ্যাকাউন্ট খোলান।');return}
     creating=false;boot(c.user)}
   catch(e){creating=false;loginUI('হয়নি: '+e.code)}};
-async function boot(u){const d=await db.doc('users/'+u.uid).get();
+async function boot(u){
+  /* অন্য ডিভাইসে লগইন হয়ে থাকলে অ্যাপ না খুলেই সরাসরি লগইন পেজ */
+  const sid=localStorage.getItem('somi_sid');
+  const [d,ss]=await Promise.all([db.doc('users/'+u.uid).get(),sid?Promise.race([db.doc('sess/'+u.uid).get({source:'server'}),new Promise(r=>setTimeout(r,4000))]).catch(()=>null):null]);
+  if(ss&&ss.exists&&ss.data().sid&&ss.data().sid!==sid){localStorage.removeItem('somi_sid');try{sessionStorage.setItem('somi_loginmsg','অন্য ডিভাইসে আপনার আইডি দিয়ে লগইন হয়েছে, তাই এখান থেকে লগআউট করা হলো।')}catch(e){}await auth.signOut();return}
   if(!d.exists){await auth.signOut();loginUI('এই অ্যাকাউন্টের অনুমতি নেই — অ্যাডমিনের সাথে যোগাযোগ করুন।');return}
   me={id:u.uid,...d.data()};ov('<p class="text-center font-bold">ডেটা লোড হচ্ছে...</p>');listen()}
 auth.onAuthStateChanged(u=>{if(creating)return;if(!u){loginUI();return}if(!me)boot(u)});
@@ -8458,7 +8463,7 @@ setInterval(()=>{if(rsv&&window.FB_MODE&&navigator.onLine)firebase.firestore().d
 addEventListener('pagehide',()=>{try{if(rsv)firebase.firestore().doc('invres/'+rsv).delete().catch(()=>{})}catch(e){}});
 async function claimSess(uid){const ref=firebase.firestore().doc('sess/'+uid);let sid=localStorage.getItem('somi_sid');
  try{if(!sid){sid=Math.random().toString(36).slice(2)+Date.now().toString(36);localStorage.setItem('somi_sid',sid);await ref.set({sid,t:Date.now()},{merge:true})}
-  sessUnsub=ref.onSnapshot(sn=>{const d=sn.data();if(d&&d.sid&&d.sid!==localStorage.getItem('somi_sid')){try{sessUnsub&&sessUnsub()}catch(e){}sessUnsub=null;localStorage.removeItem('somi_sid');if(typeof somiLogout==='function')somiLogout();if(typeof showLogin==='function')showLogin('অন্য ডিভাইসে আপনার আইডি দিয়ে লগইন হয়েছে, তাই এখান থেকে লগআউট করা হলো।')}})}
+  sessUnsub=ref.onSnapshot(sn=>{const d=sn.data();if(d&&d.sid&&d.sid!==localStorage.getItem('somi_sid')){try{sessUnsub&&sessUnsub()}catch(e){}sessUnsub=null;localStorage.removeItem('somi_sid');try{sessionStorage.setItem('somi_loginmsg','অন্য ডিভাইসে আপনার আইডি দিয়ে লগইন হয়েছে, তাই এখান থেকে লগআউট করা হলো।')}catch(e){}if(typeof somiLogout==='function')somiLogout();if(typeof showLogin==='function')showLogin('অন্য ডিভাইসে আপনার আইডি দিয়ে লগইন হয়েছে, তাই এখান থেকে লগআউট করা হলো।')}})}
  catch(e){localStorage.removeItem('somi_sid')}}
 const _lo=window.somiLogout;if(typeof _lo==='function')window.somiLogout=function(){try{localStorage.removeItem('somi_sid')}catch(e){}return _lo.apply(this,arguments)};
 setInterval(()=>{if(!window.FB_MODE||typeof firebase==='undefined')return;const u=window.CUR_USER;if(!u){sessUid=null;if(sessUnsub){try{sessUnsub()}catch(e){}sessUnsub=null}return}const au=firebase.auth&&firebase.auth().currentUser;if(!au||sessUid===au.uid)return;sessUid=au.uid;claimSess(au.uid);reserveInv()},1500);

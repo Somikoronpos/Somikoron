@@ -2202,10 +2202,21 @@ function ordInfo0(id, o) {
   var cxh = (o.hist || []).filter(function (h) { return h.s === 'cancelled'; }).pop(), me = cxh ? cxh.by === 'customer' : /ক্রেতা/.test(o.cx || '');
   return {id: id, t: o.t || 0, total: o.total || 0, st: o.status, cb: o.status === 'cancelled' ? (me ? 'আপনি নিজে বাতিল করেছেন' : 'দোকান থেকে বাতিল করা হয়েছে') : '', ct: cxh ? cxh.t : 0, rs: o.status === 'cancelled' && !me ? (o.reason || o.cx || '') : ''};
 }
+/* অ্যাকাউন্ট ছাড়া করা পুরোনো অর্ডার: একই মোবাইল নম্বর ও নাম হলে অ্যাকাউন্টে যুক্ত হয় */
+function linkOld() {
+  if (!cu || !db) return Promise.resolve();
+  var uid = cu.uid, key = 'somi_linked_' + uid;
+  var clean = function (s) { return String(s || '').normalize('NFC').toLowerCase().replace(/[\s.]+/g, ''); };
+  var ph = String(cu.email || '').replace(/^c/, '').replace(/@.*$/, ''), nm = clean(cu.displayName);
+  if (!nm || ls.get(key, 0)) return Promise.resolve();
+  return db.collection('orders').where('phone', '==', ph).get().then(function (sn) {
+    return Promise.all(sn.docs.filter(function (d) { var o = d.data(); return !o.uid && clean(o.name) === nm; }).map(function (d) { return d.ref.update({uid: uid}); }));
+  }).then(function () { ls.set(key, 1); }).catch(function () {});
+}
 function acctOrders(boxId) {
   if (!cu || !db) return;
   var uid = cu.uid, box = $(boxId); if (!box) return;
-  db.collection('orders').where('uid', '==', uid).get().then(function (sn) {
+  linkOld().then(function () { return db.collection('orders').where('uid', '==', uid).get(); }).then(function (sn) {
     var l = sn.docs.map(function (d) { return ordInfo(d.id, d.data()); });
     /* এই ডিভাইসে আগে করা (অ্যাকাউন্ট ছাড়া/অন্য অ্যাকাউন্টের) অর্ডারগুলোর অবস্থাও আনা হয় */
     var loc = [].filter(function (m) { return !l.some(function (x) { return x.id === m.id; }); });
@@ -2242,6 +2253,7 @@ function acctSubmit(mode) {
     : a.signInWithEmailAndPassword(em, pw);
   job.then(function () {
     acctBusy = false; toast(mode === 'signup' ? 'অ্যাকাউন্ট তৈরি হয়েছে ✓' : 'লগইন হয়েছে ✓');
+    linkOld();
     var bk = acctBack; acctBack = '';
     if (bk === 'cart' && cart.length) openCart(); else acctHome();
   }).catch(function (e) { acctBusy = false; acctSheet(mode, acctErr(e)); var x = $('ac-p'); if (x) x.value = ph; var y = $('ac-n'); if (y) y.value = nm; });
