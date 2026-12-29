@@ -2179,9 +2179,9 @@ function suGeo() {
 }
 function suExtra() {
   return '<div class="h2" style="margin:10px 0 4px">📍 ' + LL('ডেলিভারি ঠিকানা', 'Delivery address') + ' *</div><div id="su-geo">' + suGeo() + '</div>' + suIn('address', LL('বাসা, রোড, এলাকা', 'House, road, area') + ' *') +
-    '<div class="h2" style="margin:12px 0 4px">' + LL('ঐচ্ছিক (চাইলে দিন)', 'Optional') + '</div>' +
+    '<div class="h2" style="margin:12px 0 4px">' + LL('ঐচ্ছিক (চাইলে দিন)', 'Optional') + '</div>' + spNote() +
     '<div class="f"><label>🎂 ' + LL('জন্মতারিখ', 'Date of birth') + '</label><input id="ac-d" type="date" value="' + esc(su.d || '') + '" oninput="suSet(\'d\',this.value)"></div>' +
-    suIn('m', '💍 ' + LL('বিবাহবার্ষিকী', 'Marriage anniversary'), 'date') +
+    spHtml(su) +
     '<div class="f"><label>📷 ' + LL('প্রোফাইল ছবি', 'Profile picture') + '</label><input type="file" accept="image/*" onchange="suPic(this.files[0])"></div>';
 }
 window.suPic = function (f) {
@@ -2200,9 +2200,23 @@ function suSave(phone, name, dob) {
     ['div', 'dist', 'thana', 'address'].forEach(function (k) { form[k] = data.a.home[k]; });
     form.method = 'home'; form.loc = geoLoc(); ls.set('somi_form', form);
   }
+  var sp = su.sp;
   if (su.pic) db.doc('cphoto/' + phone).set({ph: phone, p: su.pic}).then(function () { acPhoto = su.pic; su = {}; }).catch(function () {});
-  return profSave(phone, data).then(function () { return profLoad(true); }).catch(function () { toast(LL('ঠিকানা সেভ হয়নি, অ্যাকাউন্ট থেকে আবার দিন', 'Profile not saved, please add it from My account')); });
+  return profSave(phone, data).then(function () { if (sp) profSave(phone, {sp: sp}).catch(function () {}); return profLoad(true); }).catch(function () { toast(LL('ঠিকানা সেভ হয়নি, অ্যাকাউন্ট থেকে আবার দিন', 'Profile not saved, please add it from My account')); });
 }
+/* স্পেশাল ডে: বিবাহবার্ষিকী m-এ, বাকিগুলো sp-তে থাকে */
+var SP = [['ann', 'বিবাহবার্ষিকী', 'Marriage anniversary'], ['spouse', 'জীবনসঙ্গীর জন্মদিন', "Spouse's birthday"], ['father', 'বাবার জন্মদিন', "Father's birthday"], ['mother', 'মায়ের জন্মদিন', "Mother's birthday"], ['child', 'সন্তানের জন্মদিন', "Child's birthday"], ['parents', 'বাবা-মায়ের বিবাহবার্ষিকী', "Parents' anniversary"], ['other', 'অন্যান্য', 'Other']];
+var spO = {}, spK = 'ann';
+function spVal(k) { return (k === 'ann' ? spO.m : (spO.sp || {})[k]) || ''; }
+function spSaved() { return SP.filter(function (x) { return spVal(x[0]); }).map(function (x) { return '✓ ' + LL(x[1], x[2]) + ': ' + spVal(x[0]).split('-').reverse().join('/'); }).join('<br>'); }
+window.spPick = function (k) { spK = k; $('sp-d').value = spVal(k); };
+window.spSet = function (v) { if (spK === 'ann') spO.m = v; else { spO.sp = spO.sp || {}; spO.sp[spK] = v; } $('sp-list').innerHTML = spSaved(); };
+function spHtml(o) {
+  spO = o; spK = 'ann';
+  return '<div class="f"><label>🎉 ' + LL('স্পেশাল ডে', 'Special day') + '</label><select onchange="spPick(this.value)">' + SP.map(function (x) { return '<option value="' + x[0] + '">' + LL(x[1], x[2]) + '</option>'; }).join('') + '</select></div>' +
+    '<div class="f"><input id="sp-d" type="date" value="' + esc(spVal('ann')) + '" oninput="spSet(this.value)"></div><div id="sp-list" class="mini" style="margin-bottom:8px">' + spSaved() + '</div>';
+}
+function spNote() { return '<div class="mini" style="margin:0 0 8px">✨ ' + LL('আপনার স্পেশাল দিনগুলোতে সমীকরণ যেন আপনার সাথে থাকতে পারে, তাই তারিখগুলো দিয়ে রাখুন।', 'Share your special dates so Somikoron can be with you on your special days.') + '</div>'; }
 function acctSheet(mode, msg) {
   if (typeof firebase === 'undefined' || !firebase.auth) { toast('অ্যাকাউন্ট সিস্টেম লোড হয়নি — পেজ রিফ্রেশ করুন'); return; }
   if (cu) return acctHome();
@@ -2812,11 +2826,11 @@ function acctHome() {
 function acProfileSheet() {
   profLoad().then(function () {
     if (!acProf) return toast(LL('প্রোফাইল লোড হয়নি, আবার চেষ্টা করুন', 'Profile not loaded, try again'));
-    var p = acProf, f = function (id, l, v) { return '<div class="f"><label>' + l + '</label><input id="' + id + '" type="date" value="' + esc(v || '') + '"></div>'; };
-    sheet(accHead() + acBack() + f('pf-d', '🎂 ' + LL('জন্মতারিখ (ঐচ্ছিক)', 'Date of birth (optional)'), p.d) + f('pf-m', '💍 ' + LL('বিবাহবার্ষিকী (ঐচ্ছিক)', 'Marriage anniversary (optional)'), p.m) +
+    var p = acProf, sd = {m: p.m || '', sp: Object.assign({}, p.sp)}, f = function (id, l, v) { return '<div class="f"><label>' + l + '</label><input id="' + id + '" type="date" value="' + esc(v || '') + '"></div>'; };
+    sheet(accHead() + acBack() + f('pf-d', '🎂 ' + LL('জন্মতারিখ (ঐচ্ছিক)', 'Date of birth (optional)'), p.d) + spNote() + spHtml(sd) +
       '<div class="f"><label>' + LL('জেন্ডার (ঐচ্ছিক)', 'Gender (optional)') + '</label><select id="pf-g">' + [['', '—'], ['male', LL('পুরুষ', 'Male')], ['female', LL('নারী', 'Female')], ['other', LL('অন্যান্য', 'Other')]].map(function (x) { return '<option value="' + x[0] + '"' + ((p.g || '') === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select></div><button type="button" class="btn" id="pf-ok">' + LL('সেভ করুন', 'Save') + '</button>');
     $('pf-ok').onclick = function () {
-      profSave(acPh(), {n: String(cu.displayName || '').slice(0, 60), d: $('pf-d').value, m: $('pf-m').value, g: $('pf-g').value}).then(function () { toast(LL('সেভ হয়েছে ✓', 'Saved ✓')); profLoad(true); }, function () { toast(LL('সেভ হয়নি', 'Not saved')); });
+      profSave(acPh(), {n: String(cu.displayName || '').slice(0, 60), d: $('pf-d').value, m: sd.m, g: $('pf-g').value}).then(function () { if (Object.keys(sd.sp).length) profSave(acPh(), {sp: sd.sp}).catch(function () { toast(LL('স্পেশাল ডে সেভ হয়নি', 'Special day not saved')); }); toast(LL('সেভ হয়েছে ✓', 'Saved ✓')); profLoad(true); }, function () { toast(LL('সেভ হয়নি', 'Not saved')); });
     };
   });
 }
