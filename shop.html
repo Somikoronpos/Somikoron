@@ -2171,7 +2171,7 @@ function acctSheet(mode, msg) {
   if (cu) return acctHome();
   mode = mode || 'login';
   var h = accHead() + '<div class="opts" style="margin-bottom:8px"><button class="opt' + (mode === 'login' ? ' on' : '') + '" data-act="acctMode" data-m="login">লগইন</button><button class="opt' + (mode === 'signup' ? ' on' : '') + '" data-act="acctMode" data-m="signup">নতুন অ্যাকাউন্ট</button></div>';
-  if (mode === 'signup') h += '<div class="f"><label>আপনার নাম</label><input id="ac-n" autocomplete="name" value="' + esc(form.name || '') + '"></div>';
+  if (mode === 'signup') h += '<div class="f"><label>আপনার নাম</label><input id="ac-n" autocomplete="name" value="' + esc(form.name || '') + '"></div><div class="f"><label>🎂 জন্মতারিখ (ঐচ্ছিক)</label><input id="ac-d" type="date"></div>';
   h += '<div class="f"><label>মোবাইল নম্বর</label><input id="ac-p" type="tel" inputmode="numeric" autocomplete="username" placeholder="01XXXXXXXXX" value="' + esc(form.phone || '') + '"></div>' +
     '<div class="f"><label>পাসওয়ার্ড' + (mode === 'signup' ? ' (কমপক্ষে ৬ অক্ষর)' : '') + '</label><input id="ac-w" type="password" autocomplete="' + (mode === 'signup' ? 'new-password' : 'current-password') + '"></div>';
   if (mode === 'signup') h += '<div class="f"><label>পাসওয়ার্ড আবার লিখুন</label><input id="ac-w2" type="password" autocomplete="new-password"></div>' +
@@ -2185,8 +2185,9 @@ function acctSheet(mode, msg) {
 }
 function acctHome() {
   var ph = String(cu.email || '').replace(/^c/, '').replace(/@.*$/, '');
-  sheet(accHead() + '<div class="h2" style="margin:0">' + esc(cu.displayName || 'আমার অ্যাকাউন্ট') + '</div><div class="mini">📞 ' + esc(ph) + '</div>' + (recErr ? '<div class="tip bad" style="margin:8px 0">⚠ পাসওয়ার্ড রিকভারি তথ্য সেভ হয়নি (' + esc(recErr) + ') — দোকানে জানান।</div>' : '') + '<div class="h2">আমার অর্ডার</div><div id="ac-list"><div class="mini">লোড হচ্ছে...</div></div><button class="btn alt" style="margin-top:12px" data-act="acctOut">লগ আউট</button>');
+  sheet(accHead() + '<div class="h2" style="margin:0">' + esc(cu.displayName || 'আমার অ্যাকাউন্ট') + '</div><div class="mini">📞 ' + esc(ph) + '</div>' + (recErr ? '<div class="tip bad" style="margin:8px 0">⚠ পাসওয়ার্ড রিকভারি তথ্য সেভ হয়নি (' + esc(recErr) + ') — দোকানে জানান।</div>' : '') + '<div id="ac-dob"></div><div class="h2">আমার অর্ডার</div><div id="ac-list"><div class="mini">লোড হচ্ছে...</div></div><button class="btn alt" style="margin-top:12px" data-act="acctOut">লগ আউট</button>');
   acctOrders('ac-list');
+  dobBox(ph);
 }
 function ordInfo(id, o) {
 var m = ordInfo0(id, o), dv = 0; (o.hist || []).forEach(function (x) { if (x.s === 'delivered') dv = x.t; });
@@ -2194,7 +2195,7 @@ if (o.status === 'delivered') {
 var left = Math.ceil(((dv || o.t) + retMs() - Date.now()) / 864e5), a = [];
 if (o.ret) a.push('↩️ ' + retState(o.ret));
 else if (left > 0) a.push('↩️ রিটার্ন / এক্সচেঞ্জ: আর ' + left.toLocaleString('bn-BD') + ' দিন');
-if (o.rv) a.push('⭐ রিভিউ দেওয়া হয়েছে'); else if (left > 0) a.push('⭐ রিভিউ বাকি');
+if (o.rv) a.push('⭐ রিভিউ দেওয়া হয়েছে'); else a.push('⭐ রিভিউ বাকি');
 m.nt = a.join(' • ');
 }
 return m;
@@ -2241,8 +2242,9 @@ function acctSubmit(mode) {
   if (mode === 'signup') { nm = (($('ac-n') || {}).value || '').trim(); if (!nm) return say('আপনার নাম লিখুন'); if (pw !== (($('ac-w2') || {}).value || '')) return say('দুটি পাসওয়ার্ড মিলছে না'); var qa = recNorm(($('ac-a') || {}).value); if (qa.length < 6) return say('নিরাপত্তা উত্তর কমপক্ষে ৬ অক্ষর দিন'); }
   acctBusy = true; var b = $('ac-go'); if (b) { b.disabled = true; b.textContent = 'অপেক্ষা করুন...'; }
   var a = AUTH(), em = accEmail(ph), rq = ($('ac-q') || {}).value || '', ra = ($('ac-a') || {}).value || '';
+  var dob = ($('ac-d') || {}).value || '';
   var job = mode === 'signup'
-    ? a.createUserWithEmailAndPassword(em, pw).then(function (r) { return r.user.updateProfile({displayName: nm.slice(0, 60)}).then(function () { cu = r.user; form.name = nm; form.phone = normPhone(ph); ls.set('somi_form', form); return recSave(ph, pw, rq, ra).then(function () { recErr = ''; }, function (e) { recErr = (e && (e.code || e.message)) || 'unknown'; console.error('recSave', e); }); }); })
+    ? a.createUserWithEmailAndPassword(em, pw).then(function (r) { return r.user.updateProfile({displayName: nm.slice(0, 60)}).then(function () { cu = r.user; form.name = nm; form.phone = normPhone(ph); ls.set('somi_form', form); if (dob) dobSave(normPhone(ph), nm, dob).catch(function () {}); return recSave(ph, pw, rq, ra).then(function () { recErr = ''; }, function (e) { recErr = (e && (e.code || e.message)) || 'unknown'; console.error('recSave', e); }); }); })
     : a.signInWithEmailAndPassword(em, pw);
   job.then(function () {
     acctBusy = false; toast(mode === 'signup' ? 'অ্যাকাউন্ট তৈরি হয়েছে ✓' : 'লগইন হয়েছে ✓');
@@ -2487,7 +2489,7 @@ function drawTrack(id, o) {
   else if (o.status === 'delivered' && Date.now() - (times.delivered || o.t) < (Number(shop().rd) || 7) * 864e5) h += '<button class="btn alt" style="margin-top:14px" data-act="retReq" data-id="' + esc(id) + '">↩️ রিটার্ন / এক্সচেঞ্জ রিকোয়েস্ট (' + (Number(shop().rd) || 7).toLocaleString('bn-BD') + ' দিনের মধ্যে)</button>';
   if (o.status === 'delivered') {
     if (o.rv) h += '<div class="h2">আপনার রিভিউ <span class="mini" style="color:#059669">✔ ভেরিফায়েড ক্রেতা</span></div><div class="rev" style="width:auto"><div class="star">' + '★'.repeat(o.rv.r) + '☆'.repeat(5 - o.rv.r) + '</div><div style="margin-top:4px">' + esc(o.rv.x || '') + '</div></div>';
-    else if (Date.now() - (times.delivered || o.t) < retMs()) h += '<div class="h2">আপনার অভিজ্ঞতা জানান</div><div class="stars" id="stars">' + [1, 2, 3, 4, 5].map(function (n) { return '<button data-act="star" data-n="' + n + '">★</button>'; }).join('') + '</div><div class="f"><textarea id="rvx" rows="3" maxlength="400" placeholder="পণ্য ও সার্ভিস কেমন লেগেছে? (ঐচ্ছিক)"></textarea></div><div class="f"><label>পণ্যের ছবি (ঐচ্ছিক)</label><input type="file" accept="image/*" id="rvim" onchange="rvPhoto(this)"></div><button class="btn" style="margin-top:8px" data-act="sendrv" data-id="' + esc(id) + '">রিভিউ পাঠান</button>';
+    else if (o.status === 'delivered') h += '<div class="h2">আপনার অভিজ্ঞতা জানান</div><div class="stars" id="stars">' + [1, 2, 3, 4, 5].map(function (n) { return '<button data-act="star" data-n="' + n + '">★</button>'; }).join('') + '</div><div class="f"><textarea id="rvx" rows="3" maxlength="400" placeholder="পণ্য ও সার্ভিস কেমন লেগেছে? (ঐচ্ছিক)"></textarea></div><div class="f"><label>পণ্যের ছবি (ঐচ্ছিক)</label><input type="file" accept="image/*" id="rvim" onchange="rvPhoto(this)"></div><button class="btn" style="margin-top:8px" data-act="sendrv" data-id="' + esc(id) + '">রিভিউ পাঠান</button>';
   }
   if (!cancelled) h += '<button class="btn alt" style="margin-top:14px" data-act="rebuy" data-id="' + esc(id) + '">🔁 আবার কিনুন (এই অর্ডারের পণ্য কার্টে)</button>';
   if (s.phone || s.wa) h += '<div class="row" style="margin-top:14px">' + (s.phone ? '<a class="btn alt" style="text-decoration:none" href="tel:' + esc(s.phone) + '">📞 কল করুন</a>' : '') + (s.wa ? '<a class="btn alt" style="text-decoration:none;margin-top:0" target="_blank" rel="noopener" href="https://wa.me/' + waNum(s.wa) + '?text=' + encodeURIComponent('অর্ডার ' + fmtCode(id) + ' সম্পর্কে জানতে চাই') + '">WhatsApp</a>' : '') + '</div>';
@@ -2662,8 +2664,8 @@ star: function (t) { window.__rv = +t.dataset.n; document.querySelectorAll('#sta
   sendrv: function (t) {
     if (!window.__rv) return toast('স্টার দিন');
     var x = ($('rvx').value || '').trim().slice(0, 400);
-    var rvo = {r: window.__rv, x: x, t: Date.now()}, rf = db.doc('orders/' + t.dataset.id), okf = function () { toast('ধন্যবাদ! রিভিউ পাঠানো হয়েছে'); }, badf = function () { toast('রিভিউ পাঠানো যায়নি'); };
-    if (window.__rvim) rf.update({rv: Object.assign({}, rvo, {im: window.__rvim})}).then(okf, function () { rf.update({rv: rvo}).then(function () { toast('রিভিউ গেছে, তবে ছবি পাঠানো যায়নি'); }, badf); }); else rf.update({rv: rvo}).then(okf, badf);
+    var rvo = {r: window.__rv, x: x, t: Date.now()}, rf = db.doc('orders/' + t.dataset.id), okf = function () { rvDone(t.dataset.id); toast('ধন্যবাদ! রিভিউ পাঠানো হয়েছে'); }, badf = function () { toast('রিভিউ পাঠানো যায়নি'); };
+    if (window.__rvim) rf.update({rv: Object.assign({}, rvo, {im: window.__rvim})}).then(okf, function () { rf.update({rv: rvo}).then(function () { rvDone(t.dataset.id); toast('রিভিউ গেছে, তবে ছবি পাঠানো যায়নি'); }, badf); }); else rf.update({rv: rvo}).then(okf, badf);
   }
 };
 document.addEventListener('click', function (e) {
@@ -2683,6 +2685,69 @@ var FB_PIXEL_ID = ''; /* ফেসবুক Pixel ID এখানে বসা�
 if (FB_PIXEL_ID) { !function (f, b, e, v, n, t, s) { if (f.fbq) return; n = f.fbq = function () { n.callMethod ? n.callMethod.apply(n, arguments) : n.queue.push(arguments); }; if (!f._fbq) f._fbq = n; n.push = n; n.loaded = !0; n.version = '2.0'; n.queue = []; t = b.createElement(e); t.async = !0; t.src = v; s = b.getElementsByTagName(e)[0]; s.parentNode.insertBefore(t, s); }(window, document, 'script', 'https://connect.facebook.net/en_US/fbevents.js'); fbq('init', FB_PIXEL_ID); fbq('track', 'PageView'); }
 if ('serviceWorker' in navigator && location.protocol === 'https:') { navigator.serviceWorker.register('sw.js').catch(function () {}); }
 (function () { var b = document.getElementById('thm'); if (b) b.innerHTML = thmIcon(document.documentElement.classList.contains('dark')); })();
+/* ---------- জন্মতারিখ (ঐচ্ছিক) ---------- */
+function dobSave(ph, n, d) { return db.doc('cdob/' + ph).set({d: d, n: String(n || '').slice(0, 60), ph: ph, t: Date.now()}); }
+function dobBox(ph) {
+  var box = $('ac-dob'); if (!box || !db) return;
+  box.innerHTML = '<div class="f"><label>🎂 ' + LL('জন্মতারিখ (ঐচ্ছিক) — জন্মদিনে বিশেষ অফার পেতে পারেন', 'Date of birth (optional) — get birthday offers') + '</label><input id="dob-in" type="date"></div><button type="button" class="btn alt" id="dob-ok">' + LL('জন্মতারিখ সেভ করুন', 'Save date of birth') + '</button>';
+  db.doc('cdob/' + ph).get().then(function (sn) { var i = $('dob-in'); if (i && sn.exists && !i.value) i.value = sn.data().d || ''; }, function () {});
+  $('dob-ok').onclick = function () {
+    var d = $('dob-in').value;
+    (d ? dobSave(ph, cu && cu.displayName, d) : db.doc('cdob/' + ph).delete()).then(function () { toast(LL('সেভ হয়েছে ✓', 'Saved ✓')); }, function () { toast(LL('সেভ হয়নি', 'Not saved')); });
+  };
+}
+/* ---------- ফেলে রাখা কার্ট দোকানকে জানানো ---------- */
+function cartSync() {
+  if (!db) return;
+  var ph = cu ? String(cu.email || '').replace(/^c/, '').replace(/@.*$/, '') : normPhone(form.phone || '');
+  var old = ls.get('somi_cartdoc', null);
+  var items = cart.filter(function (c) { return V[c.id]; }).slice(0, 20).map(function (c) {
+    var x = V[c.id];
+    return {n: String(x.p.n).slice(0, 100), v: [x.v.c, x.v.s && x.v.s !== 'No Size' ? x.v.s : ''].filter(Boolean).join(' • ').slice(0, 60), q: c.qty};
+  });
+  if (cart.length && !items.length) return; /* ক্যাটালগ এখনো লোড হয়নি */
+  if (!items.length || !phoneOk(ph)) {
+    if (old && !cart.length) { ls.set('somi_cartdoc', null); db.doc('carts/' + old.id).delete().catch(function () {}); }
+    return;
+  }
+  var id = cu ? cu.uid : (old && old.id.charAt(0) === 'g' ? old.id : 'g' + rid(12) + rid(12));
+  var name = String((cu && cu.displayName) || form.name || '').slice(0, 60), sig = JSON.stringify([id, ph, name, items]);
+  if (old && old.sig === sig) return;
+  if (old && old.id !== id) db.doc('carts/' + old.id).delete().catch(function () {});
+  ls.set('somi_cartdoc', {id: id, sig: sig});
+  db.doc('carts/' + id).set({ph: ph, n: name, items: items, t: Date.now()}).catch(function () {});
+}
+setInterval(function () { try { cartSync(); } catch (e) {} }, 5000);
+
+/* ---------- রিভিউ বাকি থাকলে মনে করিয়ে দেওয়া ---------- */
+var rvKey = null, rvList = [], rvHide = false;
+function rvDraw() {
+  var b = $('rvdue');
+  if (!rvList.length || rvHide) { if (b) b.remove(); return; }
+  if (!b) { b = document.createElement('div'); b.id = 'rvdue'; b.style.cssText = 'margin:10px auto;max-width:720px;padding:12px;border:2px solid #f59e0b;border-radius:14px;background:#fffbeb;color:#1f2937'; $('app').parentNode.insertBefore(b, $('app')); }
+  b.innerHTML = '<div style="display:flex;justify-content:space-between;gap:8px"><b>⭐ ' + LL('আপনার রিভিউ বাকি আছে', 'Your review is pending') + '</b><button type="button" id="rvx-close" style="border:0;background:none;color:#6b7280">✕</button></div>' + rvList.map(function (o) {
+    return '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px"><span style="font-size:13px"><b>' + fmtCode(o.id) + '</b><br>' + esc(o.items) + '</span><button type="button" data-rvo="' + esc(o.id) + '" style="border:0;border-radius:10px;padding:8px 12px;background:#d97706;color:#fff;font-weight:700;white-space:nowrap">' + LL('রিভিউ দিন', 'Review') + '</button></div>';
+  }).join('');
+  $('rvx-close').onclick = function () { rvHide = true; rvDraw(); };
+  b.querySelectorAll('[data-rvo]').forEach(function (x) { x.onclick = function () { showTrack(x.getAttribute('data-rvo')); setTimeout(function () { var st = $('stars'); if (st) st.scrollIntoView({block: 'center'}); }, 1500); }; });
+}
+function rvDone(id) { rvList = rvList.filter(function (o) { return o.id !== id; }); rvDraw(); }
+function rvLoad() {
+  if (!db) return;
+  var mine = ls.get('somi_my', []).slice(0, 30).map(function (m) { return m.id; }), key = (cu ? cu.uid : '') + '|' + mine.join(',');
+  if (key === rvKey) return;
+  rvKey = key;
+  var got = {};
+  var add = function (id, o) { if (o && o.status === 'delivered' && !o.rv) got[id] = {id: id, t: o.t || 0, items: (o.items || []).map(function (i) { return i.name; }).join(', ').slice(0, 80)}; };
+  var jobs = mine.map(function (id) { return db.doc('orders/' + id).get().then(function (d) { if (d.exists) add(id, d.data()); }, function () {}); });
+  if (cu) jobs.push(db.collection('orders').where('uid', '==', cu.uid).get().then(function (sn) { sn.docs.forEach(function (d) { add(d.id, d.data()); }); }, function () {}));
+  Promise.all(jobs).then(function () {
+    if (key !== rvKey) return;
+    rvList = Object.keys(got).map(function (k) { return got[k]; }).sort(function (a, b) { return b.t - a.t; });
+    rvDraw();
+  });
+}
+setInterval(function () { try { rvLoad(); } catch (e) {} }, 3000);
 boot();
 })();
 </script>

@@ -823,6 +823,7 @@ body:not(.somi-dark) .tab-content tbody tr:hover{background:#fffaf2}
                                 <div>
                                     <label class="block text-[11px] font-bold text-slate-600 mb-1">মোবাইল নম্বর *</label>
                                     <input type="tel" id="pos-customer-phone" class="w-full rounded-xl border border-slate-300 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+<label class="block mt-1 text-[10px] font-bold text-slate-500">🎂 জন্মতারিখ (ঐচ্ছিক)<input type="date" id="pos-customer-dob" class="w-full rounded-xl border border-slate-300 px-3 py-1.5 text-sm"></label>
                                 </div>
                                 <div class="sm:col-span-2">
                                     <label class="block text-[11px] font-bold text-slate-600 mb-1">সম্পূর্ণ ঠিকানা (Address) *</label>
@@ -6360,7 +6361,7 @@ const fmtTs = ts => { if (!ts) return ''; const d = new Date(+ts), p = n => Stri
    ===================================================================== */
 const CFG = {
     inventory: [['main', '📦 ক্রয় ও কস্টিং', ['pur-card']], ['stock', '📊 স্টক / ইনভেন্টরি', ['stk-card']], ['photo', '🖼 প্রোডাক্টের ছবি', ['ph-card']], ['loss', '⚠ নষ্ট / ক্ষতিগ্রস্ত', ['ls-card']], ['retn', '↩ রিটার্ন ও এক্সচেঞ্জ', ['hold-card', 'allret-card', 'rl-card', 'ret-card']], ['lots', '🚚 লটের ইতিহাস', ['lh-card']], ['rec', '🧾 কেনার ইনভয়েস ও সাপ্লায়ার', ['tab-records']]],
-    history: [['stg', '📋 অর্ডার স্ট্যাটাস', ['stg-card']], ['inv', '🧾 বিক্রির মেমো ও রিপোর্ট', ['rpt-bar', 'pdf-report-area']], ['cust', '👥 কাস্টমার খাতা', ['cust-card']], ['cod', '🚚 কুরিয়ার পাওনা', ['cod-card']]],
+    history: [['stg', '📋 অর্ডার স্ট্যাটাস', ['stg-card']], ['inv', '🧾 বিক্রির মেমো ও রিপোর্ট', ['rpt-bar', 'pdf-report-area']], ['cust', '👥 কাস্টমার খাতা', ['cust-card']], ['cod', '🚚 কুরিয়ার পাওনা', ['cod-card']], ['acart', '🛒 ফেলে রাখা কার্ট', ['acart-card']], ['rvdue', '⭐ রিভিউ বাকি', ['rvdue-card']], ['bday', '🎂 জন্মদিন', ['bday-card']]],
     offers: [['season', '🏷 সিজন অফার', ['of-card']], ['combo', '🎁 কম্বো অফার', ['cb-card']], ['cpn', '🎟 কুপন', ['cpn-card']], ['cust', '👤 কাস্টমার অফার', ['co-sec']], ['online', '🛍️ অনলাইন অফার', ['onoff-card']], ['dlv', '🚚 ডেলিভারি চার্জ', ['dlv-card']], ['retd', '↩ রিটার্ন দিন ও দোকানের তথ্য', ['retd-card']], ['shop', '🛍️ অনলাইন শপ সেটআপ', []]]
 };
 const act = { inventory: 'main', history: 'stg', offers: 'season' };
@@ -10103,6 +10104,139 @@ window.somiShrinkVideo = async function (file) {
 #grp-bar .gb-chip{padding:4px 12px;font-size:11px;border:1px solid #a5b4fc;border-radius:999px;background:#fff;color:#3730a3}
 #grp-bar .gb-chip.on{background:#4f46e5;border-color:#4f46e5;color:#fff}
 </style>
+<script id="somi-follow">
+/* ফেলে রাখা কার্ট ও রিভিউ বাকি — WhatsApp-এ মনে করানো */
+(function () {
+  const $ = id => document.getElementById(id);
+  const esc = x => String(x == null ? '' : x).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const bn = n => Number(n).toLocaleString('bn-BD');
+  const db = () => window.__onl && window.__onl.db && window.__onl.db();
+  const ago = t => { const m = Math.max(1, Math.round((Date.now() - t) / 60000)); return m < 60 ? bn(m) + ' মিনিট আগে' : m < 1440 ? bn(Math.floor(m / 60)) + ' ঘণ্টা আগে' : bn(Math.floor(m / 1440)) + ' দিন আগে'; };
+  const shopUrl = () => new URL('shop.html', location.href).href.split('#')[0];
+  const DEF = {
+    acart: {title: '🛒 ফেলে রাখা কার্ট', rows: [], at: 0},
+    rvdue: {title: '⭐ ডেলিভারি হয়েছে, রিভিউ দেয়নি', rows: [], at: 0}
+  };
+  function draw(k, msg) {
+    const c = $(k + '-card'), d = DEF[k]; if (!c) return;
+    c.innerHTML = '<div class="flex justify-between items-center gap-2"><b class="text-sm">' + d.title + (msg ? '' : ' (' + bn(d.rows.length) + ')') + '</b><button type="button" data-re="' + k + '" class="px-3 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold">↻ রিফ্রেশ</button></div>' +
+      (msg ? '<p class="mt-3 text-xs text-rose-600">' + esc(msg) + '</p>' : d.rows.map((r, i) => '<div class="flex flex-wrap justify-between items-center gap-2 border-t mt-2 pt-2 text-xs"><div><b>' + esc(r.n || 'নাম নেই') + '</b> · ' + esc(r.ph) + ' · <span class="text-slate-500">' + ago(r.t) + '</span><div class="text-slate-600">' + esc(r.what) + '</div>' + (r.sent ? '<div class="text-emerald-600 font-bold">✔ মেসেজ খোলা হয়েছিল ' + ago(r.sent) + '</div>' : '') + '</div><button type="button" data-wa="' + k + '" data-i="' + i + '" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-bold">WhatsApp</button></div>').join('') || '<p class="mt-3 text-xs text-slate-500">এখন কেউ নেই।</p>');
+  }
+  async function load(k) {
+    const d = DEF[k], f = db(); if (!f) return;
+    d.at = Date.now();
+    try {
+      if (k === 'acart') {
+        const q = await f.collection('carts').orderBy('t', 'desc').limit(200).get();
+        d.rows = q.docs.map(x => Object.assign({id: x.id}, x.data())).filter(x => /^01[3-9]\d{8}$/.test(x.ph) && Array.isArray(x.items) && Date.now() - x.t > 3600000 && Date.now() - x.t < 30 * 864e5)
+          .map(x => ({id: x.id, n: x.n, ph: x.ph, t: x.t, sent: x.sent, what: x.items.map(i => i.n + (i.v ? ' (' + i.v + ')' : '') + ' × ' + i.q).join(', ')}));
+      } else {
+        const q = await f.collection('orders').orderBy('t', 'desc').limit(300).get();
+        d.rows = q.docs.map(x => Object.assign({id: x.id}, x.data())).filter(o => o.status === 'delivered' && !o.rv && /^01[3-9]\d{8}$/.test(o.phone))
+          .map(o => ({id: o.id, n: o.name, ph: o.phone, t: o.t, sent: o.rvAsk, what: (o.items || []).map(i => i.name).join(', ')}));
+      }
+      draw(k);
+    } catch (e) {
+      draw(k, e.code === 'permission-denied' ? 'দেখার অনুমতি নেই। Firebase Rules-এ carts অংশটি যোগ করা আছে কিনা দেখুন।' : 'লোড হয়নি: ' + (e.code || e.message));
+    }
+  }
+  document.addEventListener('click', e => {
+    const re = e.target.closest('[data-re]'); if (re && DEF[re.dataset.re]) { load(re.dataset.re); return; }
+    const b = e.target.closest('[data-wa]'); if (!b || !DEF[b.dataset.wa]) return;
+    const k = b.dataset.wa, r = DEF[k].rows[b.dataset.i]; if (!r) return;
+    const hi = 'আসসালামু আলাইকুম' + (r.n ? ' ' + r.n : '') + ', সমীকরণ শপ থেকে বলছি।\n';
+    const text = k === 'acart'
+      ? hi + 'আপনার কার্টে এই পণ্যগুলো রয়ে গেছে: ' + r.what + '\nআপনি কি এগুলো নিয়ে কিছু ভাবছেন? কোনো প্রশ্ন থাকলে জানাবেন।\n' + shopUrl()
+      : hi + 'আশা করি পণ্য হাতে পেয়েছেন। একটা রিভিউ দিলে আমাদের খুব উপকার হয়:\n' + shopUrl() + '#track=' + r.id + '&rv=1';
+    window.open('https://wa.me/88' + r.ph + '?text=' + encodeURIComponent(text), '_blank');
+    r.sent = Date.now(); draw(k);
+    db().doc((k === 'acart' ? 'carts/' : 'orders/') + r.id).update(k === 'acart' ? {sent: r.sent} : {rvAsk: r.sent}).catch(() => {});
+  });
+  setInterval(() => {
+    const tab = $('tab-history'); if (!tab) return;
+    Object.keys(DEF).forEach(k => {
+      let c = $(k + '-card');
+      if (!c) { c = document.createElement('div'); c.id = k + '-card'; c.className = 'sb-off bg-white rounded-2xl border border-slate-200 p-4'; tab.appendChild(c); draw(k); }
+      if (!c.classList.contains('sb-off') && !tab.classList.contains('hidden') && Date.now() - DEF[k].at > 60000) load(k);
+    });
+  }, 700);
+})();
+</script>
+<script id="somi-bday">
+/* জন্মতারিখ: দোকানের ইনভয়েস থেকে সেভ, আর আগামী ৩০ দিনের জন্মদিনের তালিকা */
+(function () {
+  const $ = id => document.getElementById(id);
+  const esc = x => String(x == null ? '' : x).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const bn = n => Number(n).toLocaleString('bn-BD', {useGrouping: false});
+  const fs = () => window.FB_MODE && window.firebase && firebase.apps.length ? firebase.firestore() : null;
+  const phone = p => String(p || '').replace(/\D/g, '').slice(-11);
+  const valid = p => /^01[3-9]\d{8}$/.test(p);
+  const DEF = 'শুভ জন্মদিন {name}! 🎂 আপনার জন্য সমীকরণে বিশেষ অফার চলছে। একবার ঘুরে যান।';
+  let rows = [], at = 0, err = '';
+
+  function hook() {
+    const sale = window.completeSale; if (typeof sale !== 'function') return;
+    window.completeSale = function () {
+      const d = ($('pos-customer-dob') || {}).value || '', ph = phone(($('pos-customer-phone') || {}).value), n = (($('pos-customer-name') || {}).value || '').trim();
+      const before = appState.sales.length, r = sale.apply(this, arguments);
+      if (appState.sales.length > before) {
+        if ($('pos-customer-dob')) $('pos-customer-dob').value = '';
+        if (d) {
+          const fail = () => showToast('জন্মতারিখ সেভ হয়নি (Firebase Rules দেখুন)', 'warning');
+          if (!valid(ph)) showToast('সঠিক মোবাইল নম্বর না থাকায় জন্মতারিখ সেভ হয়নি', 'warning');
+          else if (fs()) fs().doc('cdob/' + ph).set({d: d, n: n.slice(0, 60), ph: ph, t: Date.now()}, {merge: true}).then(() => { at = 0; }, fail);
+          else fail();
+        }
+      }
+      return r;
+    };
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', hook); else hook();
+
+  const days = md => {
+    const now = new Date(), t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate()), m = +md.slice(0, 2) - 1, d = +md.slice(3, 5);
+    let x = new Date(t0.getFullYear(), m, d); if (x < t0) x = new Date(t0.getFullYear() + 1, m, d);
+    return Math.round((x - t0) / 864e5);
+  };
+  function draw() {
+    const c = $('bday-card'); if (!c) return;
+    if (c.contains(document.activeElement) && document.activeElement.tagName === 'TEXTAREA') return;
+    const year = new Date().getFullYear();
+    c.innerHTML = '<div class="flex justify-between items-center gap-2"><b class="text-sm">🎂 আগামী ৩০ দিনের জন্মদিন (' + bn(rows.length) + ')</b><button type="button" data-bd="re" class="px-3 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold">↻ রিফ্রেশ</button></div>' +
+      '<label class="block mt-2 text-[11px] font-bold text-slate-600">মেসেজ ({name} এর জায়গায় কাস্টমারের নাম বসবে)<textarea id="bd-msg" rows="2" class="w-full border border-slate-300 rounded-lg px-2 py-1 text-xs">' + esc(appState.bdMsg || DEF) + '</textarea></label>' +
+      (err ? '<p class="mt-2 text-xs text-rose-600">' + esc(err) + '</p>' : '') +
+      (rows.map((r, i) => '<div class="flex flex-wrap justify-between items-center gap-2 border-t mt-2 pt-2 text-xs"><div><b>' + esc(r.n || 'নাম নেই') + '</b> · ' + esc(r.ph) + ' · <b class="' + (r.left ? 'text-slate-600' : 'text-rose-600') + '">' + (r.left ? bn(r.left) + ' দিন পর' : 'আজ') + '</b> (' + bn(r.md.slice(3)) + '/' + bn(r.md.slice(0, 2)) + ')' + (r.w === year ? ' <span class="text-emerald-600 font-bold">✔ উইশ করা হয়েছে</span>' : '') + '</div><div class="flex gap-1"><button type="button" data-bd="wa" data-i="' + i + '" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-bold">WhatsApp</button><button type="button" data-bd="cp" data-i="' + i + '" class="px-3 py-1.5 rounded-lg bg-indigo-600 text-white font-bold">১৫% কুপনসহ</button></div></div>').join('') || '<p class="mt-3 text-xs text-slate-500">এই ৩০ দিনে কারো জন্মদিন নেই।</p>');
+  }
+  async function load() {
+    const f = fs(); if (!f) return;
+    at = Date.now(); err = '';
+    const all = {};
+    (appState.birthdays || []).forEach(b => { if (valid(phone(b.p))) all[phone(b.p)] = {n: b.n, ph: phone(b.p), md: b.d}; });
+    try {
+      const q = await f.collection('cdob').get();
+      q.docs.forEach(x => { const v = x.data(); if (valid(v.ph) && /^\d{4}-\d{2}-\d{2}$/.test(v.d)) all[v.ph] = {n: v.n, ph: v.ph, md: v.d.slice(5), w: v.w}; });
+    } catch (e) { err = e.code === 'permission-denied' ? 'দেখার অনুমতি নেই। Firebase Rules আপডেট করুন।' : 'লোড হয়নি: ' + (e.code || e.message); }
+    rows = Object.values(all).map(r => Object.assign(r, {left: days(r.md)})).filter(r => r.left <= 30).sort((a, b) => a.left - b.left);
+    draw();
+  }
+  document.addEventListener('change', e => { if (e.target.id === 'bd-msg') { appState.bdMsg = e.target.value.trim(); saveState(); } });
+  document.addEventListener('click', e => {
+    const b = e.target.closest('#bday-card [data-bd]'); if (!b) return;
+    if (b.dataset.bd === 're') { load(); return; }
+    const r = rows[b.dataset.i]; if (!r) return;
+    if (b.dataset.bd === 'cp') { if (!confirm(r.n + ' এর জন্য ১৫% কুপন (৭ দিন) বানাবেন?')) return; window.smBdc(r.ph, r.n || ''); }
+    else window.open('https://wa.me/88' + r.ph + '?text=' + encodeURIComponent(($('bd-msg').value || DEF).split('{name}').join(r.n || '')), '_blank');
+    r.w = new Date().getFullYear(); draw();
+    if (fs()) fs().doc('cdob/' + r.ph).update({w: r.w}).catch(() => {});
+  });
+  setInterval(() => {
+    const tab = $('tab-history'); if (!tab || typeof appState === 'undefined') return;
+    let c = $('bday-card');
+    if (!c) { c = document.createElement('div'); c.id = 'bday-card'; c.className = 'sb-off bg-white rounded-2xl border border-slate-200 p-4'; tab.appendChild(c); draw(); }
+    if (!c.classList.contains('sb-off') && !tab.classList.contains('hidden') && Date.now() - at > 60000) load();
+  }, 700);
+})();
+</script>
 <script id="somi-merge">
 /* অর্ডার ও রিপোর্ট এক জায়গায়, সব রিটার্ন এক তালিকায়, স্টক সতর্কতা এক কার্ডে */
 (function () {
@@ -10115,7 +10249,7 @@ window.somiShrinkVideo = async function (file) {
     {main: 'history', other: 'online', name: 'অর্ডার', items: [['history', '🏬 দোকানের অর্ডার'], ['online', '🌐 অনলাইন অর্ডার']]}];
   /* অর্ডার: দোকান (শুধু মেমো) | অনলাইন (স্ট্যাটাস সহ) | সব মেমো */
   const SUBS = {web: [], shop: [],
-    onl: [['stg', '📋 অর্ডার স্ট্যাটাস'], ['cod', '🚚 কুরিয়ার পাওনা']], all: [['inv', '🧾 সব মেমো ও রিপোর্ট'], ['cust', '👥 সব কাস্টমার খাতা']]};
+    onl: [['stg', '📋 অর্ডার স্ট্যাটাস'], ['cod', '🚚 কুরিয়ার পাওনা'], ['acart', '🛒 ফেলে রাখা কার্ট'], ['rvdue', '⭐ রিভিউ বাকি']], all: [['inv', '🧾 সব মেমো ও রিপোর্ট'], ['cust', '👥 সব কাস্টমার খাতা'], ['bday', '🎂 জন্মদিন']]};
   const sub = {shop: 'inv', onl: 'stg', all: 'inv'};
   const mode = () => shown('online') ? 'web' : (window.somiMode = window.somiMode || 'onl');
   const btn = (attr, label, on) => '<button type="button" ' + attr + ' class="px-4 py-2 rounded-xl text-xs font-bold ' + (on ? 'bg-indigo-600 text-white' : 'bg-white border border-slate-300 text-slate-700') + '">' + label + '</button>';
@@ -10136,13 +10270,13 @@ window.somiShrinkVideo = async function (file) {
       const c = appState.sales.filter(s => (s.orderStatus || 'Active') === 'Active' && somiOnl(s) && (!k || (k === 'pickup') === (s.location === 'shop_pickup'))).length;
       return b('data-d="' + k + '"', l + ' (' + c + ')', 'gb-chip', (window.somiDlv || '') === k);
     }).join('') + '</div>';
-    if (m === 'all') h += '<div class="gb-chips">' + [['', 'সব'], ['shop', '🏬 দোকান'], ['onl', '🌐 অনলাইন']].map(([k, l]) => b('data-f="' + k + '"', l, 'gb-chip', (window.somiAllF || '') === k)).join('') + '</div>';
+    if (m === 'all' && cur !== 'bday') h += '<div class="gb-chips">' + [['', 'সব'], ['shop', '🏬 দোকান'], ['onl', '🌐 অনলাইন']].map(([k, l]) => b('data-f="' + k + '"', l, 'gb-chip', (window.somiAllF || '') === k)).join('') + '</div>';
     return h + '</div>';
   }
   function hideSubs() {
     const b = document.querySelector('[onclick^="sbGo(\'history\'"]'); if (b) b.parentElement.style.display = 'none';
     if (shown('history')) {
-      const c = document.getElementById({stg: 'stg-card', inv: 'rpt-bar', cust: 'cust-card', cod: 'cod-card'}[sub[mode()]]);
+      const c = document.getElementById({stg: 'stg-card', inv: 'rpt-bar', cust: 'cust-card', cod: 'cod-card', acart: 'acart-card', rvdue: 'rvdue-card', bday: 'bday-card'}[sub[mode()]]);
       if (c && c.classList.contains('sb-off')) sbGo('history', sub[mode()]);
     }
     const th = document.getElementById('sm-th-history'); if (th) th.style.display = mode() === 'onl' ? '' : 'none';
