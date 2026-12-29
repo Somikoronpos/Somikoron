@@ -824,6 +824,7 @@ body:not(.somi-dark) .tab-content tbody tr:hover{background:#fffaf2}
                                     <label class="block text-[11px] font-bold text-slate-600 mb-1">মোবাইল নম্বর *</label>
                                     <input type="tel" id="pos-customer-phone" class="w-full rounded-xl border border-slate-300 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
 <label class="block mt-1 text-[10px] font-bold text-slate-500">🎂 জন্মতারিখ (ঐচ্ছিক)<input type="date" id="pos-customer-dob" class="w-full rounded-xl border border-slate-300 px-3 py-1.5 text-sm"></label>
+<div class="grid grid-cols-2 gap-2 mt-1"><label class="block text-[10px] font-bold text-slate-500">💍 বিবাহবার্ষিকী (ঐচ্ছিক)<input type="date" id="pos-customer-anv" class="w-full rounded-xl border border-slate-300 px-3 py-1.5 text-sm"></label><label class="block text-[10px] font-bold text-slate-500">জেন্ডার (ঐচ্ছিক)<select id="pos-customer-gender" class="w-full rounded-xl border border-slate-300 px-3 py-1.5 text-sm"><option value="">—</option><option value="male">পুরুষ</option><option value="female">নারী</option><option value="other">অন্যান্য</option></select></label></div>
                                 </div>
                                 <div class="sm:col-span-2">
                                     <label class="block text-[11px] font-bold text-slate-600 mb-1">সম্পূর্ণ ঠিকানা (Address) *</label>
@@ -6361,7 +6362,7 @@ const fmtTs = ts => { if (!ts) return ''; const d = new Date(+ts), p = n => Stri
    ===================================================================== */
 const CFG = {
     inventory: [['main', '📦 ক্রয় ও কস্টিং', ['pur-card']], ['stock', '📊 স্টক / ইনভেন্টরি', ['stk-card']], ['photo', '🖼 প্রোডাক্টের ছবি', ['ph-card']], ['loss', '⚠ নষ্ট / ক্ষতিগ্রস্ত', ['ls-card']], ['retn', '↩ রিটার্ন ও এক্সচেঞ্জ', ['hold-card', 'allret-card', 'rl-card', 'ret-card']], ['lots', '🚚 লটের ইতিহাস', ['lh-card']], ['rec', '🧾 কেনার ইনভয়েস ও সাপ্লায়ার', ['tab-records']]],
-    history: [['stg', '📋 অর্ডার স্ট্যাটাস', ['stg-card']], ['inv', '🧾 বিক্রির মেমো ও রিপোর্ট', ['rpt-bar', 'pdf-report-area']], ['cust', '👥 কাস্টমার খাতা', ['cust-card']], ['cod', '🚚 কুরিয়ার পাওনা', ['cod-card']], ['acart', '🛒 ফেলে রাখা কার্ট', ['acart-card']], ['rvdue', '⭐ রিভিউ বাকি', ['rvdue-card']], ['bday', '🎂 জন্মদিন', ['bday-card']]],
+    history: [['stg', '📋 অর্ডার স্ট্যাটাস', ['stg-card']], ['inv', '🧾 বিক্রির মেমো ও রিপোর্ট', ['rpt-bar', 'pdf-report-area']], ['cust', '👥 কাস্টমার খাতা', ['cust-card', 'bday-card']], ['cod', '🚚 কুরিয়ার পাওনা', ['cod-card']], ['acart', '🛒 ফেলে রাখা কার্ট', ['acart-card']], ['rvdue', '⭐ রিভিউ বাকি', ['rvdue-card']]],
     offers: [['season', '🏷 সিজন অফার', ['of-card']], ['combo', '🎁 কম্বো অফার', ['cb-card']], ['cpn', '🎟 কুপন', ['cpn-card']], ['cust', '👤 কাস্টমার অফার', ['co-sec']], ['online', '🛍️ অনলাইন অফার', ['onoff-card']], ['dlv', '🚚 ডেলিভারি চার্জ', ['dlv-card']], ['retd', '↩ রিটার্ন দিন ও দোকানের তথ্য', ['retd-card']], ['shop', '🛍️ অনলাইন শপ সেটআপ', []]]
 };
 const act = { inventory: 'main', history: 'stg', offers: 'season' };
@@ -8371,7 +8372,7 @@ window.smFo=function(){const p=Number($('sm-fo-p').value)||0,m=Number($('sm-fo-m
 window.smVip=function(p,n){const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let c;do{c='VIP'+Array.from({length:5},()=>A[Math.floor(Math.random()*A.length)]).join('')}while((appState.coupons||[]).some(x=>x.code===c));const e=new Date();e.setDate(e.getDate()+30);appState.coupons=appState.coupons||[];appState.coupons.push({code:c,type:'pct',value:10,min:0,expiry:iso(e),max:1,once:true,active:true,online:true});saveState();window.open('https://wa.me/88'+p+'?text='+encodeURIComponent('আসসালামু আলাইকুম '+n+', আপনার জন্য স্পেশাল ১০% ছাড়ের কুপন: '+c+' (৩০ দিন, একবার ব্যবহারযোগ্য)। — সমীকরণ'),'_blank')};
 window.smBd=function(){const n=$('sm-bn').value.trim(),p=$('sm-bp').value.replace(/\D/g,'').slice(-11),d=$('sm-bd').value;if(!n||p.length<10||!d){alert('নাম, মোবাইল আর জন্মতারিখ দিন');return}(appState.birthdays=appState.birthdays||[]).push({n,p,d:d.slice(5)});saveState();smOpen()};
 window.smBdx=function(i){if(!confirm('মুছবেন?'))return;appState.birthdays.splice(i,1);saveState();smOpen()};
-window.smBdc=function(p,n){const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let c;do{c='BDY'+Array.from({length:5},()=>A[Math.floor(Math.random()*A.length)]).join('')}while((appState.coupons||[]).some(x=>x.code===c));const e=new Date();e.setDate(e.getDate()+7);(appState.coupons=appState.coupons||[]).push({code:c,type:'pct',value:15,min:0,expiry:iso(e),max:1,once:true,active:true,online:true});saveState();window.open('https://wa.me/88'+p+'?text='+encodeURIComponent('🎂 শুভ জন্মদিন '+n+'! আপনার জন্য ১৫% ছাড়ের কুপন: '+c+' (৭ দিন, একবার ব্যবহারযোগ্য)। — সমীকরণ'),'_blank')};
+window.smBdc=function(p,n,g){const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let c;do{c='BDY'+Array.from({length:5},()=>A[Math.floor(Math.random()*A.length)]).join('')}while((appState.coupons||[]).some(x=>x.code===c));const e=new Date();e.setDate(e.getDate()+7);(appState.coupons=appState.coupons||[]).push({code:c,type:'pct',value:15,min:0,expiry:iso(e),max:1,once:true,active:true,online:true});saveState();window.open('https://wa.me/88'+p+'?text='+encodeURIComponent((g||'🎂 শুভ জন্মদিন '+n+'!')+' আপনার জন্য ১৫% ছাড়ের কুপন: '+c+' (৭ দিন, একবার ব্যবহারযোগ্য)। — সমীকরণ'),'_blank')};
 window.smCash=function(exp){const a=$('sm-ca').value;if(a===''){alert('হাতে কত টাকা আছে লিখুন');return}(appState.cashLog=appState.cashLog||{})[iso(new Date())]={exp,act:Number(a)};saveState();smOpen()};
 window.smSc=function(){const r=[];document.querySelectorAll('.sm-sc').forEach(i=>{if(i.value==='')return;const d=Number(i.value)-Number(i.dataset.q);r.push(`<div class="flex justify-between py-0.5 border-t"><span>${E(i.dataset.k)}</span><b class="${d===0?'text-emerald-600':'text-rose-600'}">${d===0?'মিলেছে ✔':(d>0?'বেশি ':'কম ')+bn(Math.abs(d))+' পিস'}</b></div>`)});$('sm-sc-out').innerHTML=r.length?r.join(''):'কোনো সংখ্যা দেননি'};
 const nid=()=>Date.now()+Math.floor(Math.random()*1000);
@@ -10163,7 +10164,7 @@ window.somiShrinkVideo = async function (file) {
 })();
 </script>
 <script id="somi-bday">
-/* জন্মতারিখ: দোকানের ইনভয়েস থেকে সেভ, আর আগামী ৩০ দিনের জন্মদিনের তালিকা */
+/* কাস্টমার প্রোফাইল: এক নম্বরে এক সারি (জন্মদিন, বিবাহবার্ষিকী, জেন্ডার, ঠিকানা) */
 (function () {
   const $ = id => document.getElementById(id);
   const esc = x => String(x == null ? '' : x).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -10171,27 +10172,49 @@ window.somiShrinkVideo = async function (file) {
   const fs = () => window.FB_MODE && window.firebase && firebase.apps.length ? firebase.firestore() : null;
   const phone = p => String(p || '').replace(/\D/g, '').slice(-11);
   const valid = p => /^01[3-9]\d{8}$/.test(p);
-  const DEF = 'শুভ জন্মদিন {name}! 🎂 আপনার জন্য সমীকরণে বিশেষ অফার চলছে। একবার ঘুরে যান।';
+  const val = id => ($(id) || {}).value || '';
+  const G = [['', '—'], ['male', 'পুরুষ'], ['female', 'নারী'], ['other', 'অন্যান্য']];
+  const EV = {d: {ic: '🎂', name: 'জন্মদিন', key: 'w', msg: 'bdMsg', def: 'শুভ জন্মদিন {name}! 🎂 আপনার জন্য সমীকরণে বিশেষ অফার চলছে। একবার ঘুরে যান।', hi: n => '🎂 শুভ জন্মদিন ' + n + '!'},
+    m: {ic: '💍', name: 'বিবাহবার্ষিকী', key: 'wm', msg: 'anMsg', def: 'শুভ বিবাহবার্ষিকী {name}! 💍 আপনাদের জন্য সমীকরণে বিশেষ অফার চলছে। একবার ঘুরে যান।', hi: n => '💍 শুভ বিবাহবার্ষিকী ' + n + '!'}};
   let rows = [], at = 0, err = '';
+  const fail = () => showToast('কাস্টমারের তথ্য সেভ হয়নি (Firebase Rules দেখুন)', 'warning');
+  function put(ph, data) { const f = fs(); if (!f) return fail(); return f.doc('cdob/' + ph).set(Object.assign(data, {ph: ph, t: Date.now()}), {merge: true}).then(() => { at = 0; return true; }, fail); }
 
   function hook() {
     const sale = window.completeSale; if (typeof sale !== 'function') return;
     window.completeSale = function () {
-      const d = ($('pos-customer-dob') || {}).value || '', ph = phone(($('pos-customer-phone') || {}).value), n = (($('pos-customer-name') || {}).value || '').trim();
-      const before = appState.sales.length, r = sale.apply(this, arguments);
+      const x = {d: val('pos-customer-dob'), m: val('pos-customer-anv'), g: val('pos-customer-gender')};
+      const ph = phone(val('pos-customer-phone')), n = val('pos-customer-name').trim(), before = appState.sales.length, r = sale.apply(this, arguments);
       if (appState.sales.length > before) {
-        if ($('pos-customer-dob')) $('pos-customer-dob').value = '';
-        if (d) {
-          const fail = () => showToast('জন্মতারিখ সেভ হয়নি (Firebase Rules দেখুন)', 'warning');
-          if (!valid(ph)) showToast('সঠিক মোবাইল নম্বর না থাকায় জন্মতারিখ সেভ হয়নি', 'warning');
-          else if (fs()) fs().doc('cdob/' + ph).set({d: d, n: n.slice(0, 60), ph: ph, t: Date.now()}, {merge: true}).then(() => { at = 0; }, fail);
-          else fail();
-        }
+        ['pos-customer-dob', 'pos-customer-anv', 'pos-customer-gender'].forEach(id => { if ($(id)) $(id).value = ''; });
+        const data = {}; Object.keys(x).forEach(k => { if (x[k]) data[k] = x[k]; }); /* খালি ঘর আগের তথ্য মুছবে না */
+        if (Object.keys(data).length) { if (!valid(ph)) showToast('সঠিক মোবাইল নম্বর না থাকায় প্রোফাইল সেভ হয়নি', 'warning'); else { if (n) data.n = n.slice(0, 60); put(ph, data); } }
       }
       return r;
     };
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', hook); else hook();
+
+  /* কাস্টমার খাতার পপ-আপে প্রোফাইল */
+  const view = window.custView;
+  if (view) window.custView = function (p) {
+    const r = view.apply(this, arguments), box = document.querySelector('#cust-ov > div'), ph = phone(p), f = fs();
+    if (!box || !f || !valid(ph)) return r;
+    const el = document.createElement('div'); el.className = 'rounded-xl border border-slate-200 p-3 text-xs space-y-2'; el.innerHTML = 'প্রোফাইল লোড হচ্ছে...'; box.appendChild(el);
+    Promise.all([f.doc('cdob/' + ph).get(), f.doc('cphoto/' + ph).get().catch(() => null)]).then(res => {
+      const v = res[0].exists ? res[0].data() : {}, pic = res[1] && res[1].exists ? res[1].data().p : '';
+      const C = 'w-full border border-slate-300 rounded-lg px-2 py-1';
+      el.innerHTML = '<div class="flex items-center gap-2">' + (/^data:image\/jpeg;base64,/.test(pic || '') ? '<img src="' + esc(pic) + '" class="w-12 h-12 rounded-full">' : '') + '<b class="text-sm">প্রোফাইল</b></div><div class="grid grid-cols-3 gap-2"><label class="font-bold">🎂 জন্মদিন<input type="date" data-f="d" class="' + C + '" value="' + esc(v.d || '') + '"></label><label class="font-bold">💍 বিবাহবার্ষিকী<input type="date" data-f="m" class="' + C + '" value="' + esc(v.m || '') + '"></label><label class="font-bold">জেন্ডার<select data-f="g" class="' + C + '">' + G.map(x => '<option value="' + x[0] + '"' + ((v.g || '') === x[0] ? ' selected' : '') + '>' + x[1] + '</option>').join('') + '</select></label></div>' +
+        ['home', 'office'].map(k => { const a = v.a && v.a[k]; return a ? '<p>' + (k === 'home' ? '🏠' : '🏢') + ' ' + esc([a.name, a.phone, a.address, a.thana, a.dist].filter(Boolean).join(', ')) + '</p>' : ''; }).join('') +
+        '<button type="button" class="px-3 py-1.5 rounded-lg bg-indigo-600 text-white font-bold">সেভ করুন</button>';
+      el.querySelector('button').onclick = () => {
+        const data = {}; el.querySelectorAll('[data-f]').forEach(i => data[i.dataset.f] = i.value);
+        const nm = box.querySelector('h3'); if (!v.n && nm && nm.firstChild) data.n = nm.firstChild.textContent.trim().slice(0, 60);
+        Promise.resolve(put(ph, data)).then(ok => { if (ok) showToast('সেভ হয়েছে', 'success'); });
+      };
+    }, () => { el.innerHTML = 'প্রোফাইল দেখা যাচ্ছে না। Firebase Rules আপডেট করুন।'; });
+    return r;
+  };
 
   const days = md => {
     const now = new Date(), t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate()), m = +md.slice(0, 2) - 1, d = +md.slice(3, 5);
@@ -10202,32 +10225,34 @@ window.somiShrinkVideo = async function (file) {
     const c = $('bday-card'); if (!c) return;
     if (c.contains(document.activeElement) && document.activeElement.tagName === 'TEXTAREA') return;
     const year = new Date().getFullYear();
-    c.innerHTML = '<div class="flex justify-between items-center gap-2"><b class="text-sm">🎂 আগামী ৩০ দিনের জন্মদিন (' + bn(rows.length) + ')</b><button type="button" data-bd="re" class="px-3 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold">↻ রিফ্রেশ</button></div>' +
-      '<label class="block mt-2 text-[11px] font-bold text-slate-600">মেসেজ ({name} এর জায়গায় কাস্টমারের নাম বসবে)<textarea id="bd-msg" rows="2" class="w-full border border-slate-300 rounded-lg px-2 py-1 text-xs">' + esc(appState.bdMsg || DEF) + '</textarea></label>' +
+    c.innerHTML = '<div class="flex justify-between items-center gap-2"><b class="text-sm">🎂💍 আগামী ৩০ দিনের জন্মদিন ও বিবাহবার্ষিকী (' + bn(rows.length) + ' জন)</b><button type="button" data-bd="re" class="px-3 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold">↻ রিফ্রেশ</button></div><details class="mt-2 text-[11px] text-slate-600"><summary class="cursor-pointer font-bold">মেসেজ বদলান ({name} এর জায়গায় নাম বসবে)</summary>' +
+      Object.keys(EV).map(k => '<label class="block mt-1">' + EV[k].name + '<textarea data-msg="' + EV[k].msg + '" rows="2" class="w-full border border-slate-300 rounded-lg px-2 py-1 text-xs">' + esc(appState[EV[k].msg] || EV[k].def) + '</textarea></label>').join('') + '</details>' +
       (err ? '<p class="mt-2 text-xs text-rose-600">' + esc(err) + '</p>' : '') +
-      (rows.map((r, i) => '<div class="flex flex-wrap justify-between items-center gap-2 border-t mt-2 pt-2 text-xs"><div><b>' + esc(r.n || 'নাম নেই') + '</b> · ' + esc(r.ph) + ' · <b class="' + (r.left ? 'text-slate-600' : 'text-rose-600') + '">' + (r.left ? bn(r.left) + ' দিন পর' : 'আজ') + '</b> (' + bn(r.md.slice(3)) + '/' + bn(r.md.slice(0, 2)) + ')' + (r.w === year ? ' <span class="text-emerald-600 font-bold">✔ উইশ করা হয়েছে</span>' : '') + '</div><div class="flex gap-1"><button type="button" data-bd="wa" data-i="' + i + '" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-bold">WhatsApp</button><button type="button" data-bd="cp" data-i="' + i + '" class="px-3 py-1.5 rounded-lg bg-indigo-600 text-white font-bold">১৫% কুপনসহ</button></div></div>').join('') || '<p class="mt-3 text-xs text-slate-500">এই ৩০ দিনে কারো জন্মদিন নেই।</p>');
+      (rows.map((r, i) => '<div class="border-t mt-2 pt-2 text-xs"><b>' + esc(r.n || 'নাম নেই') + '</b> · ' + esc(r.ph) + (r.g ? ' · ' + esc((G.find(x => x[0] === r.g) || ['', ''])[1]) : '') + r.ev.map(e => '<div class="flex flex-wrap justify-between items-center gap-2 mt-1"><span>' + EV[e.k].ic + ' ' + EV[e.k].name + ' · <b class="' + (e.left ? '' : 'text-rose-600') + '">' + (e.left ? bn(e.left) + ' দিন পর' : 'আজ') + '</b> (' + bn(e.md.slice(3)) + '/' + bn(e.md.slice(0, 2)) + ')' + (r[EV[e.k].key] === year ? ' <span class="text-emerald-600 font-bold">✔ উইশ হয়েছে</span>' : '') + '</span><span class="flex gap-1"><button type="button" data-bd="wa" data-i="' + i + '" data-k="' + e.k + '" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-bold">WhatsApp</button><button type="button" data-bd="cp" data-i="' + i + '" data-k="' + e.k + '" class="px-3 py-1.5 rounded-lg bg-indigo-600 text-white font-bold">১৫% কুপনসহ</button></span></div>').join('') + '</div>').join('') || '<p class="mt-3 text-xs text-slate-500">এই ৩০ দিনে কিছু নেই।</p>');
   }
   async function load() {
     const f = fs(); if (!f) return;
     at = Date.now(); err = '';
     const all = {};
-    (appState.birthdays || []).forEach(b => { if (valid(phone(b.p))) all[phone(b.p)] = {n: b.n, ph: phone(b.p), md: b.d}; });
+    (appState.birthdays || []).forEach(b => { const p = phone(b.p); if (valid(p)) all[p] = {n: b.n, ph: p, d: b.d}; });
     try {
       const q = await f.collection('cdob').get();
-      q.docs.forEach(x => { const v = x.data(); if (valid(v.ph) && /^\d{4}-\d{2}-\d{2}$/.test(v.d)) all[v.ph] = {n: v.n, ph: v.ph, md: v.d.slice(5), w: v.w}; });
+      q.docs.forEach(x => { const v = x.data(); if (!valid(v.ph)) return; const o = all[v.ph] || (all[v.ph] = {ph: v.ph}); Object.assign(o, {n: v.n || o.n, g: v.g, w: v.w, wm: v.wm});
+        ['d', 'm'].forEach(k => { if (/^\d{4}-\d{2}-\d{2}$/.test(v[k] || '')) o[k] = v[k].slice(5); }); });
     } catch (e) { err = e.code === 'permission-denied' ? 'দেখার অনুমতি নেই। Firebase Rules আপডেট করুন।' : 'লোড হয়নি: ' + (e.code || e.message); }
-    rows = Object.values(all).map(r => Object.assign(r, {left: days(r.md)})).filter(r => r.left <= 30).sort((a, b) => a.left - b.left);
+    rows = Object.values(all).map(r => Object.assign(r, {ev: ['d', 'm'].filter(k => r[k]).map(k => ({k: k, md: r[k], left: days(r[k])})).filter(e => e.left <= 30)})).filter(r => r.ev.length)
+      .sort((a, b) => Math.min(...a.ev.map(e => e.left)) - Math.min(...b.ev.map(e => e.left)));
     draw();
   }
-  document.addEventListener('change', e => { if (e.target.id === 'bd-msg') { appState.bdMsg = e.target.value.trim(); saveState(); } });
+  document.addEventListener('change', e => { const k = e.target.dataset && e.target.dataset.msg; if (k) { appState[k] = e.target.value.trim(); saveState(); } });
   document.addEventListener('click', e => {
     const b = e.target.closest('#bday-card [data-bd]'); if (!b) return;
     if (b.dataset.bd === 're') { load(); return; }
-    const r = rows[b.dataset.i]; if (!r) return;
-    if (b.dataset.bd === 'cp') { if (!confirm(r.n + ' এর জন্য ১৫% কুপন (৭ দিন) বানাবেন?')) return; window.smBdc(r.ph, r.n || ''); }
-    else window.open('https://wa.me/88' + r.ph + '?text=' + encodeURIComponent(($('bd-msg').value || DEF).split('{name}').join(r.n || '')), '_blank');
-    r.w = new Date().getFullYear(); draw();
-    if (fs()) fs().doc('cdob/' + r.ph).update({w: r.w}).catch(() => {});
+    const r = rows[b.dataset.i], ev = EV[b.dataset.k]; if (!r || !ev) return;
+    if (b.dataset.bd === 'cp') { if (!confirm((r.n || r.ph) + ' এর জন্য ১৫% কুপন (৭ দিন) বানাবেন?')) return; window.smBdc(r.ph, r.n || '', ev.hi(r.n || '')); }
+    else window.open('https://wa.me/88' + r.ph + '?text=' + encodeURIComponent((appState[ev.msg] || ev.def).split('{name}').join(r.n || '')), '_blank');
+    r[ev.key] = new Date().getFullYear(); draw();
+    if (fs()) fs().doc('cdob/' + r.ph).update({[ev.key]: r[ev.key]}).catch(() => {});
   });
   setInterval(() => {
     const tab = $('tab-history'); if (!tab || typeof appState === 'undefined') return;
@@ -10249,7 +10274,7 @@ window.somiShrinkVideo = async function (file) {
     {main: 'history', other: 'online', name: 'অর্ডার', items: [['history', '🏬 দোকানের অর্ডার'], ['online', '🌐 অনলাইন অর্ডার']]}];
   /* অর্ডার: দোকান (শুধু মেমো) | অনলাইন (স্ট্যাটাস সহ) | সব মেমো */
   const SUBS = {web: [], shop: [],
-    onl: [['stg', '📋 অর্ডার স্ট্যাটাস'], ['cod', '🚚 কুরিয়ার পাওনা'], ['acart', '🛒 ফেলে রাখা কার্ট'], ['rvdue', '⭐ রিভিউ বাকি']], all: [['inv', '🧾 সব মেমো ও রিপোর্ট'], ['cust', '👥 সব কাস্টমার খাতা'], ['bday', '🎂 জন্মদিন']]};
+    onl: [['stg', '📋 অর্ডার স্ট্যাটাস'], ['cod', '🚚 কুরিয়ার পাওনা'], ['acart', '🛒 ফেলে রাখা কার্ট'], ['rvdue', '⭐ রিভিউ বাকি']], all: [['inv', '🧾 সব মেমো ও রিপোর্ট'], ['cust', '👥 সব কাস্টমার খাতা']]};
   const sub = {shop: 'inv', onl: 'stg', all: 'inv'};
   const mode = () => shown('online') ? 'web' : (window.somiMode = window.somiMode || 'onl');
   const btn = (attr, label, on) => '<button type="button" ' + attr + ' class="px-4 py-2 rounded-xl text-xs font-bold ' + (on ? 'bg-indigo-600 text-white' : 'bg-white border border-slate-300 text-slate-700') + '">' + label + '</button>';
@@ -10270,13 +10295,13 @@ window.somiShrinkVideo = async function (file) {
       const c = appState.sales.filter(s => (s.orderStatus || 'Active') === 'Active' && somiOnl(s) && (!k || (k === 'pickup') === (s.location === 'shop_pickup'))).length;
       return b('data-d="' + k + '"', l + ' (' + c + ')', 'gb-chip', (window.somiDlv || '') === k);
     }).join('') + '</div>';
-    if (m === 'all' && cur !== 'bday') h += '<div class="gb-chips">' + [['', 'সব'], ['shop', '🏬 দোকান'], ['onl', '🌐 অনলাইন']].map(([k, l]) => b('data-f="' + k + '"', l, 'gb-chip', (window.somiAllF || '') === k)).join('') + '</div>';
+    if (m === 'all') h += '<div class="gb-chips">' + [['', 'সব'], ['shop', '🏬 দোকান'], ['onl', '🌐 অনলাইন']].map(([k, l]) => b('data-f="' + k + '"', l, 'gb-chip', (window.somiAllF || '') === k)).join('') + '</div>';
     return h + '</div>';
   }
   function hideSubs() {
     const b = document.querySelector('[onclick^="sbGo(\'history\'"]'); if (b) b.parentElement.style.display = 'none';
     if (shown('history')) {
-      const c = document.getElementById({stg: 'stg-card', inv: 'rpt-bar', cust: 'cust-card', cod: 'cod-card', acart: 'acart-card', rvdue: 'rvdue-card', bday: 'bday-card'}[sub[mode()]]);
+      const c = document.getElementById({stg: 'stg-card', inv: 'rpt-bar', cust: 'cust-card', cod: 'cod-card', acart: 'acart-card', rvdue: 'rvdue-card'}[sub[mode()]]);
       if (c && c.classList.contains('sb-off')) sbGo('history', sub[mode()]);
     }
     const th = document.getElementById('sm-th-history'); if (th) th.style.display = mode() === 'onl' ? '' : 'none';

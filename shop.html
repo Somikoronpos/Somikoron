@@ -2054,6 +2054,7 @@ function openCart() {
   form.loc = geoLoc();
   h += sugCartHtml(okAll);
   h += '</div><div class="cright">';
+  h += addrPick();
   h += geoHtml();
   h += '<div id="cr-box" style="display:none"></div>';
   h += '<div class="tip" id="pk-box"' + (form.loc === 'shop_pickup' ? '' : ' style="display:none"') + '>🏬 দোকান থেকে নিজে সংগ্রহ করলে কুরিয়ার/ডেলিভারি চার্জ লাগবে না।' + (shop().addr ? '<br>📍 ' + esc(shop().addr) : '') + '</div>';
@@ -2129,7 +2130,7 @@ function placeOrder() {
   var pm = f.pay || 'cod'; if (pm !== 'cod') { var trx = (f.trx || '').trim().toUpperCase(), off = Math.min(ADV_OFF, o.ship || 0); o.pay = {m: pm, trx: trx}; if (off) { o.ship -= off; o.total -= off; } o.note = (pm === 'bkash' ? '💳বিকাশ' : '💳নগদ') + ' TrxID:' + trx + (off ? ' (অগ্রিম ছাড় −' + off + ')' : '') + ' | ' + o.note; }
   var b = $('placebtn'); if (b) { b.disabled = true; b.textContent = 'পাঠানো হচ্ছে...'; }
   db.doc('orders/' + id).set(o).then(function () {
-    log.push(now); ls.set('somi_ordlog', log);
+    log.push(now); ls.set('somi_ordlog', log); try { addrAutoSave(f); } catch (e) {}
     var my = ls.get('somi_my', []); my.unshift({id: id, t: now, total: o.total, n: o.name}); ls.set('somi_my', my.slice(0, 30));
     ls.set('somi_form', {name: f.name, phone: f.phone, address: f.address, loc: f.loc, note: ''}); gift = { on: false, msg: '' };
     cart = cart.filter(function (c) { return c.off; }); cpn = null; coinUse = 0; walCache = {}; cpnPre = ''; lss('somi_ord', [1]); saveCart(); try { window.fbq && fbq('track', 'Purchase', {value: o.total, currency: 'BDT'}); } catch (e) {} success(id, o.total);
@@ -2183,14 +2184,9 @@ function acctSheet(mode, msg) {
     '<div class="mini" style="margin-top:10px;text-align:center">অ্যাকাউন্ট থাকলে যেকোনো মোবাইল থেকে লগইন করে আপনার সব অর্ডার (আগের ও বর্তমান) দেখতে পারবেন।</div>';
   sheet(h);
 }
-function acctHome() {
-  var ph = String(cu.email || '').replace(/^c/, '').replace(/@.*$/, '');
-  sheet(accHead() + '<div class="h2" style="margin:0">' + esc(cu.displayName || 'আমার অ্যাকাউন্ট') + '</div><div class="mini">📞 ' + esc(ph) + '</div>' + (recErr ? '<div class="tip bad" style="margin:8px 0">⚠ পাসওয়ার্ড রিকভারি তথ্য সেভ হয়নি (' + esc(recErr) + ') — দোকানে জানান।</div>' : '') + '<div id="ac-dob"></div><div class="h2">আমার অর্ডার</div><div id="ac-list"><div class="mini">লোড হচ্ছে...</div></div><button class="btn alt" style="margin-top:12px" data-act="acctOut">লগ আউট</button>');
-  acctOrders('ac-list');
-  dobBox(ph);
-}
 function ordInfo(id, o) {
 var m = ordInfo0(id, o), dv = 0; (o.hist || []).forEach(function (x) { if (x.s === 'delivered') dv = x.t; });
+m.rv = !!o.rv; m.ret = !!o.ret;
 if (o.status === 'delivered') {
 var left = Math.ceil(((dv || o.t) + retMs() - Date.now()) / 864e5), a = [];
 if (o.ret) a.push('↩️ ' + retState(o.ret));
@@ -2218,9 +2214,7 @@ function acctOrders(boxId) {
     })).then(function (more) { return l.concat(more); });
   }).then(function (l) {
     l.sort(function (a, b) { return b.t - a.t; });
-    var ST = {new: '⏳ অপেক্ষমাণ', confirmed: '✅ কনফার্ম', shipped: '🚚 ডেলিভারির পথে', delivered: '📦 ডেলিভারি হয়েছে', cancelled: '❌ বাতিল'};
-    box = $(boxId); if (!box) return;
-    box.innerHTML = l.length ? l.map(function (m) { return '<button class="ord" data-act="tr" data-id="' + esc(m.id) + '"><span><b>' + fmtCode(m.id) + '</b><br><span class="mini">' + dt(m.t) + (m.st ? ' • ' + (ST[m.st] || esc(m.st)) : '') + (m.cb ? '<br><span style="color:#dc2626">' + m.cb + (m.ct ? ' • ' + dt(m.ct) : '') + (m.rs ? '<br>কারণ: ' + esc(m.rs) : '') + '</span>' : '') + (m.nt ? '<br>' + m.nt : '') + '</span></span><b>' + money(m.total) + '</b></button>'; }).join('') : '<div class="mini">এখনো কোনো অর্ডার নেই।</div>';
+    acList = l; acDraw();
   }).catch(function () { var b = $(boxId); if (b) b.innerHTML = '<div class="mini">অর্ডার তালিকা লোড করা যায়নি।</div>'; });
 }
 function acctErr(e) {
@@ -2244,7 +2238,7 @@ function acctSubmit(mode) {
   var a = AUTH(), em = accEmail(ph), rq = ($('ac-q') || {}).value || '', ra = ($('ac-a') || {}).value || '';
   var dob = ($('ac-d') || {}).value || '';
   var job = mode === 'signup'
-    ? a.createUserWithEmailAndPassword(em, pw).then(function (r) { return r.user.updateProfile({displayName: nm.slice(0, 60)}).then(function () { cu = r.user; form.name = nm; form.phone = normPhone(ph); ls.set('somi_form', form); if (dob) dobSave(normPhone(ph), nm, dob).catch(function () {}); return recSave(ph, pw, rq, ra).then(function () { recErr = ''; }, function (e) { recErr = (e && (e.code || e.message)) || 'unknown'; console.error('recSave', e); }); }); })
+    ? a.createUserWithEmailAndPassword(em, pw).then(function (r) { return r.user.updateProfile({displayName: nm.slice(0, 60)}).then(function () { cu = r.user; form.name = nm; form.phone = normPhone(ph); ls.set('somi_form', form); if (dob) profSave(normPhone(ph), {d: dob, n: nm.slice(0, 60)}).catch(function () {}); return recSave(ph, pw, rq, ra).then(function () { recErr = ''; }, function (e) { recErr = (e && (e.code || e.message)) || 'unknown'; console.error('recSave', e); }); }); })
     : a.signInWithEmailAndPassword(em, pw);
   job.then(function () {
     acctBusy = false; toast(mode === 'signup' ? 'অ্যাকাউন্ট তৈরি হয়েছে ✓' : 'লগইন হয়েছে ✓');
@@ -2525,9 +2519,18 @@ var A = {
   acctMode: function (t) { acctSheet(t.dataset.m); },
   acctGo: function (t) { acctSubmit(t.dataset.m); },
   acctForgot: function () { forgotSheet('', 1); },
+  acCat: function (t) { acCat = t.dataset.k; acDraw(); },
+  acAddr: function () { acAddrSheet('home'); },
+  acAddrK: function (t) { acAddrSheet(t.dataset.k); },
+  useAddr: function (t) { useAddr(t.dataset.k); },
+  acProfile: function () { acProfileSheet(); },
+  acPass: function () { acPassSheet(); },
+  acWish: function () { if (!wl.length) return toast(LL('পছন্দের তালিকা খালি', 'Your wishlist is empty')); wlOnly = true; closeSheet(); render(); },
+  acWallet: function () { closeSheet(); if (window.somiWallet) somiWallet(); },
+  acLang: function () { try { localStorage.setItem('somi-lang', window.somiLang === 'en' ? 'bn' : 'en'); } catch (e) {} location.reload(); },
   forgot1: function () { forgot1(); },
   forgot2: function (t) { forgot2(t); },
-  acctOut: function () { try { AUTH().signOut(); } catch (e) {} cu = null; try { form.name = ''; form.phone = ''; ls.set('somi_form', form); ls.set('somi_my', []); myOrdBar(); } catch (e) {}  closeSheet(); toast('লগ আউট হয়েছে'); },
+  acctOut: function () { try { AUTH().signOut(); } catch (e) {} cu = null; try { form.name = ''; form.phone = ''; form.address = ''; form.div = ''; form.dist = ''; form.thana = ''; acProf = null; acProfPh = ''; acPhoto = ''; ls.set('somi_form', form); ls.set('somi_my', []); myOrdBar(); } catch (e) {}  closeSheet(); toast('লগ আউট হয়েছে'); },
   closeSheet: function () { closeSheet(); },
   deal: function (t) { window.somiDeal(t.dataset.dk, t.dataset.dv); },
   cat: function (t) { cat = t.dataset.c; render(); },
@@ -2685,15 +2688,133 @@ var FB_PIXEL_ID = ''; /* ফেসবুক Pixel ID এখানে বসা�
 if (FB_PIXEL_ID) { !function (f, b, e, v, n, t, s) { if (f.fbq) return; n = f.fbq = function () { n.callMethod ? n.callMethod.apply(n, arguments) : n.queue.push(arguments); }; if (!f._fbq) f._fbq = n; n.push = n; n.loaded = !0; n.version = '2.0'; n.queue = []; t = b.createElement(e); t.async = !0; t.src = v; s = b.getElementsByTagName(e)[0]; s.parentNode.insertBefore(t, s); }(window, document, 'script', 'https://connect.facebook.net/en_US/fbevents.js'); fbq('init', FB_PIXEL_ID); fbq('track', 'PageView'); }
 if ('serviceWorker' in navigator && location.protocol === 'https:') { navigator.serviceWorker.register('sw.js').catch(function () {}); }
 (function () { var b = document.getElementById('thm'); if (b) b.innerHTML = thmIcon(document.documentElement.classList.contains('dark')); })();
-/* ---------- জন্মতারিখ (ঐচ্ছিক) ---------- */
-function dobSave(ph, n, d) { return db.doc('cdob/' + ph).set({d: d, n: String(n || '').slice(0, 60), ph: ph, t: Date.now()}); }
-function dobBox(ph) {
-  var box = $('ac-dob'); if (!box || !db) return;
-  box.innerHTML = '<div class="f"><label>🎂 ' + LL('জন্মতারিখ (ঐচ্ছিক) — জন্মদিনে বিশেষ অফার পেতে পারেন', 'Date of birth (optional) — get birthday offers') + '</label><input id="dob-in" type="date"></div><button type="button" class="btn alt" id="dob-ok">' + LL('জন্মতারিখ সেভ করুন', 'Save date of birth') + '</button>';
-  db.doc('cdob/' + ph).get().then(function (sn) { var i = $('dob-in'); if (i && sn.exists && !i.value) i.value = sn.data().d || ''; }, function () {});
-  $('dob-ok').onclick = function () {
-    var d = $('dob-in').value;
-    (d ? dobSave(ph, cu && cu.displayName, d) : db.doc('cdob/' + ph).delete()).then(function () { toast(LL('সেভ হয়েছে ✓', 'Saved ✓')); }, function () { toast(LL('সেভ হয়নি', 'Not saved')); });
+/* ---------- আমার অ্যাকাউন্ট: প্রোফাইল, ঠিকানা, ছবি, অর্ডারের ভাগ ---------- */
+var acProf = null, acProfPh = '', acPhoto = '', acList = null, acCat = 'all', adEd = null;
+function acPh() { return cu ? String(cu.email || '').replace(/^c/, '').replace(/@.*$/, '') : ''; }
+function profSave(ph, data) { data.ph = ph; data.t = Date.now(); return db.doc('cdob/' + ph).set(data, {merge: true}); }
+function profLoad(force) {
+  var ph = acPh();
+  if (!ph || !db) { acProf = null; acProfPh = ''; acPhoto = ''; return Promise.resolve(); }
+  if (!force && acProfPh === ph) return Promise.resolve();
+  acProfPh = ph;
+  return Promise.all([db.doc('cdob/' + ph).get(), db.doc('cphoto/' + ph).get().catch(function () { return null; })]).then(function (r) {
+    if (ph !== acPh()) return;
+    acProf = r[0].exists ? r[0].data() : {};
+    acPhoto = r[1] && r[1].exists ? r[1].data().p || '' : '';
+    var def = acProf.a && acProf.a.def, ad = def && acProf.a[def];
+    if (ad && !form.address) useAddr(def);
+  }).catch(function () { acProfPh = ''; });
+}
+setInterval(function () { try { profLoad(); } catch (e) {} }, 2000);
+function useAddr(k) {
+  var x = acProf && acProf.a && acProf.a[k]; if (!x) return;
+  ['name', 'phone', 'div', 'dist', 'thana', 'address'].forEach(function (f) { form[f] = x[f] || ''; });
+  form.method = 'home'; form.loc = geoLoc(); ls.set('somi_form', form);
+  if ($('placebtn')) openCart();
+}
+function addrPick() {
+  var a = cu && acProf && acProf.a; if (!a || (!a.home && !a.office)) return '';
+  return '<div class="f"><label>' + LL('সেভ করা ঠিকানা', 'Saved address') + '</label><div style="display:flex;gap:8px">' + ['home', 'office'].filter(function (k) { return a[k]; }).map(function (k) { return '<button type="button" class="chip" data-act="useAddr" data-k="' + k + '">' + (k === 'home' ? '🏠 ' + LL('বাসা', 'Home') : '🏢 ' + LL('অফিস', 'Office')) + '</button>'; }).join('') + '</div></div>';
+}
+function addrAutoSave(f) { /* প্রথম অর্ডারের ঠিকানা নিজে থেকে বাসা হিসেবে সেভ হয় */
+  var ph = acPh(); if (!ph || !acProf || (acProf.a && acProf.a.home) || f.loc === 'shop_pickup' || !f.div) return;
+  var x = {name: f.name, phone: f.phone, div: f.div, dist: f.dist, thana: f.thana, address: f.address};
+  profSave(ph, {a: {home: x, def: 'home'}}).then(function () { profLoad(true); }, function () {});
+}
+function acBack() { return '<button type="button" class="chip" data-act="acct" style="margin-bottom:10px">← ' + LL('আমার অ্যাকাউন্ট', 'My account') + '</button>'; }
+var AC_CATS = [['new', '⏳', 'অপেক্ষমাণ', 'Pending'], ['confirmed', '📦', 'পাঠানো বাকি', 'To ship'], ['shipped', '🚚', 'পথে আছে', 'To receive'], ['review', '⭐', 'রিভিউ দিন', 'To review'], ['return', '↩️', 'রিটার্ন / বাতিল', 'Returns']];
+function acMatch(m, k) { return k === 'all' || (k === 'review' ? m.st === 'delivered' && !m.rv : k === 'return' ? m.st === 'cancelled' || m.ret : m.st === k); }
+function acDraw() {
+  var cats = $('ac-cats'), box = $('ac-list'); if (!cats || !box || !acList) return;
+  cats.innerHTML = AC_CATS.map(function (x) {
+    var n = acList.filter(function (m) { return acMatch(m, x[0]); }).length;
+    return '<button type="button" data-act="acCat" data-k="' + x[0] + '" style="flex:1;min-width:0;border:2px solid ' + (acCat === x[0] ? '#ea7a1a' : 'transparent') + ';border-radius:12px;background:rgba(234,122,26,.08);color:inherit;padding:8px 2px;font-size:11px"><div style="font-size:22px">' + x[1] + '</div>' + LL(x[2], x[3]) + '<div style="font-weight:800">' + bn(n) + '</div></button>';
+  }).join('');
+  var ST = {new: '⏳ অপেক্ষমাণ', confirmed: '✅ কনফার্ম', shipped: '🚚 ডেলিভারির পথে', delivered: '📦 ডেলিভারি হয়েছে', cancelled: '❌ বাতিল'};
+  var l = acList.filter(function (m) { return acMatch(m, acCat); });
+  box.innerHTML = l.length ? l.map(function (m) { return '<button class="ord" data-act="tr" data-id="' + esc(m.id) + '"><span><b>' + fmtCode(m.id) + '</b><br><span class="mini">' + dt(m.t) + (m.st ? ' • ' + (ST[m.st] || esc(m.st)) : '') + (m.cb ? '<br><span style="color:#dc2626">' + m.cb + (m.ct ? ' • ' + dt(m.ct) : '') + (m.rs ? '<br>কারণ: ' + esc(m.rs) : '') + '</span>' : '') + (m.nt ? '<br>' + m.nt : '') + '</span></span><b>' + money(m.total) + '</b></button>'; }).join('') : '<div class="mini">' + LL('এই ভাগে কোনো অর্ডার নেই।', 'No orders here.') + '</div>';
+}
+function acctHome() {
+  var ph = acPh(); acList = null; acCat = 'all';
+  var item = function (act, ic, t) { return '<button type="button" data-act="' + act + '" style="border:1px solid rgba(148,163,184,.4);border-radius:12px;background:transparent;color:inherit;padding:10px 4px;font-size:12px"><div style="font-size:22px">' + ic + '</div>' + t + '</button>'; };
+  var head = function () {
+    var el = $('ac-av'); if (el) el.innerHTML = acPhoto ? '<img src="' + esc(acPhoto) + '" alt="" style="width:100%;height:100%;object-fit:cover">' : '👤';
+  };
+  sheet(accHead() + '<div style="display:flex;align-items:center;gap:12px"><label style="cursor:pointer;text-align:center"><div id="ac-av" style="width:68px;height:68px;border-radius:50%;overflow:hidden;background:#e2e8f0;display:flex;align-items:center;justify-content:center;font-size:32px"></div><span class="mini">📷 ' + LL('ছবি', 'Photo') + '</span><input type="file" accept="image/*" id="ac-ph" style="display:none"></label><div><div class="h2" style="margin:0">' + esc(cu.displayName || 'আমার অ্যাকাউন্ট') + '</div><div class="mini">📞 ' + esc(ph) + '</div></div></div>' + (recErr ? '<div class="tip bad" style="margin:8px 0">⚠ পাসওয়ার্ড রিকভারি তথ্য সেভ হয়নি (' + esc(recErr) + ') — দোকানে জানান।</div>' : '') +
+    '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0">' + item('acAddr', '📍', LL('ঠিকানা', 'Address')) + item('acProfile', '🎂', LL('প্রোফাইল', 'Profile')) + item('acWish', '❤️', LL('পছন্দের তালিকা', 'Wishlist')) + item('acWallet', '🪙', LL('ওয়ালেট', 'Wallet')) + item('acPass', '🔑', LL('পাসওয়ার্ড', 'Password')) + item('acLang', '🌐', window.somiLang === 'en' ? 'বাংলা' : 'English') + '</div>' +
+    '<div style="display:flex;justify-content:space-between;align-items:center"><div class="h2">' + LL('আমার অর্ডার', 'My orders') + '</div><button type="button" class="chip" data-act="acCat" data-k="all">' + LL('সব দেখুন', 'View all') + '</button></div><div id="ac-cats" style="display:flex;gap:4px;margin-bottom:10px"></div><div id="ac-list"><div class="mini">লোড হচ্ছে...</div></div><button class="btn alt" style="margin-top:12px" data-act="acctOut">লগ আউট</button>');
+  head(); profLoad().then(head);
+  $('ac-ph').onchange = function () {
+    var f = this.files[0]; if (!f) return;
+    var img = new Image(), url = URL.createObjectURL(f);
+    img.onload = function () {
+      var cv = document.createElement('canvas'), m = Math.min(img.width, img.height); cv.width = cv.height = 160;
+      cv.getContext('2d').drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, 0, 0, 160, 160);
+      URL.revokeObjectURL(url);
+      var p = cv.toDataURL('image/jpeg', 0.75);
+      db.doc('cphoto/' + ph).set({p: p, ph: ph}).then(function () { acPhoto = p; head(); toast(LL('ছবি সেভ হয়েছে ✓', 'Photo saved ✓')); }, function () { toast(LL('ছবি সেভ হয়নি', 'Photo not saved')); });
+    };
+    img.onerror = function () { toast(LL('ছবিটি পড়া যায়নি', 'Could not read the photo')); };
+    img.src = url;
+  };
+  acctOrders('ac-list');
+}
+function acProfileSheet() {
+  profLoad().then(function () {
+    if (!acProf) return toast(LL('প্রোফাইল লোড হয়নি, আবার চেষ্টা করুন', 'Profile not loaded, try again'));
+    var p = acProf, f = function (id, l, v) { return '<div class="f"><label>' + l + '</label><input id="' + id + '" type="date" value="' + esc(v || '') + '"></div>'; };
+    sheet(accHead() + acBack() + f('pf-d', '🎂 ' + LL('জন্মতারিখ (ঐচ্ছিক)', 'Date of birth (optional)'), p.d) + f('pf-m', '💍 ' + LL('বিবাহবার্ষিকী (ঐচ্ছিক)', 'Marriage anniversary (optional)'), p.m) +
+      '<div class="f"><label>' + LL('জেন্ডার (ঐচ্ছিক)', 'Gender (optional)') + '</label><select id="pf-g">' + [['', '—'], ['male', LL('পুরুষ', 'Male')], ['female', LL('নারী', 'Female')], ['other', LL('অন্যান্য', 'Other')]].map(function (x) { return '<option value="' + x[0] + '"' + ((p.g || '') === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select></div><button type="button" class="btn" id="pf-ok">' + LL('সেভ করুন', 'Save') + '</button>');
+    $('pf-ok').onclick = function () {
+      profSave(acPh(), {n: String(cu.displayName || '').slice(0, 60), d: $('pf-d').value, m: $('pf-m').value, g: $('pf-g').value}).then(function () { toast(LL('সেভ হয়েছে ✓', 'Saved ✓')); profLoad(true); }, function () { toast(LL('সেভ হয়নি', 'Not saved')); });
+    };
+  });
+}
+function acAddrSheet(k) {
+  profLoad().then(function () {
+    if (!acProf) return toast(LL('ঠিকানা লোড হয়নি, আবার চেষ্টা করুন', 'Address not loaded, try again'));
+    var a = acProf.a || {};
+    adEd = Object.assign({k: k, name: cu.displayName || '', phone: acPh(), div: '', dist: '', thana: '', address: '', def: !a.def || a.def === k}, a[k] || {});
+    acAddrDraw();
+  });
+}
+function acAddrDraw() {
+  var e = adEd;
+  var inp = function (f, l) { return '<div class="f"><label>' + l + '</label><input data-ad="' + f + '" value="' + esc(e[f] || '') + '"></div>'; };
+  var sel = function (f, l, list) { return '<div class="f"><label>' + l + '</label><select data-ad="' + f + '">' + geoOpts(list, e[f], '—') + '</select></div>'; };
+  sheet(accHead() + acBack() + '<div style="display:flex;gap:8px;margin-bottom:10px">' + [['home', '🏠 ' + LL('বাসা', 'Home')], ['office', '🏢 ' + LL('অফিস', 'Office')]].map(function (x) { return '<button type="button" class="chip" data-act="acAddrK" data-k="' + x[0] + '" style="' + (e.k === x[0] ? 'background:#ea7a1a;color:#fff' : '') + '">' + x[1] + '</button>'; }).join('') + '</div>' +
+    inp('name', LL('যিনি পাবেন', 'Recipient name')) + inp('phone', LL('মোবাইল নম্বর', 'Mobile number')) + sel('div', LL('বিভাগ', 'Division'), Object.keys(GEO)) + sel('dist', LL('জেলা', 'District'), GEO[e.div] || []) + (TH[e.dist] ? sel('thana', LL('থানা / উপজেলা', 'Thana'), TH[e.dist]) : inp('thana', LL('থানা / উপজেলা', 'Thana'))) + inp('address', LL('বাসা, রোড, এলাকা', 'House, road, area')) +
+    '<label style="display:flex;gap:8px;margin:8px 0"><input type="checkbox" data-ad="def"' + (e.def ? ' checked' : '') + '> ' + LL('অর্ডারের সময় এই ঠিকানা নিজে থেকে বসবে', 'Use this address by default') + '</label><button type="button" class="btn" id="ad-ok">' + LL('ঠিকানা সেভ করুন', 'Save address') + '</button>' + (acProf.a && acProf.a[e.k] ? '<button type="button" class="btn alt" id="ad-del">' + LL('এই ঠিকানা মুছুন', 'Delete this address') + '</button>' : ''));
+  document.querySelectorAll('[data-ad]').forEach(function (i) {
+    i.onchange = function () {
+      var f = i.getAttribute('data-ad'); e[f] = f === 'def' ? i.checked : i.value;
+      if (f === 'div') { e.dist = ''; e.thana = ''; } if (f === 'dist') e.thana = '';
+      if (f === 'div' || f === 'dist') acAddrDraw();
+    };
+  });
+  var done = function (a, msg) { profSave(acPh(), {a: a}).then(function () { toast(msg); profLoad(true).then(function () { acAddrSheet(e.k); }); }, function () { toast(LL('সেভ হয়নি', 'Not saved')); }); };
+  $('ad-ok').onclick = function () {
+    if (!e.name.trim() || !phoneOk(e.phone) || !e.div || !e.dist || !e.thana.trim() || e.address.trim().length < 4) return toast(LL('সব ঘর ঠিকভাবে পূরণ করুন', 'Please fill in every field correctly'));
+    var a = {}; a[e.k] = {name: e.name.trim().slice(0, 80), phone: normPhone(e.phone), div: e.div, dist: e.dist, thana: e.thana.trim().slice(0, 60), address: e.address.trim().slice(0, 200)};
+    var old = acProf.a && acProf.a.def;
+    a.def = e.def ? e.k : (old && old !== e.k ? old : '');
+    if (e.def) { form.address = ''; }
+    done(a, LL('ঠিকানা সেভ হয়েছে ✓', 'Address saved ✓'));
+  };
+  if ($('ad-del')) $('ad-del').onclick = function () { var a = {}; a[e.k] = null; if (acProf.a.def === e.k) a.def = ''; done(a, LL('মুছে ফেলা হয়েছে', 'Deleted')); };
+}
+function acPassSheet() {
+  var f = function (id, l, t) { return '<div class="f"><label>' + l + '</label><input id="' + id + '" type="' + t + '" autocomplete="off"></div>'; };
+  sheet(accHead() + acBack() + f('cp-o', LL('এখনকার পাসওয়ার্ড', 'Current password'), 'password') + f('cp-n', LL('নতুন পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)', 'New password'), 'password') + f('cp-n2', LL('নতুন পাসওয়ার্ড আবার', 'Repeat new password'), 'password') +
+    '<div class="f"><label>🔐 ' + LL('নিরাপত্তা প্রশ্ন', 'Security question') + '</label><select id="cp-q">' + REC_Q.map(function (q) { return '<option>' + esc(q) + '</option>'; }).join('') + '</select></div>' + f('cp-a', LL('প্রশ্নের উত্তর (কমপক্ষে ৬ অক্ষর)', 'Answer'), 'text') + '<div id="cp-m" class="mini" style="color:#dc2626"></div><button type="button" class="btn" id="cp-ok">' + LL('পাসওয়ার্ড বদলান', 'Change password') + '</button>');
+  $('cp-ok').onclick = function () {
+    var o = $('cp-o').value, w = $('cp-n').value, q = $('cp-q').value, ans = $('cp-a').value, ph = acPh(), say = function (m) { var x = $('cp-m'); if (x) x.textContent = m; };
+    if (w.length < 6) return say('পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের দিন');
+    if (w !== $('cp-n2').value) return say('দুটি পাসওয়ার্ড মিলছে না');
+    if (recNorm(ans).length < 6) return say('নিরাপত্তা উত্তর কমপক্ষে ৬ অক্ষর দিন');
+    AUTH().signInWithEmailAndPassword(accEmail(ph), o).then(function (r) {
+      return r.user.updatePassword(w).then(function () { cu = r.user; return recSave(ph, w, q, ans).then(function () { recErr = ''; }, function (e) { recErr = e.code || e.message; }); });
+    }).then(function () { toast('পাসওয়ার্ড বদলানো হয়েছে ✓'); acctHome(); }, function () { say('হয়নি — এখনকার পাসওয়ার্ড ঠিক আছে কিনা দেখুন'); });
   };
 }
 /* ---------- ফেলে রাখা কার্ট দোকানকে জানানো ---------- */
