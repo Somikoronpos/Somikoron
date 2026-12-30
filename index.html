@@ -8070,7 +8070,7 @@ function reviewsHTML() {
   const s = S(), list = ORD.filter(o => o.rv), c = s.cfg, am = String(c.autoMin || 4);
   const ctl = `<div class="rounded-xl border border-emerald-200 bg-emerald-50/40 p-3 mb-3 space-y-1"><label class="flex items-center gap-2 text-sm font-semibold cursor-pointer"><input type="checkbox" data-of="cfgc" data-k="autoRev" ${c.autoRev ? 'checked' : ''}> ⚡ অটো-অ্যাপ্রুভ চালু (শুধু লেখা-রিভিউ — ছবি, লিংক বা ফোন নম্বর থাকলে নয়)</label><label class="text-xs font-bold text-slate-600">কমপক্ষে <select data-of="cfg" data-k="autoMin" class="${INP} w-20 inline-block"><option value="3" ${am === '3' ? 'selected' : ''}>৩ ★</option><option value="4" ${am === '4' ? 'selected' : ''}>৪ ★</option><option value="5" ${am === '5' ? 'selected' : ''}>৫ ★</option></select> বা বেশি হলে নিজে থেকে শপে যাবে</label><p class="text-[11px] text-slate-500">ছবিসহ রিভিউ ও কম স্টারের রিভিউ আপনি নিজে দেখে টিক দিন। অ্যাপ্রুভ করা রিভিউ আলাদা স্থায়ী স্টোরে জমা থাকে — ১৫০ অর্ডারের বাইরে চলে গেলেও হারাবে না। টিক তুলে দিলে শপ থেকে সরে যাবে।</p></div>`;
   if (!list.length) return ctl + '<p class="text-center text-slate-400 py-10 text-sm">এখনো কোনো রিভিউ আসেনি। ডেলিভারি সম্পন্ন হলে কাস্টমার ট্র্যাকিং পেজ থেকে রিভিউ দিতে পারবে।</p>';
-  return ctl + `<p class="text-xs text-slate-500">টিক দিলে রিভিউটি শপ পেজে "ক্রেতাদের মতামত" এ দেখাবে (শুধু প্রথম নাম সহ)।</p><div class="space-y-2">${list.map(o => `<div class="border border-slate-200 rounded-xl p-3 flex items-start gap-3"><input type="checkbox" class="mt-1" data-of="appr" data-id="${o.id}" ${s.approved[o.id] ? 'checked' : ''}><div class="text-sm"><div class="text-amber-500 font-bold">${'★'.repeat(o.rv.r)}${'☆'.repeat(5 - o.rv.r)} <span class="text-slate-700 font-semibold">${esc(o.name)}</span> <span class="text-[11px] text-slate-400">${fmtCode(o.id)}</span></div><p>${esc(o.rv.x || '(মন্তব্য নেই)')}</p>${o.rv.im ? `<img src="${esc(o.rv.im)}" class="h-24 rounded-lg mt-1 border">` : ''}</div></div>`).join('')}</div>`;
+  return ctl + `<p class="text-xs text-slate-500">টিক দিলে রিভিউটি শপ পেজে "ক্রেতাদের মতামত" এ দেখাবে (শুধু প্রথম নাম সহ)।</p><div class="space-y-2">${list.map(o => `<div class="border border-slate-200 rounded-xl p-3 flex items-start gap-3"><input type="checkbox" class="mt-1" data-of="appr" data-id="${o.id}" ${s.approved[o.id] ? 'checked' : ''}><div class="text-sm"><div class="text-amber-500 font-bold">${'★'.repeat(o.rv.r)}${'☆'.repeat(5 - o.rv.r)} <span class="text-slate-700 font-semibold">${esc(o.name)}</span> <span class="text-[11px] text-slate-400">${fmtCode(o.id)}</span></div>${window.CUR_USER && window.CUR_USER.role === 'admin' ? `<button type="button" onclick="somiFixStar('${o.id}')" class="text-xs font-bold text-indigo-700 underline">✏️ স্টার ঠিক করুন</button>${o.rv.orig ? ` <span class="text-[11px] text-slate-400">(কাস্টমার প্রথমে দিয়েছিলেন ${o.rv.orig}★)</span>` : ''}` : ''}<p>${esc(o.rv.x || '(মন্তব্য নেই)')}</p>${o.rv.im ? `<img src="${esc(o.rv.im)}" class="h-24 rounded-lg mt-1 border">` : ''}</div></div>`).join('')}</div>`;
 }
 
 /* ---------- UI: settings / links / QR ---------- */
@@ -10406,7 +10406,7 @@ window.somiShrinkVideo = async function (file) {
     if (del) {
       const ph = del.dataset.pdel, db = fs();
       if (db && isAdmin() && confirm(ph + ' — এই প্রোফাইল (ঠিকানা, ছবি, তারিখ) মুছে ফেলবেন?'))
-        Promise.all(['cdob/', 'cphoto/', 'recov/'].map(c => db.doc(c + ph).delete())).then(() => { showToast('প্রোফাইল মুছে ফেলা হয়েছে', 'success'); load(); }, x => showToast('মোছা যায়নি: ' + (x.code || x.message), 'error'));
+        Promise.all(['cdob/', 'cphoto/', 'recov/'].map(c => db.doc(c + ph).delete()).concat(db.collection('cme').where('ph', '==', ph).get().then(q => Promise.all(q.docs.map(d => d.ref.delete()))))).then(() => { showToast('প্রোফাইল মুছে ফেলা হয়েছে', 'success'); load(); }, x => showToast('মোছা যায়নি: ' + (x.code || x.message), 'error'));
       return;
     }
     const b = e.target.closest('#prof-card [data-pf]'); if (!b) return;
@@ -10838,5 +10838,51 @@ window.openReturnModal = function (invoiceId) {
 html body button[onclick^="stgFil("],html body button[data-oa="sub"],html body #clk-tab{background:#eef2ff!important;color:#312e81!important;border:2px solid #f59e0b!important;box-shadow:none!important}
 html body button[onclick^="stgFil("].bg-indigo-600,html body button[data-oa="sub"].bg-indigo-600,html body #clk-tab.bg-indigo-600{background:#312e81!important;color:#fff!important}
 </style>
+<style id="somi-tone-style">
+html body button[data-tone="del"]{background:#dc2626!important;color:#fff!important;border-color:#dc2626!important}
+html body button[data-tone="ok"]{background:#059669!important;color:#fff!important;border-color:#059669!important}
+html body button[data-tone="view"]{background:#fff!important;color:#312e81!important;border:2px solid #f59e0b!important}
+html body button[data-tone="view"] *{color:inherit!important}
+</style>
+<script id="somi-tone">
+/* রঙের নিয়ম: লাল = মোছা/বাতিল, সবুজ = টাকা/কনফার্ম, সাদা-কমলা = দেখা/ডাউনলোড; বাকি নেভি */
+(function () {
+  const rules = [
+    ['del', /ডিলিট|মুছ|রিসেট|অর্ডার বাতিল|বাতিল করুন|রিজেক্ট/],
+    ['view', /রিপোর্ট|প্রিন্ট|Excel|PDF|ডাউনলোড|এক্সপোর্ট|দেখুন|কপি|^(✕ )?(বাতিল|বন্ধ করুন)$/],
+    ['ok', /টাকা পেয়েছি|কনফার্ম|পেমেন্ট|ইনভেস্টমেন্ট|আদায়/]
+  ];
+  const skip = '.st-main,.st-box,#main-nav,#grp-bar,nav,[onclick^="stgFil("],[data-oa="sub"]';
+  function paint() {
+    document.querySelectorAll('button').forEach(b => {
+      const t = b.textContent.trim();
+      if (b.dataset.toneText === t) return;
+      b.dataset.toneText = t;
+      delete b.dataset.tone;
+      if (!t || t.length > 45 || b.closest(skip) || !/(^|\s)(bg-|border)/.test(b.className)) return;
+      const r = rules.find(x => x[1].test(t));
+      if (r) b.dataset.tone = r[0];
+    });
+  }
+  let wait = 0;
+  new MutationObserver(() => { if (!wait) wait = setTimeout(() => { wait = 0; paint(); }, 150); }).observe(document.documentElement, {childList: true, subtree: true, characterData: true});
+  paint();
+})();
+</script>
+<script id="somi-fixstar">
+/* শুধু অ্যাডমিন: কাস্টমার নিজে জানালে ভুল স্টার ঠিক করা। আগের স্টার রেকর্ডে থাকে */
+window.somiFixStar = async function (id) {
+  const u = window.CUR_USER; if (!u || u.role !== 'admin') return;
+  try {
+    const ref = (window.__onl ? window.__onl.db() : firebase.firestore()).collection('orders').doc(id);
+    const o = (await ref.get()).data(); if (!o || !o.rv) return alert('রিভিউ পাওয়া যায়নি');
+    const v = prompt('কাস্টমার নিজে যে স্টার দিতে চেয়েছিলেন লিখুন (1-5):', '5'); if (v === null) return;
+    const n = Number(v.trim()); if (!Number.isInteger(n) || n < 1 || n > 5) return alert('১ থেকে ৫ এর মধ্যে ইংরেজি সংখ্যা লিখুন');
+    if (n === o.rv.r) return;
+    await ref.update({rv: Object.assign({}, o.rv, {r: n, orig: o.rv.orig || o.rv.r, fixBy: String(u.name || 'admin'), fixT: Date.now()})});
+    alert('স্টার ' + n + '★ করা হয়েছে');
+  } catch (e) { alert('সেভ হয়নি, আবার চেষ্টা করুন'); }
+};
+</script>
 </body>
 </html>
