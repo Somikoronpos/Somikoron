@@ -10884,5 +10884,31 @@ window.somiFixStar = async function (id) {
   } catch (e) { alert('সেভ হয়নি, আবার চেষ্টা করুন'); }
 };
 </script>
+<script id="somi-blocksync">
+/* লক করা ওনার / বাদ দেওয়া স্টাফের users ডকুমেন্টে blocked চিহ্ন বসায়, যাতে রুলস আটকাতে পারে। শুধু অ্যাডমিনের সফটওয়্যারে চলে */
+(function () {
+  let list = null, stop = null;
+  const sent = {};
+  function sync() {
+    const me = window.CUR_USER;
+    if (!me || me.role !== 'admin') { if (stop) { stop(); stop = null; list = null; } return; }
+    try {
+      const db = firebase.firestore();
+      if (!stop) stop = db.collection('users').onSnapshot(q => { list = q.docs.map(d => Object.assign({}, d.data(), {id: d.id})); }, () => { stop = null; });
+      if (!list || !window.somiMemberOfUser || !(appState.partners || []).length) return;
+      list.forEach(u => {
+        if (u.id === me.id) return;
+        const m = window.somiMemberOfUser({id: u.id, memberId: u.memberId});
+        const locked = !!(window.somiIsLockedUser && window.somiIsLockedUser(u)) || !!(m && u.role !== 'admin' && ((m.kind === 'owner' && m.obj.locked) || (m.kind === 'staff' && m.obj.active === false)));
+        if (!locked && !m) return; /* মেম্বার খুঁজে না পেলে আগের অবস্থা বদলাবে না */
+        if (!!u.blocked === locked || sent[u.id] === locked) return;
+        sent[u.id] = locked;
+        db.collection('users').doc(u.id).update({blocked: locked}).then(() => { delete sent[u.id]; }, () => { delete sent[u.id]; });
+      });
+    } catch (e) { console.warn('blocksync', e); }
+  }
+  setInterval(sync, 3000);
+})();
+</script>
 </body>
 </html>
