@@ -950,7 +950,7 @@ window.notifyMe = function (pid) {
     if (!n || ph.length < 10) return toast('নাম আর সঠিক মোবাইল নম্বর দিন');
     var doc = {k: pid, pn: p.n, v: vid, vl: lab(v), n: n.slice(0, 60), ph: ph, t: Date.now(), done: false};
     var fb = function () { if (shop().wa) window.open('https://wa.me/' + waNum(shop().wa) + '?text=' + encodeURIComponent('আসসালামু আলাইকুম, "' + p.n + '" (' + lab(v) + ') স্টকে এলে ' + ph + ' নম্বরে জানাবেন। — ' + n), '_blank'); toast('অনুরোধ WhatsApp-এ পাঠানোর জন্য খোলা হয়েছে'); o.remove(); };
-    try { db.collection('notify').add(doc).then(function () { toast('ধন্যবাদ! স্টকে এলে আপনাকে জানানো হবে'); o.remove(); }, fb); } catch (e) { fb(); }
+    if (!nmAllow()) return; try { db.collection('notify').add(doc).then(function () { toast('ধন্যবাদ! স্টকে এলে আপনাকে জানানো হবে'); o.remove(); }, fb); } catch (e) { fb(); }
   };
 };
 function extraRow(p, ns) {
@@ -1091,7 +1091,7 @@ function nmSend(id, n, ph) {
   var doc = {k: x.p.k, pn: x.p.n, v: id, vl: lab, n: n.slice(0, 60), ph: ph, t: Date.now(), done: false};
   var ok = function () { var a = lsg('somi_nmreq'); if (a.indexOf(id) < 0) a.push(id); lss('somi_nmreq', a); toast(LL('ধন্যবাদ! স্টকে এলে আপনাকে জানানো হবে', 'Thank you! We will notify you when it is in stock')); if ($('placebtn')) openCart(); };
   var fb = function () { if (shop().wa) window.open('https://wa.me/' + waNum(shop().wa) + '?text=' + encodeURIComponent('আসসালামু আলাইকুম, "' + x.p.n + '" (' + lab + ') স্টকে এলে ' + ph + ' নম্বরে জানাবেন। — ' + n), '_blank'); toast(LL('অনুরোধ WhatsApp-এ পাঠানোর জন্য খোলা হয়েছে', 'Request opened in WhatsApp')); if ($('placebtn')) openCart(); };
-  try { db.collection('notify').add(doc).then(ok, fb); } catch (e) { fb(); }
+  if (!nmAllow()) return; try { db.collection('notify').add(doc).then(ok, fb); } catch (e) { fb(); }
 }
 function nmAsk(id, box) {
   var o = document.createElement('div'); o.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,.6);display:flex;align-items:center;justify-content:center;padding:16px';
@@ -3068,5 +3068,15 @@ html body #accbtn{border-color:#1f2a44 !important}
 #thm.thmf,#homebtn{bottom:calc(14px + env(safe-area-inset-bottom,0px)) !important}
 #sfbtn{bottom:calc(70px + env(safe-area-inset-bottom,0px)) !important}
 </style>
+<script>
+/* "স্টকে এলে জানাবেন": এক ফোন/ব্রাউজার থেকে ২৪ ঘণ্টায় সর্বোচ্চ ৫টা অনুরোধ */
+function nmAllow() {
+  var k = 'somi_nmlog', a = [];
+  try { a = JSON.parse(localStorage.getItem(k) || '[]').filter(function (t) { return Date.now() - t < 86400000; }); } catch (e) {}
+  if (a.length >= 5) { toast('আজ ৫টা অনুরোধ হয়ে গেছে। আগামীকাল আবার চেষ্টা করুন।'); return false; }
+  a.push(Date.now()); try { localStorage.setItem(k, JSON.stringify(a)); } catch (e) {}
+  return true;
+}
+</script>
 </body>
 </html>
