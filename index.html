@@ -284,41 +284,54 @@ body:not(.somi-dark) .tab-content tbody tr:hover{background:#fffaf2}
     var w = Math.round(Math.min(W * .86, 560)), h = Math.round(w * img.height / img.width), x0 = (W - w) / 2, y0 = (H - h) / 2 - 14;
     var o = document.createElement('canvas'); o.width = w; o.height = h; var og = o.getContext('2d'); og.drawImage(img, 0, 0, w, h);
     var px = og.getImageData(0, 0, w, h).data, P = [], step = w > 420 ? 5 : 4, R = Math.max(W, H);
-    var thread = ['#fbbf24', '#f97316', '#2dd4bf', '#818cf8', '#ffffff'];
-    for (var y = 0; y < h; y += step) for (var x = 0; x < w; x += step) if (px[(y * w + x) * 4 + 3] > 140)
-      P.push({x: x0 + x, y: y0 + y, a: Math.random() * 6.283, r: R * (.45 + Math.random() * .5), d: x / w * .45 + Math.random() * .25, c: thread[(Math.random() * thread.length) | 0]});
-    var t0 = performance.now();
+    var col = ['#fbbf24', '#f97316', '#2dd4bf', '#818cf8', '#f8fafc', '#fb7185'], R = Math.random;
+    var N = Math.max(30, Math.round(w / 12)), V = [], A = [], rows = 11, rh = h / rows;
+    for (var i = 0; i < N; i++) V.push({x: x0 + w * i / (N - 1), c: col[i % col.length], d: R() * .5, p: R() * 6.28, am: 18 + R() * 46});
+    for (var i = 0; i < 18; i++) { var side = i % 3, sx = side === 0 ? -30 : side === 1 ? W + 30 : R() * W, sy = side === 2 ? H + 30 : R() * H;
+      A.push({p: [sx, sy, R() * W, R() * H, R() * W, R() * H, x0 + R() * w, y0 + R() * h], c: col[i % col.length], d: R() * .7}); }
+    function cl(v) { return Math.max(0, Math.min(1, v)); }
+    function ease(v) { return v * v * (3 - 2 * v); }
+    function bez(p, t) { var u = 1 - t; return [u*u*u*p[0] + 3*u*u*t*p[2] + 3*u*t*t*p[4] + t*t*t*p[6], u*u*u*p[1] + 3*u*u*t*p[3] + 3*u*t*t*p[5] + t*t*t*p[7]]; }
+    var woven = document.createElement('canvas'); woven.width = w * d; woven.height = h * d; var wg = woven.getContext('2d'); wg.scale(d, d);
+    var t0 = performance.now(), END = 5;
     function frame(now) {
       if (gone) return;
-      var t = (now - t0) / 1000;
-      g.clearRect(0, 0, W, H);
-      var show = Math.min(1, Math.max(0, (t - 1.7) / .6));
-      g.globalCompositeOperation = 'lighter'; g.globalAlpha = 1 - show * .9; g.lineCap = 'round'; g.lineWidth = step * .5;
-      for (var i = 0; i < P.length; i++) {
-        var p = P[i], k = Math.min(1, Math.max(0, (t - p.d) / 1.2)), e = 1 - Math.pow(1 - k, 3);
-        var q = 1 - e, ang = p.a + q * 3.2, X = p.x + Math.cos(ang) * p.r * q, Y = p.y + Math.sin(ang) * p.r * q;
-        g.strokeStyle = p.c; g.beginPath(); g.moveTo(X, Y); g.lineTo(X - Math.sin(ang) * (2 + q * 26), Y + Math.cos(ang) * (2 + q * 26)); g.stroke();
-      }
-      g.globalCompositeOperation = 'source-over';
-      if (show) {
-        g.globalAlpha = show; g.shadowColor = 'rgba(255,255,255,.95)'; g.shadowBlur = 9; g.drawImage(img, x0, y0, w, h); g.shadowBlur = 0;
-        var s = (t - 2.3) / .8;
-        if (s > 0 && s < 1) { /* লোগোর উপর দিয়ে আলোর ঝলক */
-          og.clearRect(0, 0, w, h); og.globalCompositeOperation = 'source-over'; og.drawImage(img, 0, 0, w, h); og.globalCompositeOperation = 'source-in';
-          var sx = s * (w + 240) - 120, l = og.createLinearGradient(sx - 80, 0, sx + 80, 50);
-          l.addColorStop(0, 'rgba(255,255,255,0)'); l.addColorStop(.5, 'rgba(255,255,255,.9)'); l.addColorStop(1, 'rgba(255,255,255,0)');
-          og.fillStyle = l; og.fillRect(0, 0, w, h); og.globalCompositeOperation = 'source-over'; g.drawImage(o, x0, y0, w, h);
+      var t = (now - t0) / 1000, out = cl((t - 3.9) / .7), i, k;
+      g.clearRect(0, 0, W, H); g.lineCap = 'round'; g.lineJoin = 'round';
+      /* চারদিক থেকে ঘুরে আসা লম্বা সুতা */
+      A.forEach(function (q) {
+        var head = ease(cl((t - q.d) / 1.7)), tail = ease(cl((t - q.d - .9) / 1.8));
+        if (head <= tail) return;
+        g.strokeStyle = q.c; g.globalAlpha = .75; g.lineWidth = 1.8; g.beginPath();
+        for (var n = 0; n <= 40; n++) { var z = bez(q.p, tail + (head - tail) * n / 40); g[n ? 'lineTo' : 'moveTo'](z[0], z[1]); }
+        g.stroke();
+      });
+      /* উপর থেকে নামা টানা সুতা */
+      g.lineWidth = 1.5;
+      V.forEach(function (v) {
+        var m = ease(cl((t - v.d) / 1.2)); if (!m || out === 1) return;
+        var len = (y0 + h + 6) * m, loose = 1 - ease(cl((t - 1) / 1));
+        g.strokeStyle = v.c; g.globalAlpha = .7 * (1 - out); g.beginPath(); g.moveTo(v.x, -10);
+        for (var y = 0; y <= len; y += 12) g.lineTo(v.x + Math.sin(y / 70 + v.p + t * 3) * v.am * loose * Math.sin(Math.PI * y / (y0 + h + 6)), y);
+        g.stroke();
+      });
+      /* মাকু ডানে-বামে গিয়ে লাইনে লাইনে বোনে */
+      for (i = 0; i < rows; i++) {
+        k = ease(cl((t - 1.5 - i * .17) / .5)); if (!k) continue;
+        var ltr = i % 2 === 0, cut = w * k, sx = ltr ? 0 : w - cut, y = y0 + i * rh + rh / 2;
+        wg.save(); wg.beginPath(); wg.rect(sx, i * rh, cut, rh + 1); wg.clip(); wg.clearRect(sx, i * rh, cut, rh + 1); wg.drawImage(img, 0, 0, w, h); wg.restore();
+        if (k < 1) {
+          var tip = x0 + (ltr ? cut : w - cut), from = ltr ? -20 : W + 20, c = col[i % col.length];
+          g.globalAlpha = 1; g.strokeStyle = c; g.lineWidth = 2.5; g.beginPath(); g.moveTo(from, y);
+          for (var n = 1; n <= 40; n++) { var X = from + (tip - from) * n / 40; g.lineTo(X, y + Math.sin(X / 9) * rh * .28); }
+          g.stroke();
+          g.fillStyle = '#fff'; g.shadowColor = c; g.shadowBlur = 16; g.beginPath(); g.ellipse(tip, y, 13, 4.5, 0, 0, 6.29); g.fill(); g.shadowBlur = 0;
         }
       }
-      var m = Math.min(1, Math.max(0, (t - 2.1) / .9));
-      if (m) { /* সেলাই ও সুঁই */
-        g.globalAlpha = 1; g.strokeStyle = '#f59e0b'; g.lineWidth = 3; g.setLineDash([11, 8]);
-        var ly = y0 + h + 22, end = x0 + w * m;
-        g.beginPath(); for (var u = x0; u <= end; u += 4) g.lineTo(u, ly + Math.sin((u - x0) / 26) * 4); g.stroke(); g.setLineDash([]);
-        var ny = ly + Math.sin((end - x0) / 26) * 4;
-        g.strokeStyle = '#e2e8f0'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(end, ny); g.lineTo(end + 26, ny - 15); g.stroke();
-      }
-      if (t > 3.4 && !document.documentElement.classList.contains('somi-boot')) return close();
+      g.globalAlpha = 1; g.shadowColor = 'rgba(255,255,255,.95)'; g.shadowBlur = 9 + out * 7; g.drawImage(woven, x0, y0, w, h); g.shadowBlur = 0;
+      var m = ease(cl((t - 3.6) / .9));
+      if (m) { g.strokeStyle = '#f59e0b'; g.lineWidth = 3; g.setLineDash([11, 8]); g.beginPath(); g.moveTo(x0, y0 + h + 22); g.lineTo(x0 + w * m, y0 + h + 22); g.stroke(); g.setLineDash([]); }
+      if (t > END && !document.documentElement.classList.contains('somi-boot')) return close();
       requestAnimationFrame(frame);
     }
     requestAnimationFrame(frame);
