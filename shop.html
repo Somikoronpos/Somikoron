@@ -1054,14 +1054,23 @@ function calc(lines, loc) {
   var sp = pcs > 0 ? spinUse() : null;
   if (sp) {
     combo = 0; cmin = 0; rdc = 0; rdd = 0; xk = 'sp'; xl = '🎡 স্পিন ছাড় (' + sp.l + ')';
-    xd = sp.t === 'pct' ? Math.round(sub * sp.v / 100) : sp.t === 'tk' ? Math.min(sp.v, sub) : 0;
+    var se = spinElig(); xd = sp.t === 'pct' ? Math.round(se * sp.v / 100) : sp.t === 'tk' ? Math.min(sp.v, se) : 0;
     ship = sp.t === 'ship' ? 0 : loc === 'ctg_city' ? d.ctgCityCharge : loc === 'ctg_outside' ? d.ctgOutsideCharge : loc === 'other_district' ? d.otherDistrictCharge : 0;
   }
   return {pcs: pcs, sub: sub, combo: combo, ship: ship, xd: xd, xl: xl, xk: xk, cmin: cmin, rdc: rdc, rdd: rdd, total: Math.max(0, sub - combo - xd - rdd + ship)};
 }
 /* ---------- স্পিন অফার ---------- */
 var spinMine = {}, spinShown = false, spinBusy = false, spinLast = '';
-function spinCfg() { return (meta && meta.spin) || null; }
+function spinLabel(x) { return x.t === 'pct' ? bn(x.v) + '% ছাড়' : x.t === 'tk' ? bn(x.v) + ' টাকা ছাড়' : x.t === 'ship' ? 'ফ্রি ডেলিভারি' : 'কিছু না'; }
+function spinCfg() { var c = (meta && meta.spin) || null; if (c) c.s.forEach(function (x) { x.l = spinLabel(x); }); return c; }
+var SPIN_COL = ['#ff3d71', '#ffaa00', '#00b887', '#2f7bff', '#9b4dff', '#ff6a2b', '#00a9c7', '#e0249a'];
+function spinBg(c) { var a = 360 / c.s.length; return 'repeating-conic-gradient(from 0deg,rgba(255,255,255,.9) 0 .8deg,transparent .8deg ' + a + 'deg),radial-gradient(circle,rgba(255,255,255,.45),transparent 68%),conic-gradient(' + c.s.map(function (x, i) { return SPIN_COL[i] + ' ' + i * a + 'deg ' + (i + 1) * a + 'deg'; }).join(',') + ')'; }
+function spinSnap() { var s = {}; cartLines().forEach(function (x) { s[x.id] = x.qty; }); return s; }
+function spinElig() {
+  var m = spinMine[spinKey()], snap = m && m.c, sum = 0;
+  cart.forEach(function (x) { if (!x.off && V[x.id]) sum += Math.min(x.qty, stockOf(x.id), snap ? snap[x.id] || 0 : x.qty) * V[x.id].v.p; });
+  return sum;
+}
 function spinLive() { var c = spinCfg(), n = Date.now(); return !!c && n >= c.f && n <= c.e; }
 function spinPh() { return cu && cu.email ? cu.email.split('@')[0].slice(1) : ''; }
 function spinKey() { return spinCfg() ? spinCfg().id + '_' + spinPh() : ''; }
@@ -1070,7 +1079,7 @@ function spinLoad() {
   var c = spinCfg(); spinMine[k] = {wait: 1};
   Promise.all([db.doc('spins/' + k).get(), c.first ? db.collection('orders').where('uid', '==', cu.uid).get() : null, db.doc('spinuse/' + k).get()]).then(function (a) {
     var old = !!a[1] && a[1].docs.some(function (d) { return d.data().status !== 'cancelled'; });
-    spinMine[k] = {i: a[0].exists ? a[0].data().i : -1, old: old, used: a[2].exists}; spinRedraw(); spinPaint();
+    spinMine[k] = {i: a[0].exists ? a[0].data().i : -1, c: a[0].exists ? a[0].data().c : null, old: old, used: a[2].exists}; spinRedraw(); spinPaint();
   }).catch(function () { delete spinMine[k]; });
 }
 function spinPrize() {
@@ -1079,7 +1088,7 @@ function spinPrize() {
 }
 function spinUse() {
   var p = spinPrize(); if (!p || p.t === 'none' || ls.get('somi_spinon', '') !== spinKey()) return null;
-  var sum = 0; cart.forEach(function (x) { if (!x.off && V[x.id]) sum += Math.min(x.qty, stockOf(x.id)) * V[x.id].v.p; });
+  var sum = spinElig();
   return sum > 0 && sum >= (spinCfg().min || 0) ? p : null;
 }
 function spinRedraw() { if ($('placebtn')) openCart(); }
@@ -1092,43 +1101,49 @@ function spinCard() {
   if (m && m.old) return '<div class="tip g" data-noi18n style="text-align:center">🎡 <b>' + esc(spinCfg().title) + '</b><br>এই অফার শুধু প্রথম অর্ডারের জন্য।</div>';
   if (!p || p.t === 'none') return '<div class="tip g" data-noi18n style="text-align:center">🎡 <b>' + esc(spinCfg().title) + '</b> <button type="button" class="chip" data-act="spinopen">' + (p ? 'ফলাফল দেখুন' : 'স্পিন দেখুন') + '</button></div>';
   var on = ls.get('somi_spinon', '') === spinKey();
-  return '<div class="tip g" data-noi18n style="text-align:center">🎡 আপনার পুরস্কার: <b>' + esc(p.l) + '</b><br>' + (!on ? '<button type="button" class="chip" data-act="spinapply">ছাড় ব্যবহার করুন</button>' : (spinUse() ? 'ছাড় বসেছে। অন্য কোনো ছাড় যোগ হবে না। ' : 'পেতে হলে অন্তত ' + money(spinCfg().min) + ' এর পণ্য নিন। ') + '<button type="button" class="chip" data-act="spinremove">ছাড় সরান</button>') + '</div>';
+  return '<div class="tip g" data-noi18n style="text-align:center">🎡 আপনার পুরস্কার: <b>' + esc(p.l) + '</b><br>' + (!on ? '<button type="button" class="chip" data-act="spinapply">ছাড় ব্যবহার করুন</button>' : (spinUse() ? 'ছাড় বসেছে, শুধু স্পিনের সময় কার্টে থাকা পণ্যে। পরে যোগ করা পণ্যে বা অন্য ছাড় যোগ হবে না। ' : 'স্পিনের সময় কার্টে থাকা পণ্য' + (spinCfg().min ? ' (অন্তত ' + money(spinCfg().min) + ')' : '') + ' কার্টে রাখলে তবেই ছাড় পাবেন। ') + '<button type="button" class="chip" data-act="spinremove">ছাড় সরান</button>') + '</div>';
 }
 function spinApply() { ls.set('somi_spinon', spinKey()); var d = $('spin-ov'); if (d) d.remove(); if (!cart.length) return toast('পুরস্কার সেভ হয়েছে। পণ্য কার্টে নিলেই ছাড় বসবে।'); openCart(); }
 function spinPaint() {
-  var b = $('spin-fab'), show = !!spinState();
-  if (!show) { if (b) b.remove(); return; }
-  if (b) return;
-  var st = document.createElement('style'); st.textContent = '@keyframes spinGlow{50%{box-shadow:0 0 6px 16px rgba(250,204,21,.45);transform:scale(1.08)}}@media(prefers-reduced-motion:reduce){#spin-fab{animation:none!important}}'; document.head.appendChild(st);
-  b = document.createElement('button'); b.id = 'spin-fab'; b.type = 'button'; b.setAttribute('data-noi18n', ''); b.setAttribute('aria-label', 'স্পিন অফার');
-  b.innerHTML = '<span style="font-size:26px;line-height:1">🎡</span><br>স্পিন';
-  b.style.cssText = 'position:fixed;right:12px;bottom:150px;z-index:9000;width:66px;height:66px;border-radius:50%;border:3px solid #fff;background:linear-gradient(135deg,#db2777,#4f46e5);color:#fff;font-weight:700;font-size:12px;box-shadow:0 0 6px 2px rgba(250,204,21,.8);animation:spinGlow 1.4s ease-in-out infinite';
-  b.onclick = spinOpen; document.body.appendChild(b);
+  var b = $('spin-fab'), c = spinCfg(), st = spinState();
+  if (!st) { if (b) b.remove(); return; }
+  if (!b) {
+    if (!$('spin-css')) { var cs = document.createElement('style'); cs.id = 'spin-css'; cs.textContent = '@keyframes spinTurn{to{transform:rotate(360deg)}}@keyframes spinGlow{50%{box-shadow:0 0 18px 8px rgba(250,204,21,.75)}}@keyframes spinBulb{50%{opacity:.25}}@media(prefers-reduced-motion:reduce){#spin-fab *,#spin-ov *{animation:none!important}}'; document.head.appendChild(cs); }
+    b = document.createElement('button'); b.id = 'spin-fab'; b.type = 'button'; b.setAttribute('data-noi18n', ''); b.setAttribute('aria-label', 'স্পিন অফার');
+    b.style.cssText = 'position:fixed;right:8px;bottom:150px;z-index:9000;display:flex;flex-direction:column;align-items:center;gap:4px;border:0;background:none;padding:0;cursor:pointer';
+    b.innerHTML = '<span id="spin-ft" style="background:#1f1147;color:#ffe27a;border:2px solid #ffd23f;border-radius:12px;padding:3px 8px;font:700 11px/1.35 sans-serif;text-align:center"></span><span style="position:relative;width:88px;height:88px;border-radius:50%;border:5px solid #ffc629;box-shadow:0 0 6px 2px rgba(250,204,21,.7);animation:spinGlow 1.4s infinite;display:block"><span id="spin-fw" style="position:absolute;inset:0;border-radius:50%;animation:spinTurn 7s linear infinite"></span><span style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:38px;height:38px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff6c2,#ffb300);border:2px solid #fff;color:#4a1d00;font:800 11px/34px sans-serif">স্পিন</span><span style="position:absolute;left:50%;top:-9px;transform:translateX(-50%);color:#fff;text-shadow:0 1px 3px #000;font-size:15px;line-height:1">▼</span></span>';
+    b.onclick = spinOpen; document.body.appendChild(b);
+  }
+  var bg = spinBg(c); if (b.dataset.bg !== bg) { b.dataset.bg = bg; $('spin-fw').style.background = bg; }
+  var left = (st === 'soon' ? c.f : c.e) - Date.now();
+  $('spin-ft').innerHTML = (st === 'soon' ? 'শুরু হবে' : 'শেষ হবে') + '<br>' + (left >= 86400000 ? bn(Math.floor(left / 86400000)) + ' দিন পরে' : spinLeft(left));
 }
 function spinOpen() {
   if (!spinState() || $('spin-ov')) return;
   if (spinPh()) spinLoad();
-  var c = spinCfg(), n = c.s.length, a = 360 / n, col = ['#4f46e5', '#db2777', '#d97706', '#059669', '#0284c7', '#7c3aed', '#dc2626', '#0f766e'];
-  var g = c.s.map(function (x, i) { return col[i] + ' ' + i * a + 'deg ' + (i + 1) * a + 'deg'; }).join(',');
-  var lb = c.s.map(function (x, i) { return '<span style="position:absolute;left:50%;top:50%;width:46%;transform-origin:0 50%;transform:translateY(-50%) rotate(' + (i * a + a / 2 - 90) + 'deg);text-align:right;font-size:12px;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden">' + esc(x.l) + '</span>'; }).join('');
+  var c = spinCfg(), n = c.s.length, a = 360 / n;
+  var lb = c.s.map(function (x, i) { return '<span style="position:absolute;left:50%;top:50%;width:46%;transform-origin:0 50%;transform:translateY(-50%) rotate(' + (i * a + a / 2 - 90) + 'deg);text-align:right;font-size:13px;font-weight:800;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.65);white-space:nowrap">' + esc(x.l) + '</span>'; }).join('');
+  var dots = ''; for (var q = 0; q < 16; q++) { var t = q * Math.PI / 8; dots += '<i style="position:absolute;width:8px;height:8px;margin:-4px;border-radius:50%;background:#fff;box-shadow:0 0 7px 2px #fff3a0;left:' + (50 + 47.3 * Math.cos(t)) + '%;top:' + (50 + 47.3 * Math.sin(t)) + '%;animation:spinBulb 1s ' + (q % 2) * .5 + 's infinite"></i>'; }
   var d = document.createElement('div'); d.id = 'spin-ov'; d.setAttribute('data-noi18n', '');
-  d.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.82);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:#fff;padding:16px;text-align:center';
-  d.innerHTML = '<b style="font-size:20px">' + esc(c.title) + '</b><div style="font-size:26px;line-height:1">▼</div><div id="spin-w" style="position:relative;width:min(80vw,320px);height:min(80vw,320px);border-radius:50%;border:5px solid #fff;overflow:hidden;background:conic-gradient(' + g + ');transition:transform 4s cubic-bezier(.15,.8,.2,1)">' + lb + '</div><div id="spin-r" style="min-height:24px;font-size:17px"></div><button type="button" id="spin-go" class="btn" style="max-width:260px">ঘোরান</button><button type="button" id="spin-x" class="chip">বন্ধ করুন</button>';
+  d.style.cssText = 'position:fixed;inset:0;z-index:99999;background:radial-gradient(circle,rgba(60,20,110,.96),rgba(8,4,24,.97));display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:#fff;padding:16px;text-align:center';
+  d.innerHTML = '<b style="font-size:23px;color:#ffe27a">✨ ' + esc(c.title) + ' ✨</b><div style="position:relative;width:min(88vw,350px);height:min(88vw,350px);border-radius:50%;background:linear-gradient(135deg,#fff1a8,#f5a300 45%,#ffe27a 70%,#c77700);box-shadow:0 0 30px rgba(255,200,40,.6)">' + dots + '<div id="spin-w" style="position:absolute;inset:6%;border-radius:50%;overflow:hidden;background:' + spinBg(c) + ';transition:transform 4s cubic-bezier(.15,.8,.2,1)">' + lb + '</div><button type="button" id="spin-hub" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:27%;height:27%;border-radius:50%;border:5px solid #fff;background:radial-gradient(circle at 35% 30%,#fff6c2,#ffb300 60%,#e07b00);color:#4a1d00;font-weight:800;font-size:19px;box-shadow:0 4px 14px rgba(0,0,0,.5);cursor:pointer">স্পিন</button><div style="position:absolute;left:50%;top:-12px;transform:translateX(-50%);width:0;height:0;border:17px solid transparent;border-top:32px solid #ff2e63;border-bottom:0;filter:drop-shadow(0 3px 3px rgba(0,0,0,.5))"></div></div><div id="spin-r" style="min-height:24px;font-size:17px"></div><button type="button" id="spin-go" class="btn" style="max-width:260px"></button><button type="button" id="spin-x" class="chip">বন্ধ করুন</button>';
   document.body.appendChild(d);
   $('spin-x').onclick = function () { d.remove(); spinRedraw(); };
   var go = $('spin-go'), msg = $('spin-r');
+  $('spin-hub').onclick = function () { if (go.dataset.do === 'spin') go.onclick(); };
   function view() {
     if (!d.parentNode) return;
-    var m = spinMine[spinKey()], p = spinPrize();
+    var m = spinMine[spinKey()], p = spinPrize(), empty = !cartLines().length;
     go.disabled = false; go.style.display = ''; go.dataset.do = '';
-    var set = function (t, label, act) { msg.innerHTML = t; if (label) { go.textContent = label; go.dataset.do = act; } else go.style.display = 'none'; };
+    var set = function (t, label, act) { msg.innerHTML = t; if (label) { go.textContent = label; go.dataset.do = act; } if (!label || act === 'spin') go.style.display = 'none'; };
     if (!spinPh()) set('স্পিন ব্যবহার করতে অবশ্যই অ্যাকাউন্ট করতে হবে', 'অ্যাকাউন্ট করুন / লগইন', 'login');
     else if (!spinLive()) set('স্পিন শুরু হবে ' + spinLeft(c.f - Date.now()) + ' পরে। পণ্য কার্টে রেখে দিন।');
     else if (!m || m.wait) { set('লোড হচ্ছে…'); setTimeout(view, 500); }
     else if (m.used) set('আপনি এই অফার ব্যবহার করে ফেলেছেন।');
     else if (m.old) set('এই অফার শুধু প্রথম অর্ডারের জন্য।');
     else if (p) set(p.t === 'none' ? 'এবার কোনো ছাড় পড়েনি।' : '🎉 আপনি পেলেন: <b>' + esc(p.l) + '</b>', p.t === 'none' ? '' : 'ছাড় ব্যবহার করুন', 'use');
-    else set('এক অ্যাকাউন্টে একবারই স্পিন করা যাবে।', 'ঘোরান', 'spin');
+    else if (empty) set('আগে পণ্য অ্যাড টু কার্ট করুন, তারপর স্পিন করুন।', 'পণ্য দেখুন', 'shop');
+    else set('মাঝের স্পিন বাটনে চাপ দিন। এখন কার্টে থাকা পণ্যেই ছাড় বসবে। এক অ্যাকাউন্টে একবারই স্পিন করা যাবে।', 'ঘোরান', 'spin');
   }
   go.onclick = function () {
     var act = go.dataset.do;
@@ -1138,9 +1153,9 @@ function spinOpen() {
     if (spinBusy || !spinLive()) return; spinBusy = true; $('spin-go').disabled = true;
     var tot = c.s.reduce(function (s, x) { return s + x.w; }, 0), r = Math.random() * tot, i = 0;
     while (i < n - 1 && r >= c.s[i].w) { r -= c.s[i].w; i++; }
-    var k = spinKey();
-    db.doc('spins/' + k).set({sid: c.id, ph: spinPh(), i: i, t: Date.now(), uid: cu.uid}).then(function () {
-      spinMine[k] = {i: i}; if (!d.parentNode) { spinBusy = false; return; } $('spin-w').style.transform = 'rotate(' + (1800 - (i * a + a / 2)) + 'deg)';
+    var k = spinKey(), snap = spinSnap();
+    db.doc('spins/' + k).set({sid: c.id, ph: spinPh(), i: i, t: Date.now(), uid: cu.uid, c: snap}).then(function () {
+      spinMine[k] = {i: i, c: snap}; if (!d.parentNode) { spinBusy = false; return; } $('spin-w').style.transform = 'rotate(' + (1800 - (i * a + a / 2)) + 'deg)';
       setTimeout(function () { spinBusy = false; view(); spinRedraw(); }, 4200);
     }).catch(function () { spinBusy = false; delete spinMine[k]; toast('স্পিন করা যায়নি, আবার চেষ্টা করুন'); d.remove(); spinRedraw(); });
   };

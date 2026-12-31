@@ -7135,6 +7135,7 @@ function spinOf(o) {
   const c = appState.spinWheel || {}, p = c.id === m[1] ? (c.s || [])[+m[2]] : null;
   return {sid: m[1], i: +m[2], ph: m[3], code: 'SPIN' + m[1] + m[3], p, c};
 }
+function spinElig(o, base) { if (!o.spinC) return base; const left = {...o.spinC}; return Math.min(base, (o.items || []).reduce((t, x) => { const q = Math.min(x.qty, left[x.id] || 0); left[x.id] = (left[x.id] || 0) - q; return t + q * x.price; }, 0)); }
 function spinShip(loc, p) { const d = getDS(); return p.t === 'ship' ? 0 : loc === 'ctg_city' ? d.ctgCityCharge : loc === 'ctg_outside' ? d.ctgOutsideCharge : loc === 'other_district' ? d.otherDistrictCharge : 0; }
 function onlineExtra(items, o, odate, base) {
   const sx = spinOf(o);
@@ -7144,12 +7145,13 @@ function onlineExtra(items, o, odate, base) {
     if (!p) why = 'স্পিন ক্যাম্পেইন মেলেনি';
     else if (o.t < sx.c.f || o.t > sx.c.e) why = 'সময়ের বাইরে';
     else if (o.spin !== sx.sid + '_' + sx.ph) why = 'স্পিন ব্যবহারের রেকর্ড নেই';
-    else if (sx.c.min && base < sx.c.min) why = 'ন্যূনতম অর্ডার পূরণ হয়নি';
+    else if (spinElig(o, base) <= 0) why = 'স্পিনের সময় কার্টে থাকা পণ্য নেই';
+    else if (sx.c.min && spinElig(o, base) < sx.c.min) why = 'ন্যূনতম অর্ডার পূরণ হয়নি';
     else if (used.some(x => x.couponCode === sx.code)) why = 'আগে ব্যবহার হয়েছে';
     else if (sx.c.first && used.some(x => normPh(x.phone) === normPh(o.phone))) why = 'আগে কিনেছেন';
     if (why) return {amt: 0, kind: '', name: '', code: '', warn: '⚠ স্পিন ছাড় প্রযোজ্য নয় (' + why + ')'};
-    const d = p.t === 'pct' ? Math.round(base * p.v / 100) : p.t === 'tk' ? p.v : 0;
-    return {amt: Math.min(d, base), kind: 'spin', name: 'স্পিন (' + p.l + ')', code: sx.code, warn: ''};
+    const el = spinElig(o, base), d = p.t === 'pct' ? Math.round(el * p.v / 100) : p.t === 'tk' ? p.v : 0;
+    return {amt: Math.min(d, el), kind: 'spin', name: 'স্পিন (' + p.l + ')', code: sx.code, warn: ''};
   }
   const lines = items.map(x => ({k: itemKeyOf(x), q: x.qty, v: x.qty * x.sellPrice}));
   let best = {amt: 0, kind: '', name: '', code: '', warn: ''};
@@ -7453,6 +7455,7 @@ const itLabel = it => (it.name || '') + ' • ' + (it.color || '') + (it.size &&
 async function specialOrder(id) {
   const o = ordMap[id], sale = o && saleOf(o); if (!sale) { showToast('ইনভয়েস পাওয়া যায়নি', 'warning'); return; }
   const rows = (sale.items || []).filter(x => x.qty > WS_MIN || x.special).map(x => ({ id: x.id, label: itLabel(x), qty: x.qty, price: x.special && x.preSpecial != null ? x.preSpecial : x.sellPrice, cur: x.special ? x.sellPrice : 0 }));
+  const s0 = spinOf(o); if (s0) { try { const d = await db.doc('spins/' + s0.sid + '_' + s0.ph).get(); if (d.exists) o.spinC = d.data().c; } catch (e) { toastE('স্পিন যাচাই করা যায়নি: ' + e.message); return; } }
   if (!rows.length) { showToast('১০ পিসের বেশি কোনো আইটেম নেই', 'info'); return; }
   const map = await askSpecial(rows, false); if (map === null) return;
   sale.items.forEach(x => {
@@ -7607,7 +7610,7 @@ async function confirmOrder(id) {
   const sx = spinOf(o);
   if (sx) {
     spMap = {};
-    try { const d = await db.doc('spins/' + sx.sid + '_' + sx.ph).get(); if (!d.exists || d.data().i !== sx.i) { if (!confirm('⚠ এই অর্ডারের স্পিন রেকর্ড মিলছে না। তবুও কনফার্ম করবেন?')) return; } }
+    try { const d = await db.doc('spins/' + sx.sid + '_' + sx.ph).get(); if (!d.exists || d.data().i !== sx.i) { if (!confirm('⚠ এই অর্ডারের স্পিন রেকর্ড মিলছে না। তবুও কনফার্ম করবেন?')) return; } if (d.exists) o.spinC = d.data().c; }
     catch (e) { toastE('স্পিন যাচাই করা যায়নি: ' + e.message); return; }
   }
   const ref = db.doc('orders/' + id), by = me();
@@ -8486,15 +8489,13 @@ window.smSpinCard=function(force){const tab=document.getElementById('tab-offers'
  let c=$('spin-card');if(!c){c=document.createElement('div');c.id='spin-card';c.className='sb-off bg-white rounded-2xl border border-slate-200 p-4';tab.appendChild(c)}
  const sig=JSON.stringify(appState.spinWheel||{});if(!force&&c.dataset.sig===sig)return;c.dataset.sig=sig;
  const sw=appState.spinWheel||{},sn=(sw.s||[]).length||6,dt=t=>{if(!t)return '';const d=new Date(t-new Date(t).getTimezoneOffset()*60000);return d.toISOString().slice(0,16)};
- c.innerHTML=sec('🎡 স্পিন অফার (অনলাইন শপের কার্টে)',`<div class="text-xs space-y-2"><div class="flex flex-wrap items-center gap-2"><label class="font-bold"><input type="checkbox" id="sm-sw-on" ${sw.on?'checked':''}> চালু</label><input id="sm-sw-title" value="${E(sw.title||'হ্যাপি নিউ ইয়ার স্পিন')}" class="border rounded px-1 w-48"><label><input type="checkbox" id="sm-sw-first" ${sw.first===false?'':'checked'}> শুধু প্রথম অর্ডার</label></div><div class="flex flex-wrap items-center gap-2"><label>শুরু <input id="sm-sw-f" type="datetime-local" value="${dt(sw.f)}" class="border rounded px-1"></label><label>শেষ <input id="sm-sw-e" type="datetime-local" value="${dt(sw.e)}" class="border rounded px-1"></label><label>ন্যূনতম ৳ <input id="sm-sw-min" type="number" min="0" value="${sw.min||0}" class="border rounded px-1 w-20"></label><label>ঘর <select id="sm-sw-n" onchange="smSpinN()" class="border rounded px-1">${[4,5,6,7,8].map(n=>`<option ${n===sn?'selected':''}>${n}</option>`).join('')}</select></label></div>`+[0,1,2,3,4,5,6,7].map(i=>{const x=(sw.s||[])[i]||{l:'',t:'pct',v:0,w:10};return `<div class="sm-sw-row flex flex-wrap items-center gap-1" style="${i<sn?'':'display:none'}"><b class="w-4">${bn(i+1)}</b><input class="sw-l border rounded px-1 w-32" maxlength="18" placeholder="চাকায় লেখা" value="${E(x.l)}"><select class="sw-t border rounded px-1">${[['pct','% ছাড়'],['tk','৳ ছাড়'],['ship','ডেলিভারি ফ্রি'],['none','কিছু না']].map(o=>`<option value="${o[0]}" ${x.t===o[0]?'selected':''}>${o[1]}</option>`).join('')}</select><input class="sw-v border rounded px-1 w-16" type="number" min="0" value="${x.v}" placeholder="কত"><label>সম্ভাবনা <input class="sw-w border rounded px-1 w-14" type="number" min="0" value="${x.w}"></label></div>`}).join('')+`<p class="text-slate-500">সম্ভাবনার ঘরের পাশের সংখ্যা যত বড়, সেই পুরস্কার তত বেশি পড়বে। প্রথম ছোট ঘরে আসল ছাড় লিখুন (১০% ছাড় হলে ১০, ৩০ টাকা হলে ৩০)।</p><button onclick="smSpin()" class="bg-indigo-600 text-white px-3 py-1 rounded-lg font-bold">সেভ</button></div>`);
+ c.innerHTML=sec('🎡 স্পিন অফার (অনলাইন শপের কার্টে)',`<div class="text-xs space-y-2"><div class="flex flex-wrap items-center gap-2"><label class="font-bold"><input type="checkbox" id="sm-sw-on" ${sw.on?'checked':''}> চালু</label><input id="sm-sw-title" value="${E(sw.title||'হ্যাপি নিউ ইয়ার স্পিন')}" class="border rounded px-1 w-48"><label><input type="checkbox" id="sm-sw-first" ${sw.first===false?'':'checked'}> শুধু প্রথম অর্ডার</label></div><div class="flex flex-wrap items-center gap-2"><label>শুরু <input id="sm-sw-f" type="datetime-local" value="${dt(sw.f)}" class="border rounded px-1"></label><label>শেষ <input id="sm-sw-e" type="datetime-local" value="${dt(sw.e)}" class="border rounded px-1"></label><label>ন্যূনতম ৳ <input id="sm-sw-min" type="number" min="0" value="${sw.min||0}" class="border rounded px-1 w-20"></label><label>ঘর <select id="sm-sw-n" onchange="smSpinN()" class="border rounded px-1">${[4,5,6,7,8].map(n=>`<option ${n===sn?'selected':''}>${n}</option>`).join('')}</select></label></div>`+[0,1,2,3,4,5,6,7].map(i=>{const x=(sw.s||[])[i]||{l:'',t:'pct',v:0,w:10};return `<div class="sm-sw-row flex flex-wrap items-center gap-1" style="${i<sn?'':'display:none'}"><b class="w-4">${bn(i+1)}</b><input type="hidden" class="sw-l" value="${E(x.l)}"><select class="sw-t border rounded px-1">${[['pct','% ছাড়'],['tk','৳ ছাড়'],['ship','ডেলিভারি ফ্রি'],['none','কিছু না']].map(o=>`<option value="${o[0]}" ${x.t===o[0]?'selected':''}>${o[1]}</option>`).join('')}</select><input class="sw-v border rounded px-1 w-16" type="number" min="0" value="${x.v}" placeholder="কত"><label>সম্ভাবনা <input class="sw-w border rounded px-1 w-14" type="number" min="0" value="${x.w}"></label></div>`}).join('')+`<p class="text-slate-500">সম্ভাবনার ঘরের পাশের সংখ্যা যত বড়, সেই পুরস্কার তত বেশি পড়বে। ধরন বেছে ‘কত’ ঘরে ছাড় লিখুন; চাকায় লেখা নিজে থেকেই হবে।</p><button onclick="smSpin()" class="bg-indigo-600 text-white px-3 py-1 rounded-lg font-bold">সেভ</button></div>`);
 };
 setInterval(()=>{const u=window.CUR_USER;if(u&&u.role==='admin')smSpinCard()},1500);
 window.smSpinN=function(){const n=+$('sm-sw-n').value;document.querySelectorAll('.sm-sw-row').forEach((r,i)=>r.style.display=i<n?'':'none')};
 window.smSpin=function(){const n=+$('sm-sw-n').value,f=new Date($('sm-sw-f').value).getTime(),e=new Date($('sm-sw-e').value).getTime(),on=$('sm-sw-on').checked;
  const s=[...document.querySelectorAll('.sm-sw-row')].slice(0,n).map(r=>{const q=c=>r.querySelector(c).value;return {l:q('.sw-l').trim(),t:q('.sw-t'),v:Math.max(0,Number(q('.sw-v'))||0),w:Math.max(0,Number(q('.sw-w'))||0)}});
- const num=t=>{const m=String(t).replace(/[০-৯]/g,d=>'০১২৩৪৫৬৭৮৯'.indexOf(d)).match(/\d+/);return m?+m[0]:null};
-  const bad=s.findIndex(x=>(x.t==='pct'||x.t==='tk')&&num(x.l)!==null&&num(x.l)!==x.v);
-  if(on&&bad>-1){alert((bad+1)+' নম্বর ঘরে লেখা আছে "'+s[bad].l+'", কিন্তু ছাড়ের পরিমাণ দেওয়া '+s[bad].v+'। দুটো একই করুন।');return}
+ s.forEach(x=>{x.l=x.t==='pct'?bn(x.v)+'% ছাড়':x.t==='tk'?bn(x.v)+' টাকা ছাড়':x.t==='ship'?'ফ্রি ডেলিভারি':'কিছু না'});
   if(on&&(!f||!e||e<=f)){alert('শুরু ও শেষের সময় ঠিক করে দিন');return}
  if(on&&(s.some(x=>!x.l||(x.t==='pct'&&(x.v<1||x.v>90))||(x.t==='tk'&&x.v<1))||!s.some(x=>x.w>0))){alert('প্রতিটা ঘরের লেখা, পরিমাণ (% হলে ১-৯০) ও সম্ভাবনা ঠিক করে দিন');return}
  const old=appState.spinWheel||{},id=old.id&&old.f===f?old.id:'s'+Date.now().toString(36);
