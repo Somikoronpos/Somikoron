@@ -1051,14 +1051,115 @@ function calc(lines, loc) {
     var ccap = Math.floor(Math.max(0, sub - combo - xd) * meta.cn.mx / 100), cval = meta.cn.v || 1;
     rdd = Math.max(0, Math.min(Math.floor(coinUse * cval), ccap)); rdc = rdd > 0 ? Math.ceil(rdd / cval - 1e-9) : 0;
   }
+  var sp = pcs > 0 ? spinUse() : null;
+  if (sp) {
+    combo = 0; cmin = 0; rdc = 0; rdd = 0; xk = 'sp'; xl = '🎡 স্পিন ছাড় (' + sp.l + ')';
+    xd = sp.t === 'pct' ? Math.round(sub * sp.v / 100) : sp.t === 'tk' ? Math.min(sp.v, sub) : 0;
+    ship = sp.t === 'ship' ? 0 : loc === 'ctg_city' ? d.ctgCityCharge : loc === 'ctg_outside' ? d.ctgOutsideCharge : loc === 'other_district' ? d.otherDistrictCharge : 0;
+  }
   return {pcs: pcs, sub: sub, combo: combo, ship: ship, xd: xd, xl: xl, xk: xk, cmin: cmin, rdc: rdc, rdd: rdd, total: Math.max(0, sub - combo - xd - rdd + ship)};
 }
+/* ---------- স্পিন অফার ---------- */
+var spinMine = {}, spinShown = false, spinBusy = false, spinLast = '';
+function spinCfg() { return (meta && meta.spin) || null; }
+function spinLive() { var c = spinCfg(), n = Date.now(); return !!c && n >= c.f && n <= c.e; }
+function spinPh() { return cu && cu.email ? cu.email.split('@')[0].slice(1) : ''; }
+function spinKey() { return spinCfg() ? spinCfg().id + '_' + spinPh() : ''; }
+function spinLoad() {
+  var k = spinKey(); if (!k || !spinPh() || spinMine[k]) return;
+  var c = spinCfg(); spinMine[k] = {wait: 1};
+  Promise.all([db.doc('spins/' + k).get(), c.first ? db.collection('orders').where('uid', '==', cu.uid).get() : null, db.doc('spinuse/' + k).get()]).then(function (a) {
+    var old = !!a[1] && a[1].docs.some(function (d) { return d.data().status !== 'cancelled'; });
+    spinMine[k] = {i: a[0].exists ? a[0].data().i : -1, old: old, used: a[2].exists}; spinRedraw(); spinPaint();
+  }).catch(function () { delete spinMine[k]; });
+}
+function spinPrize() {
+  var m = spinMine[spinKey()], c = spinCfg(); if (!spinLive() || !spinPh() || !m || m.wait || m.old || m.used) return null;
+  return c.s[m.i] || null;
+}
+function spinUse() {
+  var p = spinPrize(); if (!p || p.t === 'none' || ls.get('somi_spinon', '') !== spinKey()) return null;
+  var sum = 0; cart.forEach(function (x) { if (!x.off && V[x.id]) sum += Math.min(x.qty, stockOf(x.id)) * V[x.id].v.p; });
+  return sum > 0 && sum >= (spinCfg().min || 0) ? p : null;
+}
+function spinRedraw() { if ($('placebtn')) openCart(); }
+function spinLeft(ms) { var x = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(x / 3600), m = Math.floor(x % 3600 / 60); return bn((h ? h + ':' : '') + ('0' + m).slice(-2) + ':' + ('0' + x % 60).slice(-2)); }
+function spinState() { var c = spinCfg(), n = Date.now(); return !c || n > c.e ? '' : n < c.f ? 'soon' : 'live'; }
+function spinCard() {
+  var st = spinState(); spinLast = st; if (!st) return '';
+  var p = spinPrize(), m = spinMine[spinKey()];
+  if (m && m.used) return '';
+  if (!p || p.t === 'none') return '<div class="tip g" data-noi18n style="text-align:center">🎡 <b>' + esc(spinCfg().title) + '</b> <button type="button" class="chip" data-act="spinopen">' + (p ? 'ফলাফল দেখুন' : 'স্পিন দেখুন') + '</button></div>';
+  var on = ls.get('somi_spinon', '') === spinKey();
+  return '<div class="tip g" data-noi18n style="text-align:center">🎡 আপনার পুরস্কার: <b>' + esc(p.l) + '</b><br>' + (!on ? '<button type="button" class="chip" data-act="spinapply">ছাড় ব্যবহার করুন</button>' : (spinUse() ? 'ছাড় বসেছে। অন্য কোনো ছাড় যোগ হবে না। ' : 'পেতে হলে অন্তত ' + money(spinCfg().min) + ' এর পণ্য নিন। ') + '<button type="button" class="chip" data-act="spinremove">ছাড় সরান</button>') + '</div>';
+}
+function spinApply() { ls.set('somi_spinon', spinKey()); var d = $('spin-ov'); if (d) d.remove(); openCart(); }
+function spinPaint() {
+  var b = $('spin-fab'), m = spinMine[spinKey()], show = !!spinState() && !(m && (m.used || m.old));
+  if (!show) { if (b) b.remove(); return; }
+  if (b) return;
+  var st = document.createElement('style'); st.textContent = '@keyframes spinGlow{50%{box-shadow:0 0 6px 16px rgba(250,204,21,.45);transform:scale(1.08)}}@media(prefers-reduced-motion:reduce){#spin-fab{animation:none!important}}'; document.head.appendChild(st);
+  b = document.createElement('button'); b.id = 'spin-fab'; b.type = 'button'; b.setAttribute('data-noi18n', ''); b.setAttribute('aria-label', 'স্পিন অফার');
+  b.innerHTML = '<span style="font-size:26px;line-height:1">🎡</span><br>স্পিন';
+  b.style.cssText = 'position:fixed;right:12px;bottom:150px;z-index:9000;width:66px;height:66px;border-radius:50%;border:3px solid #fff;background:linear-gradient(135deg,#db2777,#4f46e5);color:#fff;font-weight:700;font-size:12px;box-shadow:0 0 6px 2px rgba(250,204,21,.8);animation:spinGlow 1.4s ease-in-out infinite';
+  b.onclick = spinOpen; document.body.appendChild(b);
+}
+function spinOpen() {
+  if (!spinState() || $('spin-ov')) return;
+  if (spinPh()) spinLoad();
+  var c = spinCfg(), n = c.s.length, a = 360 / n, col = ['#4f46e5', '#db2777', '#d97706', '#059669', '#0284c7', '#7c3aed', '#dc2626', '#0f766e'];
+  var g = c.s.map(function (x, i) { return col[i] + ' ' + i * a + 'deg ' + (i + 1) * a + 'deg'; }).join(',');
+  var lb = c.s.map(function (x, i) { return '<span style="position:absolute;left:50%;top:50%;width:46%;transform-origin:0 50%;transform:translateY(-50%) rotate(' + (i * a + a / 2 - 90) + 'deg);text-align:right;font-size:12px;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden">' + esc(x.l) + '</span>'; }).join('');
+  var d = document.createElement('div'); d.id = 'spin-ov'; d.setAttribute('data-noi18n', '');
+  d.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.82);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:#fff;padding:16px;text-align:center';
+  d.innerHTML = '<b style="font-size:20px">' + esc(c.title) + '</b><div style="font-size:26px;line-height:1">▼</div><div id="spin-w" style="position:relative;width:min(80vw,320px);height:min(80vw,320px);border-radius:50%;border:5px solid #fff;overflow:hidden;background:conic-gradient(' + g + ');transition:transform 4s cubic-bezier(.15,.8,.2,1)">' + lb + '</div><div id="spin-r" style="min-height:24px;font-size:17px"></div><button type="button" id="spin-go" class="btn" style="max-width:260px">ঘোরান</button><button type="button" id="spin-x" class="chip">বন্ধ করুন</button>';
+  document.body.appendChild(d);
+  $('spin-x').onclick = function () { d.remove(); spinRedraw(); };
+  var go = $('spin-go'), msg = $('spin-r');
+  function view() {
+    if (!d.parentNode) return;
+    var m = spinMine[spinKey()], p = spinPrize(), empty = !cart.some(function (x) { return !x.off && V[x.id] && stockOf(x.id) > 0; });
+    go.disabled = false; go.style.display = ''; go.dataset.do = '';
+    var set = function (t, label, act) { msg.innerHTML = t; if (label) { go.textContent = label; go.dataset.do = act; } else go.style.display = 'none'; };
+    if (!spinPh()) set('স্পিন ব্যবহার করতে অবশ্যই অ্যাকাউন্ট করতে হবে', 'অ্যাকাউন্ট করুন / লগইন', 'login');
+    else if (!spinLive()) set('স্পিন শুরু হবে ' + spinLeft(c.f - Date.now()) + ' পরে। পণ্য কার্টে রেখে দিন।');
+    else if (!m || m.wait) { set('লোড হচ্ছে…'); setTimeout(view, 500); }
+    else if (m.used) set('আপনি এই অফার ব্যবহার করে ফেলেছেন।');
+    else if (m.old) set('এই অফার শুধু প্রথম অর্ডারের জন্য।');
+    else if (p) set(p.t === 'none' ? 'এবার কোনো ছাড় পড়েনি।' : '🎉 আপনি পেলেন: <b>' + esc(p.l) + '</b>', p.t === 'none' ? '' : 'ছাড় ব্যবহার করুন', 'use');
+    else if (empty) set('আগে পণ্য অ্যাড টু কার্ট করুন, তারপর স্পিন করুন।', 'পণ্য দেখুন', 'shop');
+    else set('এক অ্যাকাউন্টে একবারই স্পিন করা যাবে।', 'ঘোরান', 'spin');
+  }
+  go.onclick = function () {
+    var act = go.dataset.do;
+    if (act === 'use') return spinApply();
+    if (act === 'shop') return d.remove();
+    if (act === 'login') { d.remove(); acctBack = cart.length ? 'cart' : ''; acctSheet('signup', 'স্পিন করতে আগে অ্যাকাউন্ট করুন'); return; }
+    if (spinBusy || !spinLive()) return; spinBusy = true; $('spin-go').disabled = true;
+    var tot = c.s.reduce(function (s, x) { return s + x.w; }, 0), r = Math.random() * tot, i = 0;
+    while (i < n - 1 && r >= c.s[i].w) { r -= c.s[i].w; i++; }
+    var k = spinKey();
+    db.doc('spins/' + k).set({sid: c.id, ph: spinPh(), i: i, t: Date.now(), uid: cu.uid}).then(function () {
+      spinMine[k] = {i: i}; if (!d.parentNode) { spinBusy = false; return; } $('spin-w').style.transform = 'rotate(' + (1800 - (i * a + a / 2)) + 'deg)';
+      setTimeout(function () { spinBusy = false; view(); spinRedraw(); }, 4200);
+    }).catch(function () { spinBusy = false; delete spinMine[k]; toast('স্পিন করা যায়নি, আবার চেষ্টা করুন'); d.remove(); spinRedraw(); });
+  };
+  if (spinMine[spinKey()] && spinPrize()) { var k0 = spinMine[spinKey()].i; $('spin-w').style.transform = 'rotate(' + (-(k0 * a + a / 2)) + 'deg)'; }
+  view();
+}
+setInterval(function () {
+  if (!meta) return;
+  if (spinState() && spinPh()) spinLoad();
+  spinPaint();
+  if ($('placebtn') && spinState() !== spinLast) spinRedraw();
+}, 1000);
+
 function cartAll() {
   var out = [];
   cart = cart.filter(function (c) { return V[c.id]; });
   cart.forEach(function (c) {
     var x = V[c.id], q = Math.min(c.qty, stockOf(c.id));
-    if (q > 0) out.push({id: c.id, qty: q, price: priceOf(x.p, x.v), p: x.p, v: x.v, off: !!c.off});
+    if (q > 0) out.push({id: c.id, qty: q, price: spinUse() ? x.v.p : priceOf(x.p, x.v), p: x.p, v: x.v, off: !!c.off});
   });
   return out;
 }
@@ -1068,7 +1169,7 @@ function cartAllX() {
   cart = cart.filter(function (c) { return V[c.id]; });
   cart.forEach(function (c) {
     var x = V[c.id], st = stockOf(c.id), q = st > 0 ? Math.min(c.qty, st) : c.qty;
-    out.push({id: c.id, qty: q, price: priceOf(x.p, x.v), p: x.p, v: x.v, off: !!c.off, oos: st <= 0});
+    out.push({id: c.id, qty: q, price: spinUse() ? x.v.p : priceOf(x.p, x.v), p: x.p, v: x.v, off: !!c.off, oos: st <= 0});
   });
   return out;
 }
@@ -2059,6 +2160,7 @@ function openCart() {
   h += '<div id="cr-box" style="display:none"></div>';
   h += '<div class="tip" id="pk-box"' + (form.loc === 'shop_pickup' ? '' : ' style="display:none"') + '>🏬 দোকান থেকে নিজে সংগ্রহ করলে কুরিয়ার/ডেলিভারি চার্জ লাগবে না।' + (shop().addr ? '<br>📍 ' + esc(shop().addr) : '') + '</div>';
   if (meta && meta.cp && meta.cp.length) h += '<div class="f"><label>কুপন কোড (থাকলে)</label><div style="display:flex;gap:6px"><input id="f-cpn" value="' + esc(cpn ? cpn.code : (cpnPre || '')) + '" placeholder="কোড লিখুন" autocapitalize="characters" style="flex:1;text-transform:uppercase"><button type="button" data-act="cpn" style="padding:0 16px;border-radius:10px;border:0;background:#4f46e5;color:#fff;font-weight:700">প্রয়োগ</button></div><div id="cpn-msg" class="mini" style="margin-top:4px"></div></div>';
+  h += spinCard(); spinShown = c.xk === 'sp';
   h += '<div id="sumbox">' + sumHtml(c) + '</div>';
   if (l.some(function (x) { return x.qty > 10; })) h += '<div class="tip" data-noi18n>💼 ' + LL('১০ পিসের বেশি নিচ্ছেন? অর্ডার দিন — পাইকারি (বাল্ক) বিশেষ দামের জন্য আমরা আপনাকে মেসেজ/কল করব।', 'Ordering more than 10 pcs? Place the order — we will message/call you with a special wholesale price.') + '</div>';
   h += '<div class="f"><label>আপনার নাম *</label><input data-f="name" value="' + esc(form.name) + '" autocomplete="name" placeholder="পুরো নাম"></div>';
@@ -2089,7 +2191,7 @@ function progHtml(c) {
   return '<div class="fp" data-noi18n><div class="fpt">' + msg + '</div><div class="fpb"><i style="width:' + pct + '%"></i></div><div class="fpl"><span>' + bn(c.pcs) + ' ' + LL('পিস', 'pcs') + '</span><span>🎯 ' + bn(goal) + ' ' + LL('পিস', 'pcs') + '</span></div></div>';
 }
 function sumHtml(c) {
-  var tip = progHtml(c), ls = cartLines(), bs = 0; ls.forEach(function (x) { bs += x.qty * x.v.p; });
+  var tip = c.xk === 'sp' ? '' : progHtml(c), ls = cartLines(), bs = 0; ls.forEach(function (x) { bs += x.qty * x.v.p; });
   var disc = bs > c.sub ? bs - c.sub : 0, sb2 = Math.max(0, c.sub - c.combo - c.xd);
   var th = ls.slice(0, 8).map(function (x) { return '<div class="sth"><div class="ph" data-pid="' + esc(x.p.k) + '" data-iv="' + (x.p.iv | 0) + '">🛍️</div><span class="sq">×' + bn(x.qty) + '</span></div>'; }).join('') + (ls.length > 8 ? '<div class="sth more">+' + bn(ls.length - 8) + '</div>' : '');
   setTimeout(function () { var b = $('sumbox'); if (b) lazy(b); }, 0);
@@ -2120,22 +2222,28 @@ function placeOrder() {
   var log = ls.get('somi_ordlog', []).filter(function (t) { return Date.now() - t < 3600000; });
   if (log.length >= 5) return toast('অনেক অর্ডার করা হয়েছে। কিছুক্ষণ পরে চেষ্টা করুন।');
   if (Date.now() - t0 < 4000) return toast('একটু অপেক্ষা করে আবার চাপুন');
+  if (spinShown && !spinUse()) { openCart(); return toast('স্পিন ছাড় আর প্রযোজ্য নয়, নতুন মোট দেখে আবার কনফার্ম করুন'); }
   var c = calc(l, f.loc), id = rid(12), now = Date.now();
   var o = {
     status: 'new', t: now, name: f.name.trim().slice(0, 80), phone: normPhone(f.phone), address: f.loc === 'shop_pickup' ? 'দোকান থেকে নেবেন' : (f.address.trim() + ', ' + f.thana + ', ' + f.dist + ', ' + f.div + ' বিভাগ').slice(0, 300),
     loc: f.loc, items: l.map(function (x) { return {id: x.id, name: x.p.n, brand: x.p.b || '', color: x.v.c, size: x.v.s, measure: x.v.m || '', qty: x.qty, price: x.price}; }),
-    pieces: c.pcs, subtotal: c.sub, combo: c.combo + c.xd, ship: c.ship, total: c.total, note: ((c.rdc ? '🪙কয়েন:' + c.rdc + ' ' : '') + (c.xk === 'fo' ? '🆕প্রথম ' : '') + (c.xk === 'cp' ? '🎟কুপন:' + cpn.code + ' ' : '') + ((f.loc === 'ctg_outside' || f.loc === 'other_district') && f.courier ? '🚚কুরিয়ার:' + f.courier + '| ' : '') + (gift.on ? '🎁গিফট(দাম লিখবেন না): ' + gift.msg.trim() + ' | ' : '') + (f.note || '').trim()).slice(0, 200), src: SRC, pay: 'COD', hist: [{s: 'new', t: now}]
+    pieces: c.pcs, subtotal: c.sub, combo: c.combo + c.xd, ship: c.ship, total: c.total, note: ((c.xk === 'sp' ? '🎡SPIN[' + spinCfg().id + ':' + spinMine[spinKey()].i + ':' + spinPh() + '] ' : '') + (c.rdc ? '🪙কয়েন:' + c.rdc + ' ' : '') + (c.xk === 'fo' ? '🆕প্রথম ' : '') + (c.xk === 'cp' ? '🎟কুপন:' + cpn.code + ' ' : '') + ((f.loc === 'ctg_outside' || f.loc === 'other_district') && f.courier ? '🚚কুরিয়ার:' + f.courier + '| ' : '') + (gift.on ? '🎁গিফট(দাম লিখবেন না): ' + gift.msg.trim() + ' | ' : '') + (f.note || '').trim()).slice(0, 200), src: SRC, pay: 'COD', hist: [{s: 'new', t: now}]
   };
   if (cu && cu.uid) o.uid = cu.uid;
-  var pm = f.pay || 'cod'; if (pm !== 'cod') { var trx = (f.trx || '').trim().toUpperCase(), off = Math.min(ADV_OFF, o.ship || 0); o.pay = {m: pm, trx: trx}; if (off) { o.ship -= off; o.total -= off; } o.note = (pm === 'bkash' ? '💳বিকাশ' : '💳নগদ') + ' TrxID:' + trx + (off ? ' (অগ্রিম ছাড় −' + off + ')' : '') + ' | ' + o.note; }
+  var sk = c.xk === 'sp' ? spinKey() : ''; if (sk) o.spin = sk;
+  var pm = f.pay || 'cod'; if (pm !== 'cod') { var trx = (f.trx || '').trim().toUpperCase(), off = c.xk === 'sp' ? 0 : Math.min(ADV_OFF, o.ship || 0); o.pay = {m: pm, trx: trx}; if (off) { o.ship -= off; o.total -= off; } o.note = (pm === 'bkash' ? '💳বিকাশ' : '💳নগদ') + ' TrxID:' + trx + (off ? ' (অগ্রিম ছাড় −' + off + ')' : '') + ' | ' + o.note; }
   var b = $('placebtn'); if (b) { b.disabled = true; b.textContent = 'পাঠানো হচ্ছে...'; }
-  db.doc('orders/' + id).set(o).then(function () {
+  var send;
+  if (sk) { var wb = db.batch(); wb.set(db.doc('orders/' + id), o); wb.set(db.doc('spinuse/' + sk), {oid: id, t: now}); send = wb.commit(); } else send = db.doc('orders/' + id).set(o);
+  send.then(function () {
+    if (sk && spinMine[sk]) { spinMine[sk].used = true; spinPaint(); }
     log.push(now); ls.set('somi_ordlog', log); try { addrAutoSave(f); } catch (e) {}
     var my = ls.get('somi_my', []); my.unshift({id: id, t: now, total: o.total, n: o.name}); ls.set('somi_my', my.slice(0, 30));
     ls.set('somi_form', {name: f.name, phone: f.phone, address: f.address, loc: f.loc, note: ''}); gift = { on: false, msg: '' };
     cart = cart.filter(function (c) { return c.off; }); cpn = null; coinUse = 0; walCache = {}; cpnPre = ''; lss('somi_ord', [1]); saveCart(); try { window.fbq && fbq('track', 'Purchase', {value: o.total, currency: 'BDT'}); } catch (e) {} success(id, o.total);
   }).catch(function (e) {
     if (b) { b.disabled = false; b.textContent = 'অর্ডার কনফার্ম করুন'; }
+    if (sk) delete spinMine[sk];
     toast('অর্ডার পাঠানো যায়নি। ইন্টারনেট দেখে আবার চেষ্টা করুন।');
   });
 }
@@ -2673,6 +2781,9 @@ var A = {
     });
   },
   place: function () { placeOrder(); },
+  spinopen: function () { spinOpen(); },
+  spinapply: function () { spinApply(); },
+  spinremove: function () { ls.set('somi_spinon', ''); spinShown = false; openCart(); },
   copy: function (t) { var u = t.dataset.u; if (navigator.clipboard) navigator.clipboard.writeText(u).then(function () { toast('লিংক কপি হয়েছে'); }, function () { toast(u); }); else toast(u); },
   track: function () { location.hash = '#track'; },
   home: function () { history.replaceState(null, '', location.pathname + location.search); closeSheet(); route(); },
