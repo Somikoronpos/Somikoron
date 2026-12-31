@@ -1089,13 +1089,14 @@ function spinCard() {
   var st = spinState(); spinLast = st; if (!st) return '';
   var p = spinPrize(), m = spinMine[spinKey()];
   if (m && m.used) return '';
+  if (m && m.old) return '<div class="tip g" data-noi18n style="text-align:center">🎡 <b>' + esc(spinCfg().title) + '</b><br>এই অফার শুধু প্রথম অর্ডারের জন্য।</div>';
   if (!p || p.t === 'none') return '<div class="tip g" data-noi18n style="text-align:center">🎡 <b>' + esc(spinCfg().title) + '</b> <button type="button" class="chip" data-act="spinopen">' + (p ? 'ফলাফল দেখুন' : 'স্পিন দেখুন') + '</button></div>';
   var on = ls.get('somi_spinon', '') === spinKey();
   return '<div class="tip g" data-noi18n style="text-align:center">🎡 আপনার পুরস্কার: <b>' + esc(p.l) + '</b><br>' + (!on ? '<button type="button" class="chip" data-act="spinapply">ছাড় ব্যবহার করুন</button>' : (spinUse() ? 'ছাড় বসেছে। অন্য কোনো ছাড় যোগ হবে না। ' : 'পেতে হলে অন্তত ' + money(spinCfg().min) + ' এর পণ্য নিন। ') + '<button type="button" class="chip" data-act="spinremove">ছাড় সরান</button>') + '</div>';
 }
-function spinApply() { ls.set('somi_spinon', spinKey()); var d = $('spin-ov'); if (d) d.remove(); openCart(); }
+function spinApply() { ls.set('somi_spinon', spinKey()); var d = $('spin-ov'); if (d) d.remove(); if (!cart.length) return toast('পুরস্কার সেভ হয়েছে। পণ্য কার্টে নিলেই ছাড় বসবে।'); openCart(); }
 function spinPaint() {
-  var b = $('spin-fab'), m = spinMine[spinKey()], show = !!spinState() && !(m && (m.used || m.old));
+  var b = $('spin-fab'), show = !!spinState();
   if (!show) { if (b) b.remove(); return; }
   if (b) return;
   var st = document.createElement('style'); st.textContent = '@keyframes spinGlow{50%{box-shadow:0 0 6px 16px rgba(250,204,21,.45);transform:scale(1.08)}}@media(prefers-reduced-motion:reduce){#spin-fab{animation:none!important}}'; document.head.appendChild(st);
@@ -1118,7 +1119,7 @@ function spinOpen() {
   var go = $('spin-go'), msg = $('spin-r');
   function view() {
     if (!d.parentNode) return;
-    var m = spinMine[spinKey()], p = spinPrize(), empty = !cart.some(function (x) { return !x.off && V[x.id] && stockOf(x.id) > 0; });
+    var m = spinMine[spinKey()], p = spinPrize();
     go.disabled = false; go.style.display = ''; go.dataset.do = '';
     var set = function (t, label, act) { msg.innerHTML = t; if (label) { go.textContent = label; go.dataset.do = act; } else go.style.display = 'none'; };
     if (!spinPh()) set('স্পিন ব্যবহার করতে অবশ্যই অ্যাকাউন্ট করতে হবে', 'অ্যাকাউন্ট করুন / লগইন', 'login');
@@ -1127,7 +1128,6 @@ function spinOpen() {
     else if (m.used) set('আপনি এই অফার ব্যবহার করে ফেলেছেন।');
     else if (m.old) set('এই অফার শুধু প্রথম অর্ডারের জন্য।');
     else if (p) set(p.t === 'none' ? 'এবার কোনো ছাড় পড়েনি।' : '🎉 আপনি পেলেন: <b>' + esc(p.l) + '</b>', p.t === 'none' ? '' : 'ছাড় ব্যবহার করুন', 'use');
-    else if (empty) set('আগে পণ্য অ্যাড টু কার্ট করুন, তারপর স্পিন করুন।', 'পণ্য দেখুন', 'shop');
     else set('এক অ্যাকাউন্টে একবারই স্পিন করা যাবে।', 'ঘোরান', 'spin');
   }
   go.onclick = function () {
