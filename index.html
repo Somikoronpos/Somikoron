@@ -7103,7 +7103,7 @@ function offerAtDate(k, dstr) {
   return L.find(o => !o.all) || L[0] || null;
 }
 /* কম্বো অফার (অনলাইন টিক) — শপ পেজে যাবে; পণ্যের কী → pid */
-function spinOut() { const c = appState.spinWheel; return c && c.on && c.e > Date.now() ? {id: c.id, title: c.title, f: c.f, e: c.e, first: !!c.first, min: c.min || 0, s: c.s} : null; }
+function spinOut() { const c = appState.spinWheel; return c && c.on && c.e > Date.now() ? {id: c.id, title: c.title, f: c.f, e: c.e, first: !!c.first, min: c.min || 0, shipMin: c.shipMin ?? 1000, s: c.s} : null; }
 function foOut() { const f = appState.firstOrder; return f && f.on ? {p: Number(f.pct) || 0, m: Number(f.min) || 0} : null; }
 function comboOut() {
   const t = ymd(new Date());
@@ -7136,6 +7136,7 @@ function spinOf(o) {
   return {sid: m[1], i: +m[2], ph: m[3], code: 'SPIN' + m[1] + m[3], p, c};
 }
 function spinElig(o, base) { if (!o.spinC) return base; const left = {...o.spinC}; return Math.min(base, (o.items || []).reduce((t, x) => { const q = Math.min(x.qty, left[x.id] || 0); left[x.id] = (left[x.id] || 0) - q; return t + q * x.price; }, 0)); }
+function spinShipOk(o) { const c = appState.spinWheel || {}; return spinElig(o, (o.items || []).reduce((t, x) => t + x.qty * x.price, 0)) >= (c.shipMin ?? 1000); }
 function spinShip(loc, p) { const d = getDS(); return p.t === 'ship' ? 0 : loc === 'ctg_city' ? d.ctgCityCharge : loc === 'ctg_outside' ? d.ctgOutsideCharge : loc === 'other_district' ? d.otherDistrictCharge : 0; }
 function onlineExtra(items, o, odate, base) {
   const sx = spinOf(o);
@@ -7146,6 +7147,7 @@ function onlineExtra(items, o, odate, base) {
     else if (o.t < sx.c.f || o.t > sx.c.e) why = 'সময়ের বাইরে';
     else if (o.spin !== sx.sid + '_' + sx.ph) why = 'স্পিন ব্যবহারের রেকর্ড নেই';
     else if (spinElig(o, base) <= 0) why = 'স্পিনের সময় কার্টে থাকা পণ্য নেই';
+    else if (p.t === 'ship' && !spinShipOk(o)) why = 'ফ্রি ডেলিভারির ন্যূনতম অঙ্ক পূরণ হয়নি';
     else if (sx.c.min && spinElig(o, base) < sx.c.min) why = 'ন্যূনতম অর্ডার পূরণ হয়নি';
     else if (used.some(x => x.couponCode === sx.code)) why = 'আগে ব্যবহার হয়েছে';
     else if (sx.c.first && used.some(x => normPh(x.phone) === normPh(o.phone))) why = 'আগে কিনেছেন';
@@ -7464,7 +7466,7 @@ async function specialOrder(id) {
     else if (x.special) { x.sellPrice = x.preSpecial != null ? x.preSpecial : x.sellPrice; x.special = false; delete x.preSpecial; }
   });
   const hasSp = sale.items.some(x => x.special), c = calcSale(sale.items, sale.location);
-  const sx = spinOf(o); if (sx && sx.p && !hasSp) { c.combo = 0; c.ship = spinShip(sale.location, sx.p); sale.deliveryCharge = c.ship; }
+  const sx = spinOf(o); if (sx && sx.p && !hasSp) { c.combo = 0; c.ship = spinShip(sale.location, sx.p.t === 'ship' && !spinShipOk(o) ? {t: 'none'} : sx.p); sale.deliveryCharge = c.ship; }
   let comboD = c.combo, extra = 0;
   if (hasSp) comboD = 0; else { const xo = onlineExtra(sale.items, o, sale.iso || ymd(new Date(o.t || Date.now())), Math.max(0, c.sub - c.combo)); extra = xo.amt; if (xo.kind === 'coupon' || xo.kind === 'spin') sale.couponCode = xo.code; else if (xo.kind === 'combo') sale.comboRule = xo.name; }
   sale.subtotal = c.sub; sale.comboDiscount = comboD; sale.extraDiscount = extra; sale.grandTotal = Math.max(0, c.sub - comboD - extra - (sale.coinDiscount || 0) + c.ship); sale.netProfit = (c.sub - comboD - extra - (sale.coinDiscount || 0)) - (sale.totalCost || 0) + somiCP(sale); sale.specialPrice = hasSp;
@@ -7626,7 +7628,7 @@ async function confirmOrder(id) {
   const items = lines.map(({inv, q}) => { const off = sx && sx.p ? null : offerAtDate(itemKeyOf(inv), odate), base = Number(inv.sellPrice) || 0; const x = {id: inv.id, name: inv.name, color: inv.color, size: inv.size, brand: inv.brand || '', measure: inv.measure || '', qty: q, landedCost: inv.landedCost || inv.buyPrice, sellPrice: off ? offerPx(off, base) : inv.sellPrice, returnedQty: 0}; if (off) { x.origPrice = base; x.offer = true; } const sp = Number(spMap[inv.id]) || 0; if (sp > 0 && sp !== x.sellPrice) { x.preSpecial = x.sellPrice; x.sellPrice = sp; x.special = true; } return x; });
   const hasSp = items.some(x => x.special);
   const c = calcSale(items, o.loc); if (hasSp) { c.combo = 0; c.total = Math.max(0, c.sub + c.ship); }
-  if (sx && sx.p) { c.combo = 0; c.ship = spinShip(o.loc, sx.p); c.total = c.sub + c.ship; }
+  if (sx && sx.p) { c.combo = 0; c.ship = spinShip(o.loc, sx.p.t === 'ship' && !spinShipOk(o) ? {t: 'none'} : sx.p); c.total = c.sub + c.ship; }
   const xo = hasSp ? {amt: 0, kind: '', name: '', code: '', warn: ''} : onlineExtra(items, o, odate, Math.max(0, c.sub - c.combo)), gt0 = Math.max(0, c.total - xo.amt);
   const rdM = String(o.note || '').match(/🪙কয়েন:(\d+)/);
   const cr = (hasSp || !rdM) ? {disc: 0, coins: 0, msg: ''} : await redeemCoins(o, +rdM[1], Math.max(0, c.sub - c.combo - xo.amt), gt0), gt = Math.max(0, gt0 - cr.disc);
@@ -8489,7 +8491,7 @@ window.smSpinCard=function(force){const tab=document.getElementById('tab-offers'
  let c=$('spin-card');if(!c){c=document.createElement('div');c.id='spin-card';c.className='sb-off bg-white rounded-2xl border border-slate-200 p-4';tab.appendChild(c)}
  const sig=JSON.stringify(appState.spinWheel||{});if(!force&&c.dataset.sig===sig)return;c.dataset.sig=sig;
  const sw=appState.spinWheel||{},sn=(sw.s||[]).length||6,dt=t=>{if(!t)return '';const d=new Date(t-new Date(t).getTimezoneOffset()*60000);return d.toISOString().slice(0,16)};
- c.innerHTML=sec('🎡 স্পিন অফার (অনলাইন শপের কার্টে)',`<div class="text-xs space-y-2"><div class="flex flex-wrap items-center gap-2"><label class="font-bold"><input type="checkbox" id="sm-sw-on" ${sw.on?'checked':''}> চালু</label><input id="sm-sw-title" value="${E(sw.title||'হ্যাপি নিউ ইয়ার স্পিন')}" class="border rounded px-1 w-48"><label><input type="checkbox" id="sm-sw-first" ${sw.first===false?'':'checked'}> শুধু প্রথম অর্ডার</label></div><div class="flex flex-wrap items-center gap-2"><label>শুরু <input id="sm-sw-f" type="datetime-local" value="${dt(sw.f)}" class="border rounded px-1"></label><label>শেষ <input id="sm-sw-e" type="datetime-local" value="${dt(sw.e)}" class="border rounded px-1"></label><label>ন্যূনতম ৳ <input id="sm-sw-min" type="number" min="0" value="${sw.min||0}" class="border rounded px-1 w-20"></label><label>ঘর <select id="sm-sw-n" onchange="smSpinN()" class="border rounded px-1">${[4,5,6,7,8].map(n=>`<option ${n===sn?'selected':''}>${n}</option>`).join('')}</select></label></div>`+[0,1,2,3,4,5,6,7].map(i=>{const x=(sw.s||[])[i]||{l:'',t:'pct',v:0,w:10};return `<div class="sm-sw-row flex flex-wrap items-center gap-1" style="${i<sn?'':'display:none'}"><b class="w-4">${bn(i+1)}</b><input type="hidden" class="sw-l" value="${E(x.l)}"><select class="sw-t border rounded px-1">${[['pct','% ছাড়'],['tk','৳ ছাড়'],['ship','ডেলিভারি ফ্রি'],['none','কিছু না']].map(o=>`<option value="${o[0]}" ${x.t===o[0]?'selected':''}>${o[1]}</option>`).join('')}</select><input class="sw-v border rounded px-1 w-16" type="number" min="0" value="${x.v}" placeholder="কত"><label>সম্ভাবনা <input class="sw-w border rounded px-1 w-14" type="number" min="0" value="${x.w}"></label></div>`}).join('')+`<p class="text-slate-500">সম্ভাবনার ঘরের পাশের সংখ্যা যত বড়, সেই পুরস্কার তত বেশি পড়বে। ধরন বেছে ‘কত’ ঘরে ছাড় লিখুন; চাকায় লেখা নিজে থেকেই হবে।</p><button onclick="smSpin()" class="bg-indigo-600 text-white px-3 py-1 rounded-lg font-bold">সেভ</button></div>`);
+ c.innerHTML=sec('🎡 স্পিন অফার (অনলাইন শপের কার্টে)',`<div class="text-xs space-y-2"><div class="flex flex-wrap items-center gap-2"><label class="font-bold"><input type="checkbox" id="sm-sw-on" ${sw.on?'checked':''}> চালু</label><input id="sm-sw-title" value="${E(sw.title||'হ্যাপি নিউ ইয়ার স্পিন')}" class="border rounded px-1 w-48"><label><input type="checkbox" id="sm-sw-first" ${sw.first===false?'':'checked'}> শুধু প্রথম অর্ডার</label></div><div class="flex flex-wrap items-center gap-2"><label>শুরু <input id="sm-sw-f" type="datetime-local" value="${dt(sw.f)}" class="border rounded px-1"></label><label>শেষ <input id="sm-sw-e" type="datetime-local" value="${dt(sw.e)}" class="border rounded px-1"></label><label>ন্যূনতম ৳ <input id="sm-sw-min" type="number" min="0" value="${sw.min||0}" class="border rounded px-1 w-20"></label><label>ফ্রি ডেলিভারি পেতে অন্তত ৳ <input id="sm-sw-ship" type="number" min="0" value="${sw.shipMin??1000}" class="border rounded px-1 w-20"></label><label>ঘর <select id="sm-sw-n" onchange="smSpinN()" class="border rounded px-1">${[4,5,6,7,8].map(n=>`<option ${n===sn?'selected':''}>${n}</option>`).join('')}</select></label></div>`+[0,1,2,3,4,5,6,7].map(i=>{const x=(sw.s||[])[i]||{l:'',t:'pct',v:0,w:10};return `<div class="sm-sw-row flex flex-wrap items-center gap-1" style="${i<sn?'':'display:none'}"><b class="w-4">${bn(i+1)}</b><input type="hidden" class="sw-l" value="${E(x.l)}"><select class="sw-t border rounded px-1">${[['pct','% ছাড়'],['tk','৳ ছাড়'],['ship','ডেলিভারি ফ্রি'],['none','কিছু না']].map(o=>`<option value="${o[0]}" ${x.t===o[0]?'selected':''}>${o[1]}</option>`).join('')}</select><input class="sw-v border rounded px-1 w-16" type="number" min="0" value="${x.v}" placeholder="কত"><label>সম্ভাবনা <input class="sw-w border rounded px-1 w-14" type="number" min="0" value="${x.w}"></label></div>`}).join('')+`<p class="text-slate-500">সম্ভাবনার ঘরের পাশের সংখ্যা যত বড়, সেই পুরস্কার তত বেশি পড়বে। ধরন বেছে ‘কত’ ঘরে ছাড় লিখুন; চাকায় লেখা নিজে থেকেই হবে।</p><button onclick="smSpin()" class="bg-indigo-600 text-white px-3 py-1 rounded-lg font-bold">সেভ</button></div>`);
 };
 setInterval(()=>{const u=window.CUR_USER;if(u&&u.role==='admin')smSpinCard()},1500);
 window.smSpinN=function(){const n=+$('sm-sw-n').value;document.querySelectorAll('.sm-sw-row').forEach((r,i)=>r.style.display=i<n?'':'none')};
@@ -8499,7 +8501,7 @@ window.smSpin=function(){const n=+$('sm-sw-n').value,f=new Date($('sm-sw-f').val
   if(on&&(!f||!e||e<=f)){alert('শুরু ও শেষের সময় ঠিক করে দিন');return}
  if(on&&(s.some(x=>!x.l||(x.t==='pct'&&(x.v<1||x.v>90))||(x.t==='tk'&&x.v<1))||!s.some(x=>x.w>0))){alert('প্রতিটা ঘরের লেখা, পরিমাণ (% হলে ১-৯০) ও সম্ভাবনা ঠিক করে দিন');return}
  const old=appState.spinWheel||{},id=old.id&&old.f===f?old.id:'s'+Date.now().toString(36);
- appState.spinWheel={id,on,title:$('sm-sw-title').value.trim().slice(0,40)||'স্পিন অফার',first:$('sm-sw-first').checked,min:Math.max(0,Number($('sm-sw-min').value)||0),f:f||0,e:e||0,s};saveState();alert('✅ সেভ হয়েছে। কয়েক সেকেন্ডে অনলাইন শপে আপডেট হবে।')};
+ appState.spinWheel={id,on,title:$('sm-sw-title').value.trim().slice(0,40)||'স্পিন অফার',first:$('sm-sw-first').checked,min:Math.max(0,Number($('sm-sw-min').value)||0),shipMin:Math.max(0,Number($('sm-sw-ship').value)||0),f:f||0,e:e||0,s};saveState();alert('✅ সেভ হয়েছে। কয়েক সেকেন্ডে অনলাইন শপে আপডেট হবে।')};
 window.smFo=function(){const p=Number($('sm-fo-p').value)||0,m=Number($('sm-fo-m').value)||0;if(p<1||p>90){alert('ছাড় ১ থেকে ৯০ এর মধ্যে দিন');return}appState.firstOrder={on:$('sm-fo-on').checked,pct:p,min:m};saveState();alert('✅ সেভ হয়েছে। কয়েক সেকেন্ডে অনলাইন শপে আপডেট হবে।')};
 window.smVip=function(p,n){const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let c;do{c='VIP'+Array.from({length:5},()=>A[Math.floor(Math.random()*A.length)]).join('')}while((appState.coupons||[]).some(x=>x.code===c));const e=new Date();e.setDate(e.getDate()+30);appState.coupons=appState.coupons||[];appState.coupons.push({code:c,type:'pct',value:10,min:0,expiry:iso(e),max:1,once:true,active:true,online:true});saveState();window.open('https://wa.me/88'+p+'?text='+encodeURIComponent('আসসালামু আলাইকুম '+n+', আপনার জন্য স্পেশাল ১০% ছাড়ের কুপন: '+c+' (৩০ দিন, একবার ব্যবহারযোগ্য)। — সমীকরণ'),'_blank')};
 window.smBd=function(){const n=$('sm-bn').value.trim(),p=$('sm-bp').value.replace(/\D/g,'').slice(-11),d=$('sm-bd').value;if(!n||p.length<10||!d){alert('নাম, মোবাইল আর জন্মতারিখ দিন');return}(appState.birthdays=appState.birthdays||[]).push({n,p,d:d.slice(5)});saveState();smOpen()};
